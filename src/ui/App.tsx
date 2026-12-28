@@ -5,9 +5,10 @@ import { r2, saldo, usaValor, valorDoc } from '../domain/calculo'
 import { colorDoc, META, nombreDoc, nuevoDocumento, TIPOS_COMERCIALES } from '../domain/documentos'
 import { fechaCorta, hoy, idTexto, municipio, nombreVisible, pesos } from '../domain/formato'
 import { legalDesde, PLANTILLAS } from '../domain/plantillas'
-import { abrirDemo, borrar, cargar, cerrarError, elegirEmpresa, useDatos } from '../data/store'
+import { abrirDemo, borrar, cargar, cerrarError, elegirEmpresa, hayNube, useDatos } from '../data/store'
 import emblema from '../assets/emblema.svg?raw'
 import { Dian, FormEmpresa, Respaldo, Restaurar } from './Ajustes'
+import { Cuenta, EnEquipo, EstadoNube, Ingreso, Salir, useRed } from './Cuenta'
 import { abrirNuevo, Editor, Estado } from './Editor'
 import { FichaProducto, FichaTercero, productoNuevo, terceroNuevo } from './fichas'
 import { Avisos, Boton, ir, Modal, Petalo, useRuta } from './kit'
@@ -19,9 +20,11 @@ export function App() {
   const m = useDatos(), ruta = useRuta(), [crear, setCrear] = useState(false), [menu, setMenu] = useState(false)
   useEffect(() => { void cargar() }, [])
   useEffect(() => { setCrear(false); setMenu(false) }, [ruta.join('/')])
-  if (!m.listo) return <p className="tenue centro">Abriendo…</p>
+  const red = useRed()
   const error = m.error ? <div className="alerta" role="alert">{m.error} <button className="enlace" onClick={cerrarError}>Cerrar</button></div> : null
-  if (!m.empresa) return <main className="bienvenida"><Emblema t={64} /><h1>Bienvenido a BIOfactura</h1><p>Registra tu empresa con los datos del RUT y empieza a cotizar. Si ya usabas BIOfactura, carga tu respaldo y aparece todo.</p><div className="grupo-bot"><Restaurar /><Boton onClick={() => void abrirDemo()}>Prefiero ver un ejemplo primero</Boton></div>{error}<FormEmpresa nueva /><Avisos /></main>
+  if (hayNube && m.usuario === null) return <Ingreso emblema={<Emblema t={64} />} error={error} />
+  if (!m.listo) return <div className="centro tenue">{error ?? (red ? 'Abriendo…' : 'Conéctate a internet para abrir tus datos por primera vez en este equipo.')}{m.usuario ? <p><Salir /></p> : null}</div>
+  if (!m.empresa) return <main className="bienvenida"><Emblema t={64} /><h1>Bienvenido a BIOfactura</h1><p>Registra tu empresa con los datos del RUT y empieza a cotizar. Si ya usabas BIOfactura, carga tu respaldo y aparece todo.</p><EnEquipo /><div className="grupo-bot"><Restaurar />{hayNube ? <Salir /> : <Boton onClick={() => void abrirDemo()}>Prefiero ver un ejemplo primero</Boton>}</div>{error}<FormEmpresa nueva /><Avisos /></main>
   const [a, b] = ruta
   return <div className="app">
     <nav className={'lateral' + (menu ? ' abierto' : '')} aria-label="Principal">
@@ -30,12 +33,13 @@ export function App() {
       <ul>{NAV.map(([r, t, I]) => <li key={r}><a href={'#/' + r} aria-current={(a ?? '') === r ? 'page' : undefined}><I size={18} />{t}</a></li>)}</ul>
       <label className="empresa-sel"><Building2 size={16} /><span className="oculto-visual">Empresa</span><select value={m.empresaId} onChange={(e) => { if (e.target.value === '+') ir('empresa-nueva'); else if (e.target.value === 'demo') void abrirDemo().then(() => ir('')); else { elegirEmpresa(e.target.value); ir('') } }}>
         {m.empresas.map((e) => <option key={e.id} value={e.id}>{nombreVisible(e)}{e.demo ? ' (ejemplo)' : ''}</option>)}
-        {!m.empresas.some((e) => e.id === 'demo') ? <option value="demo">Ver empresa de ejemplo</option> : null}<option value="+">Agregar otra empresa…</option></select></label>
+        {!hayNube && !m.empresas.some((e) => e.id === 'demo') ? <option value="demo">Ver empresa de ejemplo</option> : null}<option value="+">Agregar otra empresa…</option></select></label>
+      <EstadoNube />
     </nav>
     {menu ? <div className="telon" onClick={() => setMenu(false)} /> : null}
-    <main key={m.empresaId}>{error}
+    <main key={m.empresaId}>{error}{hayNube && !red ? <p className="alerta">Sin internet. Puedes seguir trabajando y se subirá al volver la conexión. Para numerar documentos necesitas estar conectado.</p> : null}
       {a === 'documento' ? <Editor id={b} /> : a === 'documentos' ? <Documentos tipo={b as TipoComercial} crear={() => setCrear(true)} /> : a === 'contratos' ? <Contratos /> : a === 'contactos' ? <Contactos /> : a === 'productos' ? <Productos /> : a === 'dian' ? <Dian />
-        : a === 'ajustes' ? <div className="pagina"><h1>Mi empresa</h1><FormEmpresa /><Respaldo /></div> : a === 'empresa-nueva' ? <div className="pagina"><h1>Agregar empresa</h1><p className="tenue">Cada empresa tiene su logo, colores, contactos, productos y numeración.</p><FormEmpresa nueva /></div> : <Inicio crear={() => setCrear(true)} />}
+        : a === 'ajustes' ? <div className="pagina"><h1>Mi empresa</h1><FormEmpresa /><Cuenta /><Respaldo /></div> : a === 'empresa-nueva' ? <div className="pagina"><h1>Agregar empresa</h1><p className="tenue">Cada empresa tiene su logo, colores, contactos, productos y numeración.</p><FormEmpresa nueva /></div> : <Inicio crear={() => setCrear(true)} />}
     </main>
     <nav className="inferior" aria-label="Accesos rápidos"><a href="#/" aria-current={!a ? 'page' : undefined}><Home size={21} />Inicio</a><a href="#/documentos" aria-current={a === 'documentos' ? 'page' : undefined}><FileText size={21} />Documentos</a>
       <button className="mas" aria-label="Crear documento" onClick={() => setCrear(true)}><Plus size={26} /></button>
@@ -74,7 +78,8 @@ function Inicio({ crear }: { crear: () => void }) {
     <div className="rapidos">{(['cotizacion', 'factura', 'orden_compra', 'recibo'] as TipoComercial[]).map((t) => <button key={t} onClick={() => nuevoDe(e!, t)}><Petalo color={META[t].color} alto={34} /><span>{META[t].nombre}</span></button>)}<button onClick={() => ir('contratos')}><Petalo color={colorDoc('legal')} alto={34} /><span>Contrato</span></button></div>
     <dl className="cifras"><div><dt>Facturado este mes</dt><dd>{pesos(suma([...fact.filter((d) => d.fecha.startsWith(mes)).map(valorDoc), ...nc.map((d) => -valorDoc(d))]))}</dd></div><div><dt>Por cobrar</dt><dd>{pesos(suma(porCobrar.map((x) => x.s)))}</dd></div><div className={vencido.length ? 'mal' : ''}><dt>Vencido</dt><dd>{pesos(suma(vencido.map((x) => x.s)))}</dd></div><div><dt>Cotizaciones por responder</dt><dd>{pesos(suma(abiertas.map(valorDoc)))}</dd></div></dl>
     {faltan.length ? <section className="bloque"><h2>Para que tus documentos salgan completos</h2><ul className="pasos">{faltan.map(([, t, r]) => <li key={t}><a href={'#/' + r}>{t}</a></li>)}</ul></section> : null}
-    {sinResp ? <p className="alerta">{resp ? 'Llevas más de una semana sin respaldo.' : 'Aún no has descargado un respaldo.'} <a href="#/ajustes">Descargar respaldo</a></p> : null}
+    <EnEquipo />
+    {sinResp && !hayNube ? <p className="alerta">{resp ? 'Llevas más de una semana sin respaldo.' : 'Aún no has descargado un respaldo.'} <a href="#/ajustes">Descargar respaldo</a></p> : null}
     {porCobrar.length ? <section><h2>Por cobrar</h2><Filas porSaldo docs={porCobrar.slice(0, 5).map((x) => x.d)} /></section> : null}
     <section><h2>Últimos documentos</h2>{documentos.length ? <Filas docs={recientes(documentos).slice(0, 8)} /> : <p className="vacio">Aquí verás lo que vayas creando. Empieza con una cotización.</p>}</section>
   </div>

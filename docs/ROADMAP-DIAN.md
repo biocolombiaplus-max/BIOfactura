@@ -7,7 +7,8 @@
 - XML UBL 2.1 de factura, nota crédito y nota débito, **sin firmar y sin validar contra la DIAN**. Puede requerir ajustes en el set de pruebas (por ejemplo, códigos de unidad: hoy todos usan `94`).
 
 ## Fase 1. Servidor (requisito para lo demás)
-Cuentas de usuario, base de datos por empresa, respaldos y guardado cifrado de certificados. El certificado y el PIN no pueden vivir en el navegador. En la app solo cambia `src/data/store.ts`.
+- Listo: cuentas de usuario, base de datos privada por cuenta y numeración en el servidor.
+- Falta: varios usuarios por empresa, respaldos automáticos y guardado cifrado de certificados. El certificado y el PIN no pueden vivir en el navegador: exigen funciones de servidor.
 
 ## Fase 2. Facturador con software propio
 1. Certificado digital de una entidad acreditada por el ONAC.

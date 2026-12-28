@@ -30,7 +30,7 @@ export function CamposIdentidad<T extends Identidad>({ x, set }: { x: T; set: (p
 
 export function FichaTercero({ inicial, cerrar, alGuardar }: { inicial: Tercero; cerrar: () => void; alGuardar?: (t: Tercero) => void }) {
   const [t, setT] = useState(inicial), { terceros } = useDatos()
-  const set = (p: Partial<Tercero>) => setT({ ...t, ...p })
+  const set = (p: Partial<Tercero>) => setT((t) => ({ ...t, ...p }))
   const repetido = t.numeroId && terceros.find((o) => o.id !== t.id && o.numeroId === t.numeroId)
   const ok = () => {
     if (!t.nombre.trim()) return aviso('Escribe el nombre o la razón social.', true)
@@ -50,7 +50,7 @@ export function FichaTercero({ inicial, cerrar, alGuardar }: { inicial: Tercero;
 
 export function FichaProducto({ inicial, cerrar, alGuardar }: { inicial: Producto; cerrar: () => void; alGuardar?: (p: Producto) => void }) {
   const [p, setP] = useState(inicial), { empresa } = useDatos()
-  const set = (x: Partial<Producto>) => setP({ ...p, ...x })
+  const set = (x: Partial<Producto>) => setP((p) => ({ ...p, ...x })) // La foto llega después de leerse: no puede pisar lo que se escribió mientras tanto.
   const ok = () => { if (!p.nombre.trim()) return aviso('Escribe el nombre.', true); const g = guardar('productos', { ...p, nombre: p.nombre.trim() }); aviso('Producto guardado'); alGuardar?.(g); cerrar() }
   const equipo = p.tipo === 'producto'
   return <Modal titulo={inicial.actualizado ? p.nombre : 'Nuevo producto o servicio'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar producto</Boton></>}>

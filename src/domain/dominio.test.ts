@@ -1,10 +1,13 @@
 import { describe, expect, it } from 'vitest'
 import { saldo, totales } from './calculo'
 import { cufe, generarXml, validarFiscal } from './dian'
-import { convertir, enlaceWhatsapp, nuevoDocumento, pagoTexto, siguienteNumero } from './documentos'
+import { combinarEmpresa, convertir, enlaceWhatsapp, nuevoDocumento, pagoTexto, siguienteNumero } from './documentos'
 import { dv, enLetras, MUNICIPIOS, paraPdf, sumarDias } from './formato'
 import { componer, legalDesde, pendientes, PLANTILLAS, variables } from './plantillas'
 import { empresaDemo, tercerosDemo } from '../data/demo'
+import { ponerImagenes, refsDe, sacarImagenes } from '../data/archivos'
+import { leerConfig } from '../data/nube.config'
+import { conciliar } from '../data/store'
 import type { Linea } from './types'
 
 const l = (p: Partial<Linea>): Linea => ({ id: '1', nombre: 'X', unidad: 'Unidad', cantidad: 1, precio: 0, descuento: 0, iva: 19, ...p })
@@ -84,4 +87,28 @@ describe('plantillas', () => {
     }
   })
   it('deja una línea en los datos vacíos', () => expect(componer('Hola {{x}}', {})[0].texto).toBe('Hola ______________'))
+})
+
+describe('nube', () => {
+  it('saca las imágenes del registro y las devuelve intactas', () => {
+    const foto = 'data:image/jpeg;base64,' + 'A'.repeat(900), x = { a: foto, l: [{ imagen: foto, nombre: 'data: corto' }], n: null, u: undefined, k: 3 }
+    const y = sacarImagenes(x, () => 'archivo:abc-1:2')
+    expect(JSON.stringify(y)).not.toContain('AAAA'); expect(refsDe(y)).toEqual(['archivo:abc-1:2'])
+    expect(ponerImagenes(y, () => foto)).toEqual(x); expect(ponerImagenes(y, () => undefined)).toEqual(y)
+  })
+  it('lee la configuración tal como la entrega Firebase', () => {
+    expect(leerConfig('const firebaseConfig = {\n  apiKey: "AIza-1",\n  authDomain: "x.firebaseapp.com",\n  projectId: "x",\n  appId: "1:2:web:3"\n};')).toEqual({ apiKey: 'AIza-1', authDomain: 'x.firebaseapp.com', projectId: 'x', appId: '1:2:web:3' })
+    expect(leerConfig('{"apiKey":"k","projectId":"p"}')?.projectId).toBe('p'); expect(leerConfig('')).toBeUndefined()
+  })
+  it('un respaldo viejo no retrocede numeración ni toca lo emitido', () => {
+    const vivo = { ...e, numeracion: { ...e.numeracion, factura: { prefijo: 'FV', siguiente: 9 } } }, viejo = { ...e, numeracion: { ...e.numeracion, factura: { prefijo: 'FV', siguiente: 2 } } }
+    const b = nuevoDocumento(e, 'factura'), otro = nuevoDocumento(e, 'cotizacion')
+    const r = conciliar({ empresas: [viejo], terceros: [], productos: [], documentos: [b, otro] }, { empresas: [vivo], terceros: [], productos: [], documentos: [{ ...b, estado: 'emitido', numero: 'FV8' }] })
+    expect(r.empresas[0].numeracion.factura.siguiente).toBe(9); expect(r.documentos).toEqual([otro])
+  })
+  it('guardar la empresa solo aplica lo que se cambió en el formulario', () => {
+    const vigente = { ...e, web: 'otro-equipo', numeracion: { ...e.numeracion, factura: { prefijo: 'FV', siguiente: 30 } } }
+    const r = combinarEmpresa(e, { ...e, lema: 'nuevo', logo: undefined, numeracion: { ...e.numeracion, recibo: { prefijo: 'RC', siguiente: 50 } } }, vigente)
+    expect(r.web).toBe('otro-equipo'); expect(r.lema).toBe('nuevo'); expect(r.numeracion.factura.siguiente).toBe(30); expect(r.numeracion.recibo.siguiente).toBe(50)
+  })
 })

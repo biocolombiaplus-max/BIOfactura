@@ -23,13 +23,14 @@ export function Editor({ id }: { id: string }) {
   return <Hoja key={id} inicial={d} />
 }
 
+type Poner = (p: Partial<Documento> | ((d: Documento) => Partial<Documento>)) => void
 function Hoja({ inicial }: { inicial: Documento }) {
   const { empresa: actual, terceros, documentos, productos } = useDatos()
   const [d, setD] = useState(inicial), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' ? 'form' : 'pdf')
   const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'borrar' | 'anular' | 'emitir'>(), [ocupado, setOcupado] = useState(false)
   const pend = useRef<Documento>(undefined)
   const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
-  const set = (p: Partial<Documento>) => setD((x) => { const y = { ...x, ...p }; pend.current = y; return y })
+  const set: Poner = (p) => setD((x) => { const y = { ...x, ...(typeof p === 'function' ? p(x) : p) }; pend.current = y; return y })
   useEffect(() => { const k = setTimeout(persistir, 500); return () => clearTimeout(k) }, [d])
   useEffect(() => { addEventListener('pagehide', persistir); return () => { removeEventListener('pagehide', persistir); persistir() } }, [])
 
@@ -120,7 +121,7 @@ export const Estado = ({ d, documentos }: { d: Documento; documentos?: Documento
   return <span className={'estado e-' + k}>{x}</span>
 }
 
-function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: (p: Partial<Documento>) => void; t?: Tercero; abrirFicha: (t: Tercero) => void }) {
+function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: Tercero; abrirFicha: (t: Tercero) => void }) {
   const { empresa, terceros, documentos } = useDatos(), e = empresa!
   const legal = d.tipo === 'legal', rol = legal ? undefined : META[d.tipo as TipoComercial].tercero, valor = usaValor(d), p = plantilla(d.plantilla)
   const nota = d.tipo === 'nota_credito' || d.tipo === 'nota_debito'
@@ -163,11 +164,11 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: (p: Partial<
 }
 const Interruptor = ({ texto, valor, set }: { texto: string; valor?: boolean; set: (b: boolean) => void }) => <label className="check"><input type="checkbox" checked={!!valor} onChange={(x) => set(x.target.checked)} />{texto}</label>
 
-function Lineas({ d, set }: { d: Documento; set: (p: Partial<Documento>) => void }) {
+function Lineas({ d, set }: { d: Documento; set: Poner }) {
   const { empresa, productos } = useDatos(), e = empresa!, [ficha, setFicha] = useState<Producto>()
   const compra = d.tipo === 'orden_compra', sinIva = e.responsableIva === 'no' && !compra, sinPrecio = d.tipo === 'remision'
   const agregar = (p: Producto) => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), productoId: p.id, codigo: p.codigo, nombre: p.nombre, detalle: detalleDe(p), unidad: p.unidad, cantidad: 1, precio: compra ? p.costo ?? 0 : p.precio, descuento: 0, iva: sinIva ? 'EXC' : p.iva, imagen: p.imagen }] })
-  const cambiar = (id: string, x: Partial<Linea>) => set({ lineas: d.lineas.map((l) => (l.id === id ? { ...l, ...x } : l)) })
+  const cambiar = (id: string, x: Partial<Linea>) => set((d) => ({ lineas: d.lineas.map((l) => (l.id === id ? { ...l, ...x } : l)) }))
   const T = totales(d.lineas, d.retenciones)
   return <section><h2>Productos y servicios</h2>
     {d.lineas.map((l, i) => <article className="linea" key={l.id}>

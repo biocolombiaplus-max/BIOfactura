@@ -71,3 +71,11 @@ export const pagoTexto = (e: Empresa) => [
   ...(e.cuentas ?? []).map((c) => [`*${c.banco}* ${c.tipo.toLowerCase()} ${c.numero}`, c.titular && `A nombre de ${c.titular}`, c.llave && `Llave Bre-B: ${c.llave}`].filter(Boolean).join('\n')),
   e.notaPago, [e.whatsapp && `WhatsApp ${telefonoTexto(e.whatsapp)}`, e.correo].filter(Boolean).length ? `Envíe el soporte de pago a: ${[e.whatsapp && `WhatsApp ${telefonoTexto(e.whatsapp)}`, e.correo].filter(Boolean).join(' o ')}` : '',
 ].filter(Boolean).join('\n\n')
+
+/** Aplica sobre la empresa vigente solo lo que se cambió en el formulario: ni la numeración ni lo editado en otro equipo retroceden. */
+export function combinarEmpresa(inicio: Empresa, form: Empresa, vigente?: Empresa): Empresa {
+  if (!vigente) return form
+  const distintos = <T extends object>(a: T, b: T) => Object.fromEntries(Object.entries(b).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(a[k as keyof T]))) as Partial<T>
+  const { numeracion: _, ...cambios } = distintos(inicio, form)
+  return { ...vigente, ...cambios, numeracion: { ...vigente.numeracion, ...distintos(inicio.numeracion, form.numeracion) } }
+}

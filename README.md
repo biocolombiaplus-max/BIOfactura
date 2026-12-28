@@ -28,7 +28,7 @@ npm run logo            # regenera los SVG del logo en public/marca/
 
 ## Datos y privacidad
 
-- Los datos se guardan en el navegador (IndexedDB). El respaldo se descarga desde **Mi empresa**.
+- Los datos se guardan en la nube (Firebase) o, sin configurarla, en el navegador (IndexedDB). El respaldo se descarga desde **Mi empresa**.
 - `src/data/empresa.local.json` precarga una empresa y está ignorado por git. Al compilar, **sus datos quedan dentro del resultado**: no publiques en internet una compilación hecha con ese archivo.
 - Nunca subas al repositorio certificados, PIN, RUT ni datos de clientes.
 
@@ -41,4 +41,20 @@ npm run logo            # regenera los SVG del logo en public/marca/
 
 ## Publicar en Vercel
 
-Importa el repositorio en Vercel y pulsa Deploy: detecta Vite solo y no necesita variables. El sitio sale sin datos de ninguna empresa; se cargan con **Restaurar respaldo** en la pantalla de bienvenida. Los datos quedan en cada navegador, no en el servidor.
+Importa el repositorio en Vercel y pulsa Deploy: detecta Vite solo. Sin Firebase configurado, los datos quedan en cada navegador.
+
+## Cuentas y datos en la nube (Firebase)
+
+1. Crea un proyecto en Firebase y registra una app web.
+2. Authentication: activa **Correo electrónico/contraseña**.
+3. Firestore: crea la base en modo producción y publica el contenido de `firestore.rules`.
+4. Pega el bloque `firebaseConfig` en `src/data/nube.config.ts` o en la variable `VITE_FIREBASE_CONFIG`. No es un secreto.
+5. Crea tu cuenta en la app. Para cerrar el registro, desactiva la creación de cuentas en Authentication, Configuración.
+
+Cada cuenta tiene su espacio privado `/espacios/{uid}`. La numeración se asigna en el servidor con una transacción y requiere internet; el resto funciona sin conexión y se sincroniza después. La versión portable siempre es local.
+
+Prueba de las reglas (necesita Java):
+
+```bash
+npx firebase-tools emulators:exec --project demo-bio "node scripts/probar-reglas.mjs"
+```

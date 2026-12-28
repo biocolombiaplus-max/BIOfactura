@@ -1,10 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Check, Circle, Download, Upload } from 'lucide-react'
-import type { Cuenta, Empresa, Resolucion, TipoComercial } from '../domain/types'
+import type { Cuenta, Empresa, Resolucion } from '../domain/types'
 import { preparacionDian } from '../domain/dian'
 import { hoy } from '../domain/formato'
-import { META, TIPOS_COMERCIALES } from '../domain/documentos'
-import { elegirEmpresa, exportar, guardar, importar, useDatos } from '../data/store'
+import { combinarEmpresa, META, TIPOS_COMERCIALES } from '../domain/documentos'
+import { elegirEmpresa, exportar, guardar, hayNube, importar, useDatos } from '../data/store'
 import { empresaVacia } from '../data/empresa'
 import { CamposIdentidad } from './fichas'
 import { Area, aviso, Boton, Campo, descargar, Elegir, ir, SubirImagen, Texto } from './kit'
@@ -12,16 +12,15 @@ import { Area, aviso, Boton, Campo, descargar, Elegir, ir, SubirImagen, Texto } 
 export const respaldar = () => { descargar(new Blob([exportar()], { type: 'application/json' }), `respaldo-biofactura-${hoy()}.json`); localStorage.setItem('respaldo', hoy()); aviso('Respaldo descargado. Guárdalo en un lugar seguro.') }
 
 export function FormEmpresa({ nueva }: { nueva?: boolean }) {
-  const { empresa, empresas } = useDatos(), [e, setE] = useState<Empresa>(() => (nueva ? empresaVacia() : empresa!))
+  const { empresa, empresas } = useDatos(), [e, setE] = useState<Empresa>(() => (nueva ? empresaVacia() : empresa!)), inicio = useRef(e)
+  // Si otro equipo cambió la empresa y aquí no se ha tocado nada, el formulario se actualiza.
+  useEffect(() => { if (!nueva && empresa && e === inicio.current) { inicio.current = empresa; setE(empresa) } }, [empresa])
   const set = (p: Partial<Empresa>) => setE((x) => ({ ...x, ...p }))
   const cuenta = (id: string, p: Partial<Cuenta>) => set({ cuentas: e.cuentas!.map((q) => (q.id === id ? { ...q, ...p } : q)) })
   const ok = () => {
     if (e.cuentas?.some((q) => !q.banco.trim() || !(q.numero.trim() || q.llave))) return aviso('Cada cuenta necesita el banco y un número o una llave.', true)
     if (!e.nombre.trim() || !e.numeroId) return aviso('Escribe al menos el nombre y el número de identificación.', true)
-    // La numeración puede haber avanzado mientras el formulario estaba abierto: nunca retrocede por accidente.
-    const vivo = empresas.find((x) => x.id === e.id)
-    const numeracion = vivo ? Object.fromEntries(Object.entries(e.numeracion).map(([k, n]) => { const v = vivo.numeracion[k as TipoComercial]; return [k, n.siguiente === empresa?.numeracion[k as TipoComercial].siguiente ? { ...n, siguiente: v.siguiente } : n] })) as Empresa['numeracion'] : e.numeracion
-    guardar('empresas', { ...e, numeracion }); if (nueva) { elegirEmpresa(e.id); ir('') } aviso('Empresa guardada')
+    guardar('empresas', combinarEmpresa(inicio.current, e, empresas.find((x) => x.id === e.id))); if (nueva) { elegirEmpresa(e.id); ir('') } aviso('Empresa guardada')
   }
   return <div className="form ancho-form">
     <section><h2>Identidad</h2><div className="rejilla">
@@ -63,7 +62,7 @@ export function FormEmpresa({ nueva }: { nueva?: boolean }) {
 export const Restaurar = () => <label className="btn btn-normal"><Upload size={17} />Restaurar respaldo<input type="file" accept=".json,application/json" className="oculto" onChange={async (x) => { const f = x.target.files?.[0]; x.target.value = ''; if (f) try { await importar(await f.text()); aviso('Respaldo restaurado') } catch (er) { aviso((er as Error).message, true) } }} /></label>
 
 export function Respaldo() {
-  return <section className="bloque"><h2>Copia de seguridad</h2><p>Tus datos viven solo en este navegador. Si lo limpias o cambias de equipo, los recuperas con este archivo. Contiene datos de tus clientes: guárdalo en un lugar privado.</p>
+  return <section className="bloque"><h2>Copia de seguridad</h2><p>{hayNube ? 'Tus datos están en la nube. Descarga una copia de vez en cuando por seguridad.' : 'Tus datos viven solo en este navegador. Si lo limpias o cambias de equipo, los recuperas con este archivo.'} Contiene datos de tus clientes: guárdalo en un lugar privado.</p>
     <div className="grupo-bot"><Boton v="primario" onClick={respaldar}><Download size={17} />Descargar respaldo</Boton>
       <Restaurar /></div></section>
 }

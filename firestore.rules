@@ -1,0 +1,39 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Cada cuenta solo ve y cambia su propio espacio. Todo lo demás queda cerrado.
+    match /espacios/{uid} {
+      function dueno() { return request.auth != null && request.auth.uid == uid; }
+      function idIgual(id) { return request.resource.data.id == id; }
+
+      match /empresas/{id} {
+        allow read: if dueno();
+        allow create, update: if dueno() && idIgual(id);
+      }
+      match /terceros/{id} {
+        allow read, delete: if dueno();
+        allow create, update: if dueno() && idIgual(id);
+      }
+      match /productos/{id} {
+        allow read, delete: if dueno();
+        allow create, update: if dueno() && idIgual(id);
+      }
+      match /documentos/{id} {
+        // Una factura o nota emitida no se edita ni se borra: se corrige con una nota.
+        function fiscalEmitido() { return resource.data.estado != 'borrador' && resource.data.tipo in ['factura', 'nota_credito', 'nota_debito']; }
+        // Un documento numerado conserva su número.
+        function mismoNumero() { return resource.data.get('numero', '') == '' || request.resource.data.get('numero', '') == resource.data.numero; }
+        allow read: if dueno();
+        allow create: if dueno() && idIgual(id);
+        allow update: if dueno() && idIgual(id) && mismoNumero()
+          && (!fiscalEmitido() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['actualizado']));
+        allow delete: if dueno() && !fiscalEmitido();
+      }
+      // Imágenes: se crean una vez y no cambian.
+      match /archivos/{id} {
+        allow read: if dueno();
+        allow create: if dueno() && request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
+      }
+    }
+  }
+}

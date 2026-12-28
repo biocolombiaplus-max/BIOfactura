@@ -10,7 +10,7 @@ export function useRed() {
 }
 
 const TEXTOS = { entrar: ['Ingresa a tu cuenta', 'Ingresar'], crear: ['Crea tu cuenta', 'Crear cuenta'], recuperar: ['Recupera tu clave', 'Enviar enlace'] } as const
-export function Ingreso({ emblema, error }: { emblema: ReactNode; error: ReactNode }) {
+export function Ingreso({ error }: { error: ReactNode }) {
   const [modo, setModo] = useState<keyof typeof TEXTOS>('entrar'), [correo, setCorreo] = useState(''), [clave, setClave] = useState(''), [ver, setVer] = useState(false), [falla, setFalla] = useState(''), [ocupado, setOcupado] = useState(false)
   const pasar = (m: typeof modo) => { setModo(m); setFalla(''); setClave('') }
   const enviar = async () => {
@@ -24,7 +24,7 @@ export function Ingreso({ emblema, error }: { emblema: ReactNode; error: ReactNo
       else { await n.recuperar(correo); aviso('Si el correo tiene cuenta, te llegará un enlace. Revisa también el correo no deseado.'); pasar('entrar') }
     } catch (e) { setFalla((e as Error).message) } finally { setOcupado(false) }
   }
-  return <main className="ingreso">{emblema}<h1>{TEXTOS[modo][0]}</h1>{error}
+  return <div className="puerta"><main className="ingreso"><img className="logo-ingreso" src="/marca/bio-plus-colombia.svg" alt="Bio Plus Colombia, insumos para la salud" /><h1>{TEXTOS[modo][0]}</h1>{error}
     <form onSubmit={(e) => { e.preventDefault(); void enviar() }}>
       <Campo label="Correo"><Texto type="email" name="email" autoComplete="username" required valor={correo} alCambiar={setCorreo} /></Campo>
       {modo !== 'recuperar' ? <><Campo label="Clave" ayuda={modo === 'crear' ? 'Mínimo 10 caracteres. No uses la misma de tu correo o tu banco.' : undefined}><Texto type={ver ? 'text' : 'password'} name="password" autoComplete={modo === 'crear' ? 'new-password' : 'current-password'} required valor={clave} alCambiar={setClave} /></Campo>
@@ -32,9 +32,9 @@ export function Ingreso({ emblema, error }: { emblema: ReactNode; error: ReactNo
       {falla ? <p className="alerta" role="alert">{falla}</p> : null}
       <Boton v="primario" type="submit" disabled={ocupado}>{ocupado ? 'Un momento…' : TEXTOS[modo][1]}</Boton>
     </form>
-    <div className="grupo-bot">
-      {modo !== 'entrar' ? <Boton v="suave" onClick={() => pasar('entrar')}>Ya tengo cuenta</Boton> : <><Boton v="suave" onClick={() => pasar('crear')}>Crear cuenta</Boton><Boton v="suave" onClick={() => pasar('recuperar')}>Olvidé mi clave</Boton></>}
-    </div><Avisos /></main>
+    {modo === 'entrar' ? <><button className="enlace" onClick={() => pasar('recuperar')}>Olvidé mi clave</button>
+      <div className="primera"><span>¿Es tu primera vez aquí?</span><Boton onClick={() => pasar('crear')}>Crear cuenta</Boton></div></> : <button className="enlace" onClick={() => pasar('entrar')}>Ya tengo cuenta</button>}
+  </main><Avisos /></div>
 }
 
 export function Salir() {

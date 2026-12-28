@@ -22,7 +22,7 @@ export function App() {
   useEffect(() => { setCrear(false); setMenu(false) }, [ruta.join('/')])
   const red = useRed()
   const error = m.error ? <div className="alerta" role="alert">{m.error} <button className="enlace" onClick={cerrarError}>Cerrar</button></div> : null
-  if (hayNube && m.usuario === null) return <Ingreso emblema={<Emblema t={64} />} error={error} />
+  if (hayNube && m.usuario === null) return <Ingreso error={error} />
   if (!m.listo) return <div className="centro tenue">{error ?? (red ? 'Abriendo…' : 'Conéctate a internet para abrir tus datos por primera vez en este equipo.')}{m.usuario ? <p><Salir /></p> : null}</div>
   if (!m.empresa) return <main className="bienvenida"><Emblema t={64} /><h1>Bienvenido a BIOfactura</h1><p>Registra tu empresa con los datos del RUT y empieza a cotizar. Si ya usabas BIOfactura, carga tu respaldo y aparece todo.</p><EnEquipo /><div className="grupo-bot"><Restaurar />{hayNube ? <Salir /> : <Boton onClick={() => void abrirDemo()}>Prefiero ver un ejemplo primero</Boton>}</div>{error}<FormEmpresa nueva /><Avisos /></main>
   const [a, b] = ruta

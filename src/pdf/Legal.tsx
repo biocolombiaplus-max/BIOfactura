@@ -1,0 +1,42 @@
+import { Document, Page, Text, View } from '@react-pdf/renderer'
+import type { Documento, Empresa, Tercero } from '../domain/types'
+import { type Bloque, componer, esClausulado, ordinal, plantilla, variables } from '../domain/plantillas'
+import { fechaLarga, idTexto, nombreVisible } from '../domain/formato'
+import { Encabezado, Firma, GRIS, Pie, s } from './base'
+import { TablaItems } from './Comercial'
+
+const Rico = ({ t }: { t: string }) => <>{t.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((p, i) => p.startsWith('**') ? <Text key={i} style={{ fontWeight: 600 }}>{p.slice(2, -2)}</Text> : <Text key={i}>{p}</Text>)}</>
+
+const GAR = { fontFamily: 'Garamond', fontSize: 11.6, lineHeight: 1.36 }
+
+export function Legal({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
+  const p = plantilla(d.plantilla), v = variables(d, e, t), bloques = componer(d.cuerpo ?? '', v), claus = esClausulado(d.plantilla)
+  const num = new Map<number, number>()
+  bloques.forEach((b, i) => { if (b.tipo === 'titulo') num.set(i, num.size) })
+  const natural = t.tipoPersona === 'natural'
+  const ultimo = bloques.length - 1, corte = Math.max(0, bloques[ultimo - 1]?.tipo === 'titulo' ? ultimo - 1 : ultimo)
+  const pintar = (b: Bloque, i: number) => {
+    if (b.tipo === 'tabla') return d.lineas.length ? <TablaItems key={i} lineas={d.lineas} e={e} serif sinPrecios={d.plantilla?.startsWith('acta') || d.plantilla === 'garantia' || d.plantilla === 'comodato'} /> : null
+    if (b.tipo === 'titulo') return <Text key={i} minPresenceAhead={46} style={{ fontWeight: 600, fontSize: 12.2, color: e.colorPrimario, marginTop: 9, marginBottom: 2.5 }}>{claus ? `${ordinal(num.get(i)!)}. ` : ''}{b.texto}</Text>
+    if (b.tipo === 'vineta') return <View key={i} style={[s.fila, { paddingLeft: 10, marginBottom: 2.5 }]}><Text style={{ width: 12, color: e.colorAcento }}>•</Text><Text style={{ flex: 1 }}><Rico t={b.texto} /></Text></View>
+    return <Text key={i} style={{ textAlign: b.texto.length > 90 ? 'justify' : 'left', marginBottom: 5 }}><Rico t={b.texto} /></Text>
+  }
+  return <Document title={`${d.titulo} ${d.numero ?? ''}`} author={nombreVisible(e)} language="es-CO">
+    <Page size="LETTER" style={[s.pagina, { paddingHorizontal: 56 }]}>
+      <View style={s.cuerpo}>
+      <Encabezado e={e} titulo={d.titulo ?? 'Documento'} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : undefined} />
+      <Text style={{ color: GRIS, fontSize: 8, textAlign: 'right', marginTop: -12, marginBottom: 14 }}>{fechaLarga(d.fecha)}</Text>
+      <View style={GAR}>{bloques.slice(0, corte).map(pintar)}</View>
+      {/* Las firmas nunca quedan solas en una hoja: viajan con el último texto. */}
+      <View wrap={false}>
+        <View style={GAR}>{bloques.slice(corte).map((b, i) => pintar(b, i + corte))}</View>
+      <View style={[s.fila, { gap: 40, marginTop: 26 }]}>
+        {p?.firmas !== 'tercero' ? <Firma nombre={e.representante || e.nombre} linea2={e.cedulaRepresentante ? 'C.C. ' + idTexto({ tipoId: '13', numeroId: e.cedulaRepresentante }, false) : undefined} linea3={nombreVisible(e)} rol={p?.partes?.[0] ?? (e.tipoPersona === 'natural' ? 'Propietario' : 'Representante legal')} imagen={e.firma} /> : null}
+        {p?.firmas !== 'empresa' ? <Firma nombre={v.firmante} linea2={v.firmante_id ? `Documento: ${v.firmante_id}` : undefined} linea3={natural ? undefined : t.nombre} rol={p?.partes?.[1] ?? 'Titular o representante'} /> : <View style={{ flex: 1 }} />}
+      </View>
+      </View>
+      </View>
+      <Pie e={e} />
+    </Page>
+  </Document>
+}

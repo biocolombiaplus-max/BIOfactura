@@ -1,0 +1,122 @@
+import { useEffect, useState } from 'react'
+import { Building2, FileText, Home, Package, Plus, ScrollText, Settings, ShieldCheck, Users, Menu } from 'lucide-react'
+import type { Documento, Producto, Tercero, TipoComercial } from '../domain/types'
+import { r2, saldo, usaValor, valorDoc } from '../domain/calculo'
+import { colorDoc, META, nombreDoc, nuevoDocumento, TIPOS_COMERCIALES } from '../domain/documentos'
+import { fechaCorta, hoy, idTexto, municipio, nombreVisible, pesos } from '../domain/formato'
+import { legalDesde, PLANTILLAS } from '../domain/plantillas'
+import { abrirDemo, borrar, cargar, cerrarError, elegirEmpresa, useDatos } from '../data/store'
+import emblema from '../assets/emblema.svg?raw'
+import { Dian, FormEmpresa, Respaldo } from './Ajustes'
+import { abrirNuevo, Editor, Estado } from './Editor'
+import { FichaProducto, FichaTercero, productoNuevo, terceroNuevo } from './fichas'
+import { Avisos, Boton, ir, Modal, Petalo, useRuta } from './kit'
+
+const Emblema = ({ t = 34 }: { t?: number }) => <span className="emblema" style={{ width: t, height: t }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: emblema }} />
+const NAV = [['', 'Inicio', Home], ['documentos', 'Documentos', FileText], ['contratos', 'Contratos y actas', ScrollText], ['contactos', 'Contactos', Users], ['productos', 'Productos', Package], ['dian', 'DIAN', ShieldCheck], ['ajustes', 'Mi empresa', Settings]] as const
+
+export function App() {
+  const m = useDatos(), ruta = useRuta(), [crear, setCrear] = useState(false), [menu, setMenu] = useState(false)
+  useEffect(() => { void cargar() }, [])
+  useEffect(() => { setCrear(false); setMenu(false) }, [ruta.join('/')])
+  if (!m.listo) return <p className="tenue centro">Abriendo…</p>
+  const error = m.error ? <div className="alerta" role="alert">{m.error} <button className="enlace" onClick={cerrarError}>Cerrar</button></div> : null
+  if (!m.empresa) return <main className="bienvenida"><Emblema t={64} /><h1>Bienvenido a BIOfactura</h1><p>Registra tu empresa con los datos del RUT y empieza a cotizar.</p><Boton onClick={() => void abrirDemo()}>Prefiero ver un ejemplo primero</Boton>{error}<FormEmpresa nueva /><Avisos /></main>
+  const [a, b] = ruta
+  return <div className="app">
+    <nav className={'lateral' + (menu ? ' abierto' : '')} aria-label="Principal">
+      <button className="marca" onClick={() => ir('')}><Emblema /><span>BIOfactura</span></button>
+      <Boton v="primario" onClick={() => setCrear(true)}><Plus size={18} />Crear</Boton>
+      <ul>{NAV.map(([r, t, I]) => <li key={r}><a href={'#/' + r} aria-current={(a ?? '') === r ? 'page' : undefined}><I size={18} />{t}</a></li>)}</ul>
+      <label className="empresa-sel"><Building2 size={16} /><span className="oculto-visual">Empresa</span><select value={m.empresaId} onChange={(e) => { if (e.target.value === '+') ir('empresa-nueva'); else if (e.target.value === 'demo') void abrirDemo().then(() => ir('')); else { elegirEmpresa(e.target.value); ir('') } }}>
+        {m.empresas.map((e) => <option key={e.id} value={e.id}>{nombreVisible(e)}{e.demo ? ' (ejemplo)' : ''}</option>)}
+        {!m.empresas.some((e) => e.id === 'demo') ? <option value="demo">Ver empresa de ejemplo</option> : null}<option value="+">Agregar otra empresa…</option></select></label>
+    </nav>
+    {menu ? <div className="telon" onClick={() => setMenu(false)} /> : null}
+    <main key={m.empresaId}>{error}
+      {a === 'documento' ? <Editor id={b} /> : a === 'documentos' ? <Documentos tipo={b as TipoComercial} crear={() => setCrear(true)} /> : a === 'contratos' ? <Contratos /> : a === 'contactos' ? <Contactos /> : a === 'productos' ? <Productos /> : a === 'dian' ? <Dian />
+        : a === 'ajustes' ? <div className="pagina"><h1>Mi empresa</h1><FormEmpresa /><Respaldo /></div> : a === 'empresa-nueva' ? <div className="pagina"><h1>Agregar empresa</h1><p className="tenue">Cada empresa tiene su logo, colores, contactos, productos y numeración.</p><FormEmpresa nueva /></div> : <Inicio crear={() => setCrear(true)} />}
+    </main>
+    <nav className="inferior" aria-label="Accesos rápidos"><a href="#/" aria-current={!a ? 'page' : undefined}><Home size={21} />Inicio</a><a href="#/documentos" aria-current={a === 'documentos' ? 'page' : undefined}><FileText size={21} />Documentos</a>
+      <button className="mas" aria-label="Crear documento" onClick={() => setCrear(true)}><Plus size={26} /></button>
+      <a href="#/contactos" aria-current={a === 'contactos' ? 'page' : undefined}><Users size={21} />Contactos</a><button onClick={() => setMenu(true)}><Menu size={21} />Más</button></nav>
+    {crear ? <Modal titulo="¿Qué quieres crear?" cerrar={() => setCrear(false)}><Crear cerrar={() => setCrear(false)} /></Modal> : null}
+    <Avisos />
+  </div>
+}
+
+const nuevoDe = (e: Parameters<typeof nuevoDocumento>[0], t: TipoComercial) => abrirNuevo(nuevoDocumento(e, t))
+function Crear({ cerrar }: { cerrar: () => void }) {
+  const { empresa } = useDatos()
+  return <div className="crear-lista">{TIPOS_COMERCIALES.map((t) => <button key={t} onClick={() => { cerrar(); nuevoDe(empresa!, t) }}><Petalo color={META[t].color} alto={30} /><span><b>{META[t].nombre}</b><small>{META[t].ayuda}</small></span></button>)}
+    <button onClick={() => { cerrar(); ir('contratos') }}><Petalo color={colorDoc('legal')} alto={30} /><span><b>Contrato, convenio o acta</b><small>{PLANTILLAS.length} plantillas listas para completar</small></span></button></div>
+}
+
+function Filas({ docs, porSaldo }: { docs: Documento[]; porSaldo?: boolean }) {
+  const { documentos, terceros } = useDatos()
+  return <ul className="filas">{docs.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}><Petalo color={colorDoc(d.tipo)} />
+    <span className="f-prin"><b>{(d.terceroSnap ?? terceros.find((t) => t.id === d.terceroId))?.nombre ?? 'Sin contacto'}</b><small>{nombreDoc(d)} {d.numero ?? ''} · {fechaCorta(d.fecha)}</small></span>
+    <span className="f-val">{d.tipo !== 'legal' && d.tipo !== 'remision' ? <b>{pesos(porSaldo ? saldo(d, documentos) : valorDoc(d))}</b> : null}<Estado d={d} documentos={documentos} /></span></a></li>)}</ul>
+}
+const recientes = (l: Documento[]) => [...l].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado))
+
+function Inicio({ crear }: { crear: () => void }) {
+  const { empresa: e, documentos, productos, terceros } = useDatos(), f = hoy(), mes = f.slice(0, 7)
+  const fact = documentos.filter((d) => d.tipo === 'factura' && d.estado === 'emitido')
+  const suma = (l: number[]) => r2(l.reduce((s, x) => s + x, 0))
+  const nc = documentos.filter((d) => d.tipo === 'nota_credito' && d.estado === 'emitido' && d.fecha.startsWith(mes))
+  const porCobrar = fact.map((d) => ({ d, s: saldo(d, documentos) })).filter((x) => x.s > 0).sort((a, b) => (a.d.vence ?? '').localeCompare(b.d.vence ?? ''))
+  const vencido = porCobrar.filter((x) => x.d.vence && x.d.vence < f), abiertas = documentos.filter((d) => d.tipo === 'cotizacion' && d.estado === 'emitido')
+  const pasos: [boolean, string, string][] = [[!!e!.logo, 'Sube tu logo', 'ajustes'], [!!e!.banco, 'Agrega tus datos bancarios', 'ajustes'], [productos.length > 0, 'Registra tu primer producto o servicio', 'productos'], [terceros.length > 0, 'Registra tu primer cliente', 'contactos']]
+  const faltan = pasos.filter((p) => !p[0]), resp = localStorage.getItem('respaldo'), sinResp = documentos.length > 4 && (!resp || Date.now() - Date.parse(resp) > 7 * 864e5)
+  return <div className="pagina inicio">
+    <header className="saludo"><h1>{nombreVisible(e!)}</h1><Boton v="primario" onClick={crear}><Plus size={18} />Crear documento</Boton></header>
+    <div className="rapidos">{(['cotizacion', 'factura', 'orden_compra', 'recibo'] as TipoComercial[]).map((t) => <button key={t} onClick={() => nuevoDe(e!, t)}><Petalo color={META[t].color} alto={34} /><span>{META[t].nombre}</span></button>)}<button onClick={() => ir('contratos')}><Petalo color={colorDoc('legal')} alto={34} /><span>Contrato</span></button></div>
+    <dl className="cifras"><div><dt>Facturado este mes</dt><dd>{pesos(suma([...fact.filter((d) => d.fecha.startsWith(mes)).map(valorDoc), ...nc.map((d) => -valorDoc(d))]))}</dd></div><div><dt>Por cobrar</dt><dd>{pesos(suma(porCobrar.map((x) => x.s)))}</dd></div><div className={vencido.length ? 'mal' : ''}><dt>Vencido</dt><dd>{pesos(suma(vencido.map((x) => x.s)))}</dd></div><div><dt>Cotizaciones por responder</dt><dd>{pesos(suma(abiertas.map(valorDoc)))}</dd></div></dl>
+    {faltan.length ? <section className="bloque"><h2>Para que tus documentos salgan completos</h2><ul className="pasos">{faltan.map(([, t, r]) => <li key={t}><a href={'#/' + r}>{t}</a></li>)}</ul></section> : null}
+    {sinResp ? <p className="alerta">{resp ? 'Llevas más de una semana sin respaldo.' : 'Aún no has descargado un respaldo.'} <a href="#/ajustes">Descargar respaldo</a></p> : null}
+    {porCobrar.length ? <section><h2>Por cobrar</h2><Filas porSaldo docs={porCobrar.slice(0, 5).map((x) => x.d)} /></section> : null}
+    <section><h2>Últimos documentos</h2>{documentos.length ? <Filas docs={recientes(documentos).slice(0, 8)} /> : <p className="vacio">Aquí verás lo que vayas creando. Empieza con una cotización.</p>}</section>
+  </div>
+}
+
+const contiene = (q: string, ...s: (string | undefined)[]) => { const n = (x: string) => x.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); return n(s.join(' ')).includes(n(q)) }
+const Buscar = ({ q, set, que }: { q: string; set: (s: string) => void; que: string }) => <input type="search" className="buscar" aria-label={`Buscar ${que}`} placeholder={`Buscar ${que}`} value={q} onChange={(e) => set(e.target.value)} />
+
+function Documentos({ tipo, crear }: { tipo?: TipoComercial; crear: () => void }) {
+  const { documentos, empresa } = useDatos(), [q, setQ] = useState('')
+  const l = recientes(documentos.filter((d) => (tipo ? d.tipo === tipo : true) && contiene(q, d.numero, d.terceroSnap?.nombre, d.asunto, nombreDoc(d))))
+  const vigentes = l.filter((d) => d.estado !== 'borrador' && d.estado !== 'anulado')
+  return <div className="pagina"><header className="saludo"><h1>{tipo ? META[tipo].plural : 'Documentos'}</h1><Boton v="primario" onClick={() => (tipo ? nuevoDe(empresa!, tipo) : crear())}><Plus size={18} />{tipo ? `Crear ${META[tipo].nombre.toLowerCase()}` : 'Crear documento'}</Boton></header>
+    <div className="filtros"><a href="#/documentos" aria-current={!tipo ? 'true' : undefined}>Todos</a>{TIPOS_COMERCIALES.map((t) => <a key={t} href={'#/documentos/' + t} aria-current={tipo === t ? 'true' : undefined}>{META[t].plural}</a>)}</div>
+    <Buscar q={q} set={setQ} que="por cliente, número o asunto" />
+    {l.length ? <Filas docs={l} /> : <p className="vacio">{q ? 'Ningún documento coincide con la búsqueda.' : 'Todavía no hay documentos aquí.'}</p>}
+    {tipo && vigentes.length && tipo !== 'remision' ? <p className="tenue">{vigentes.length} vigentes por {pesos(r2(vigentes.reduce((s, d) => s + (usaValor(d) ? d.valor ?? 0 : valorDoc(d)), 0)))}</p> : null}</div>
+}
+
+function Contratos() {
+  const { empresa, documentos } = useDatos(), hechos = recientes(documentos.filter((d) => d.tipo === 'legal'))
+  return <div className="pagina"><h1>Contratos, convenios y actas</h1><p className="tenue">Elige una plantilla, completa los datos y descarga. Si partes de una cotización, el cliente, los ítems y el valor se llenan solos. Son modelos generales: pide a tu abogado que los revise antes de usarlos en negocios importantes.</p>
+    {[...new Set(PLANTILLAS.map((p) => p.grupo))].map((g) => <section key={g}><h2>{g}</h2><div className="crear-lista">{PLANTILLAS.filter((p) => p.grupo === g).map((p) => <button key={p.id} onClick={() => abrirNuevo(legalDesde(p, nuevoDocumento(empresa!, 'legal')))}><Petalo color={colorDoc('legal')} alto={28} /><span><b>{p.nombre}</b><small>{p.ayuda}</small></span></button>)}</div></section>)}
+    {hechos.length ? <section><h2>Creados</h2><Filas docs={hechos} /></section> : null}</div>
+}
+
+function Contactos() {
+  const { terceros, empresa, documentos } = useDatos(), [q, setQ] = useState(''), [f, setF] = useState<Tercero>()
+  const l = terceros.filter((t) => contiene(q, t.nombre, t.numeroId, t.correo)).sort((a, b) => a.nombre.localeCompare(b.nombre))
+  const deuda = (t: Tercero) => r2(documentos.filter((d) => d.tipo === 'factura' && d.terceroId === t.id).reduce((s, d) => s + saldo(d, documentos), 0))
+  return <div className="pagina"><header className="saludo"><h1>Clientes y proveedores</h1><Boton v="primario" onClick={() => setF(terceroNuevo(empresa!.id, 'cliente'))}><Plus size={18} />Crear contacto</Boton></header>
+    {terceros.length ? <Buscar q={q} set={setQ} que="contactos" /> : null}
+    {l.length ? <ul className="filas">{l.map((t) => { const s = deuda(t); return <li key={t.id}><button onClick={() => setF(t)}><span className="inicial">{t.nombre[0]}</span><span className="f-prin"><b>{t.nombre}</b><small>{[idTexto(t), municipio(t.municipio)?.nombre, t.telefono].filter(Boolean).join(' · ')}</small></span><span className="f-val">{s > 0 ? <b>{pesos(s)}</b> : null}<small>{s > 0 ? 'por cobrar' : { cliente: 'Cliente', proveedor: 'Proveedor', ambos: 'Cliente y proveedor' }[t.rol]}</small></span></button></li> })}</ul> : <p className="vacio">{q ? 'Ningún contacto coincide.' : 'Crea tu primer cliente. También puedes hacerlo mientras armas una cotización.'}</p>}
+    {f ? <FichaTercero key={f.id} inicial={f} cerrar={() => setF(undefined)} /> : null}</div>
+}
+
+function Productos() {
+  const { productos, empresa } = useDatos(), [q, setQ] = useState(''), [f, setF] = useState<Producto>(), [quitar, setQuitar] = useState<Producto>()
+  const l = productos.filter((p) => contiene(q, p.nombre, p.codigo, p.categoria, p.marca)).sort((a, b) => a.categoria.localeCompare(b.categoria) || a.nombre.localeCompare(b.nombre))
+  return <div className="pagina"><header className="saludo"><h1>Productos y servicios</h1><Boton v="primario" onClick={() => setF(productoNuevo(empresa!.id))}><Plus size={18} />Crear producto</Boton></header>
+    {productos.length ? <Buscar q={q} set={setQ} que="productos" /> : <p className="vacio">Registra tus equipos, software y servicios de marketing. Quedan listos para agregarlos a cualquier documento con un clic.</p>}
+    {[...new Set(l.map((p) => p.categoria))].map((c) => <section key={c}><h2>{c}</h2><ul className="filas">{l.filter((p) => p.categoria === c).map((p) => <li key={p.id} className="con-accion"><button onClick={() => setF(p)}>{p.imagen ? <img src={p.imagen} alt="" className="mini" /> : <span className="inicial">{p.nombre[0]}</span>}<span className="f-prin"><b>{p.nombre}</b><small>{[p.codigo, p.marca, p.modelo].filter(Boolean).join(' · ') || p.unidad}</small></span><span className="f-val"><b>{pesos(p.precio)}</b><small>{empresa!.responsableIva === 'no' ? p.unidad : p.iva === 'EXC' ? 'Excluido de IVA' : `+ IVA ${p.iva}%`}</small></span></button><button className="enlace" onClick={() => setQuitar(p)}>Eliminar</button></li>)}</ul></section>)}
+    {f ? <FichaProducto key={f.id} inicial={f} cerrar={() => setF(undefined)} /> : null}
+    {quitar ? <Modal titulo="Eliminar producto" cerrar={() => setQuitar(undefined)} pie={<><Boton onClick={() => setQuitar(undefined)}>Cancelar</Boton><Boton v="primario" onClick={() => { borrar('productos', quitar.id); setQuitar(undefined) }}>Eliminar</Boton></>}><p>Se eliminará “{quitar.nombre}” del catálogo. Los documentos que ya lo incluyen no cambian.</p></Modal> : null}</div>
+}

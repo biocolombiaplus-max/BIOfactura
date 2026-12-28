@@ -1,0 +1,82 @@
+import { describe, expect, it } from 'vitest'
+import { saldo, totales } from './calculo'
+import { cufe, generarXml, validarFiscal } from './dian'
+import { convertir, nuevoDocumento, siguienteNumero } from './documentos'
+import { dv, enLetras, MUNICIPIOS, paraPdf, sumarDias } from './formato'
+import { componer, legalDesde, pendientes, PLANTILLAS, variables } from './plantillas'
+import { empresaDemo, tercerosDemo } from '../data/demo'
+import type { Linea } from './types'
+
+const l = (p: Partial<Linea>): Linea => ({ id: '1', nombre: 'X', unidad: 'Unidad', cantidad: 1, precio: 0, descuento: 0, iva: 19, ...p })
+const e = empresaDemo(), [t] = tercerosDemo(e.id)
+
+describe('formato', () => {
+  it('calcula el DV del NIT', () => { expect(dv('800197268')).toBe('4'); expect(dv('860002964')).toBe('4') })
+  it('escribe valores en letras', () => {
+    expect(enLetras(1)).toBe('Un peso M/CTE')
+    expect(enLetras(1000000)).toBe('Un millón de pesos M/CTE')
+    expect(enLetras(21000)).toBe('Veintiún mil pesos M/CTE')
+    expect(enLetras(1234567.5)).toBe('Un millón doscientos treinta y cuatro mil quinientos sesenta y siete pesos con cincuenta centavos M/CTE')
+    expect(enLetras(100100101)).toBe('Cien millones cien mil ciento un pesos M/CTE')
+    expect(enLetras(2000000000)).toBe('Dos mil millones de pesos M/CTE')
+  })
+  it('trae los municipios del DANE', () => { expect(MUNICIPIOS).toHaveLength(1122); expect(MUNICIPIOS.find((m) => m.codigo === '54001')?.nombre).toBe('Cúcuta') })
+  it('adapta símbolos médicos al PDF', () => expect(paraPdf('SpO₂ ≥ 95% a 25 °C, 10 μL, nin\u0303o ✅')).toBe('SpO2 >= 95% a 25 °C, 10 µL, niño '))
+  it('suma días entre años', () => expect(sumarDias('2026-12-28', 15)).toBe('2027-01-12'))
+})
+
+describe('cálculo', () => {
+  it('totaliza por tarifa, descuento y retenciones', () => {
+    const T = totales([l({ cantidad: 2, precio: 1000000, descuento: 10 }), l({ precio: 500000, iva: 'EXC' }), l({ precio: 100000, iva: 5 })], [{ tipo: 'fuente', tarifa: 2.5 }, { tipo: 'iva', tarifa: 15 }, { tipo: 'ica', tarifa: 5 }])
+    expect(T).toMatchObject({ bruto: 2600000, descuento: 200000, subtotal: 2400000, iva: 347000, total: 2747000 })
+    expect(T.retenciones.map((r) => r.valor)).toEqual([60000, 52050, 12000])
+    expect(T.neto).toBe(2622950)
+    expect(T.porTarifa.map((p) => p.tarifa)).toEqual([19, 5, 'EXC'])
+  })
+  it('redondea centavos sin error binario', () => expect(totales([l({ cantidad: 3, precio: 1.005, iva: 'EXC' })]).total).toBe(3.02))
+  it('descuenta recibos y notas del saldo', () => {
+    const f = { ...nuevoDocumento(e, 'factura'), estado: 'emitido' as const, lineas: [l({ precio: 100000 })] }
+    const rc = { ...convertir(f, 'recibo', e, 119000), valor: 19000, estado: 'emitido' as const }
+    const nc = { ...convertir(f, 'nota_credito', e), lineas: [l({ precio: 50000 })], estado: 'emitido' as const }
+    expect(saldo(f, [f, rc, nc])).toBe(40500)
+    expect(saldo(f, [f, { ...rc, estado: 'anulado' }])).toBe(119000)
+  })
+})
+
+describe('DIAN', () => {
+  it('reproduce el CUFE del ejemplo oficial del Anexo Técnico', async () => {
+    expect(await cufe({ numero: '323200000129', fecha: '2019-01-16', hora: '10:53:10-05:00', subtotal: 1500000, iva: 285000, total: 1785000, nitEmisor: '700085371', idAdquirente: '800199436', clave: '693ff6f2a553c3646a063436fd4dd9ded0311471', ambiente: '1' }))
+      .toBe('8bb918b19ba22a694f1da11c643b5e9de39adf60311cf179179e9b33381030bcd4c3c3f156c506ed5908f9276f5bd9b4')
+  })
+  it('valida antes de emitir', () => {
+    const d = { ...nuevoDocumento(e, 'factura'), lineas: [l({ precio: 1000 })] }
+    expect(validarFiscal(d, e, t)).toEqual([])
+    expect(validarFiscal(d, { ...e, responsableIva: 'no' }, t)[0]).toMatch(/no responsable de IVA/)
+    expect(validarFiscal(d, { ...e, responsableIva: 'sin_definir' }, t)).toHaveLength(1)
+    expect(validarFiscal({ ...d, lineas: [] }, e, undefined)).toHaveLength(2)
+    const res = { numero: '1876', fecha: '2026-01-01', prefijo: 'FE', desde: 100, hasta: 200, vigenciaDesde: '2020-01-01', vigenciaHasta: '2099-01-01', claveTecnica: 'k' }
+    const er = { ...e, dian: { ...e.dian, resolucion: res } }
+    expect(siguienteNumero(er, 'factura').numero).toBe('FE100')
+    expect(validarFiscal(d, { ...er, numeracion: { ...e.numeracion, factura: { prefijo: 'FV', siguiente: 201 } } }, t)[0]).toMatch(/agotó/)
+  })
+  it('numera sin saltos', () => { const a = siguienteNumero(e, 'remision'); const b = siguienteNumero(a.empresa, 'remision'); expect(b.consecutivo).toBe(a.consecutivo + 1) })
+  it('genera XML con los textos escapados', async () => {
+    const d = { ...nuevoDocumento(e, 'factura'), estado: 'emitido' as const, numero: 'FV1', lineas: [l({ nombre: 'A & <B>', precio: 1000, descuento: 5 })] }
+    const x = await generarXml(d, e, t)
+    expect(x).toContain('A &amp; &lt;B&gt;'); expect(x).toContain('<cbc:PayableAmount currencyID="COP">1130.50</cbc:PayableAmount>')
+    const nc = { ...convertir(d, 'nota_credito', e), numero: 'NC1', estado: 'emitido' as const }
+    expect(await generarXml(nc, e, t, d)).toContain('<cac:BillingReference>')
+  })
+})
+
+describe('plantillas', () => {
+  it('todas las variables existen', () => {
+    for (const p of PLANTILLAS) {
+      const d = legalDesde(p, nuevoDocumento(e, 'legal'), undefined, t)
+      d.campos = Object.fromEntries(p.campos.map((c) => [c.k, c.tipo === 'fecha' ? '2026-01-01' : c.tipo === 'valor' ? '1000' : 'dato']))
+      expect(pendientes(p.cuerpo, variables(d, e, t)), p.id).toEqual([])
+      expect(componer(p.cuerpo, variables(d, e, t)).some((b) => b.texto.includes('{{'))).toBe(false)
+    }
+  })
+  it('deja una línea en los datos vacíos', () => expect(componer('Hola {{x}}', {})[0].texto).toBe('Hola ______________'))
+})

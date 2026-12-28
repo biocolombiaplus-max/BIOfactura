@@ -1,0 +1,144 @@
+import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
+import type { Documento, Empresa, Linea, Tercero } from '../domain/types'
+import { totales, totalLinea, usaValor } from '../domain/calculo'
+import { META } from '../domain/documentos'
+import { CONCEPTOS, esElectronico, MEDIOS_PAGO } from '../domain/dian'
+import { enLetras, fechaLarga, idTexto, nombreVisible, numero, pesos } from '../domain/formato'
+import type { TipoComercial } from '../domain/types'
+import { Encabezado, Ficha, Firma, GRIS, LINEA, Marca, Petalos, Pie, s, tinte } from './base'
+
+export interface Extras { qr?: string; codigo?: string; origen?: Documento }
+const nombreIva = (t: Linea['iva']) => (t === 'EXC' ? 'Excl.' : `${t}%`)
+
+export function TablaItems({ lineas, e, imagenes, sinPrecios, serif }: { lineas: Linea[]; e: Empresa; imagenes?: boolean; sinPrecios?: boolean; serif?: boolean }) {
+  const conIva = lineas.some((l) => l.iva !== 'EXC') && !sinPrecios, conDesc = lineas.some((l) => l.descuento > 0) && !sinPrecios
+  const W = { n: 20, cant: 58, precio: 76, desc: 36, iva: 34, total: 82 }
+  const th = { color: '#fff', fontWeight: 600 as const, fontSize: 7.8 }
+  return <View style={{ marginBottom: 12, fontFamily: 'Franklin', fontSize: 8.6, lineHeight: 1.4, marginTop: serif ? 6 : 0 }}>
+    <View fixed style={[s.fila, { backgroundColor: e.colorPrimario, paddingVertical: 6, paddingHorizontal: 8, gap: 6 }]}>
+      <Text style={[th, { width: W.n }]}>N.º</Text><Text style={[th, { flex: 1 }]}>Descripción</Text>
+      <Text style={[th, { width: W.cant, textAlign: 'right' }]}>Cantidad</Text>
+      {!sinPrecios && <><Text style={[th, { width: W.precio, textAlign: 'right' }]}>Valor unitario</Text>
+        {conDesc && <Text style={[th, { width: W.desc, textAlign: 'right' }]}>Dto.</Text>}
+        {conIva && <Text style={[th, { width: W.iva, textAlign: 'right' }]}>IVA</Text>}
+        <Text style={[th, { width: W.total, textAlign: 'right' }]}>Subtotal</Text></>}
+    </View>
+    {lineas.map((l, i) => <View key={l.id} wrap={(l.detalle?.length ?? 0) > 700} style={[s.fila, { paddingVertical: 7, paddingHorizontal: 8, gap: 6, borderBottomWidth: 0.6, borderBottomColor: LINEA }]}>
+      <Text style={{ width: W.n, color: GRIS }}>{i + 1}</Text>
+      <View style={[s.fila, { flex: 1, gap: 8 }]}>
+        {imagenes && l.imagen ? <Image src={l.imagen} style={{ width: 52, height: 52, objectFit: 'contain' }} /> : null}
+        <View style={{ flex: 1 }}>
+          <Text style={s.negrita}>{l.nombre}</Text>
+          {l.codigo ? <Text style={s.etiqueta}>Ref. {l.codigo}</Text> : null}
+          {l.detalle ? <Text style={{ color: GRIS, fontSize: 7.8, lineHeight: 1.35 }}>{l.detalle}</Text> : null}
+        </View>
+      </View>
+      <View style={{ width: W.cant, alignItems: 'flex-end' }}><Text>{numero(l.cantidad)}</Text><Text style={s.etiqueta}>{l.unidad}</Text></View>
+      {!sinPrecios && <><Text style={{ width: W.precio, textAlign: 'right' }}>{pesos(l.precio)}</Text>
+        {conDesc && <Text style={{ width: W.desc, textAlign: 'right' }}>{l.descuento ? `${numero(l.descuento)}%` : '–'}</Text>}
+        {conIva && <Text style={{ width: W.iva, textAlign: 'right' }}>{nombreIva(l.iva)}</Text>}
+        <Text style={[s.negrita, { width: W.total, textAlign: 'right' }]}>{pesos(totalLinea(l).base)}</Text></>}
+    </View>)}
+  </View>
+}
+
+const Dato = ({ k, v }: { k: string; v?: string }) => (v ? <View style={[s.fila, { justifyContent: 'space-between', gap: 8, paddingVertical: 1.4 }]}><Text style={{ color: GRIS }}>{k}</Text><Text style={[s.negrita, { textAlign: 'right', flex: 1 }]}>{v}</Text></View> : null)
+const Suma = ({ k, v }: { k: string; v: string }) => <View style={[s.fila, { justifyContent: 'space-between', paddingVertical: 2.4, paddingHorizontal: 10 }]}><Text style={{ color: GRIS }}>{k}</Text><Text>{v}</Text></View>
+const Nota = ({ t, x, c }: { t: string; x?: string; c: string }) => (x?.trim() ? <View style={{ marginBottom: 9 }}><Text style={{ fontWeight: 600, color: c, marginBottom: 2 }}>{t}</Text>{x.trim().split('\n').map((l, i) => <Text key={i}>{l || ' '}</Text>)}</View> : null)
+
+function Portada({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
+  return <Page size="LETTER" style={{ fontFamily: 'Franklin', color: '#fff' }}>
+    <View style={{ height: 300, paddingHorizontal: 54, justifyContent: 'center' }}><Marca e={e} alto={112} /></View>
+    <View style={{ flex: 1, backgroundColor: e.colorPrimario, paddingHorizontal: 54, paddingTop: 58, position: 'relative' }}>
+      <View style={{ position: 'absolute', right: -34, bottom: -42 }}><Petalos e={e} ancho={318} /></View>
+      <Text style={{ fontFamily: 'Garamond', fontSize: 46, lineHeight: 1.05 }}>Propuesta{'\n'}comercial</Text>
+      <View style={{ width: 54, height: 3, backgroundColor: e.colorAcento, marginVertical: 20 }} />
+      {d.asunto ? <Text style={{ fontSize: 14, maxWidth: 300, lineHeight: 1.4 }}>{d.asunto}</Text> : null}
+      <View style={{ position: 'absolute', left: 54, bottom: 54, maxWidth: 260 }}>
+        <Text style={{ fontSize: 9, color: tinte(e.colorPrimario, 0.25) }}>Preparada para</Text>
+        <Text style={{ fontSize: 15, fontWeight: 600, marginBottom: 12, lineHeight: 1.25 }}>{t.nombre}</Text>
+        <Text style={{ fontSize: 9.5 }}>{fechaLarga(d.fecha)}</Text>
+        <Text style={{ fontSize: 9.5 }}>{d.numero ? `Cotización N.º ${d.numero}` : 'Borrador'}</Text>
+      </View>
+    </View>
+  </Page>
+}
+
+const RECIBE: Partial<Record<TipoComercial, string>> = { cotizacion: 'Acepta el cliente (nombre, documento y fecha)', remision: 'Recibí conforme (nombre, documento y fecha)', orden_compra: 'Acepta el proveedor', recibo: 'Entregó', egreso: 'Recibí (nombre y documento)', factura: 'Recibido (nombre, documento y fecha)' }
+
+export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero; x: Extras }) {
+  const tipo = d.tipo as TipoComercial, m = META[tipo], T = totales(d.lineas, d.retenciones), c = e.colorPrimario
+  const fiscal = esElectronico(d), valor = usaValor(d), sinPrecios = tipo === 'remision', r = e.dian.resolucion
+  const total = valor ? d.valor ?? 0 : T.total
+  const alLado = !valor && !sinPrecios && (d.condiciones ?? '').length < 700
+  const aNombre = tipo === 'orden_compra' || tipo === 'egreso' ? 'Proveedor' : 'Cliente'
+  return <Document title={`${m.titulo} ${d.numero ?? ''}`} author={nombreVisible(e)} language="es-CO">
+    {tipo === 'cotizacion' && d.portada ? <Portada d={d} e={e} t={t} /> : null}
+    <Page size="LETTER" style={s.pagina}>
+      <View style={s.cuerpo}>
+      <Encabezado e={e} titulo={m.titulo} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : fiscal ? 'Pendiente de validación DIAN' : undefined} />
+      <View style={[s.fila, { gap: 18, marginBottom: 14 }]}>
+        <Ficha titulo="Emitido por" i={e} color={c} />
+        <Ficha titulo={aNombre} i={t} color={c} />
+        <View style={{ width: 172, backgroundColor: tinte(c, 0.07), padding: 10, alignSelf: 'flex-start' }}>
+          <Dato k="Fecha" v={fechaLarga(d.fecha)} />
+          {fiscal && d.hora ? <Dato k="Hora" v={d.hora} /> : null}
+          <Dato k={tipo === 'cotizacion' ? 'Válida hasta' : tipo === 'orden_compra' ? 'Entregar antes de' : 'Vence'} v={fechaLarga(d.vence)} />
+          <Dato k="Forma de pago" v={d.formaPago && (d.formaPago === 'contado' ? 'Contado' : 'Crédito')} />
+          <Dato k="Medio de pago" v={d.medioPago && MEDIOS_PAGO[d.medioPago]} />
+          <Dato k="Orden de compra" v={d.ordenCompra} />
+          <Dato k="Documento relacionado" v={x.origen?.numero} />
+        </View>
+      </View>
+      {tipo === 'cuenta_cobro' ? <Text style={{ fontSize: 10, marginBottom: 12 }}><Text style={s.negrita}>{t.nombre}</Text>, con {idTexto(t)}, debe a <Text style={s.negrita}>{e.nombre}</Text>, con {idTexto(e)}, la suma de <Text style={s.negrita}>{pesos(total)}</Text> por los siguientes conceptos:</Text> : null}
+      {d.asunto && !valor ? <Text style={{ fontFamily: 'Garamond', fontSize: 14, color: c, marginBottom: 9, lineHeight: 1.25 }}>{d.asunto}</Text> : null}
+      {tipo === 'nota_credito' || tipo === 'nota_debito' ? <Text style={{ marginBottom: 10 }}><Text style={s.negrita}>Motivo: </Text>{CONCEPTOS[tipo][d.concepto ?? '']}</Text> : null}
+
+      {valor
+        ? <View style={{ borderWidth: 0.8, borderColor: LINEA, marginBottom: 14 }}>
+          <View style={{ backgroundColor: c, color: '#fff', padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ fontSize: 11 }}>{tipo === 'recibo' ? 'Recibimos la suma de' : 'Pagamos la suma de'}</Text><Text style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.1 }}>{pesos(total)}</Text></View>
+          <View style={{ padding: 16, gap: 6 }}><Text><Text style={{ color: GRIS }}>En letras: </Text>{enLetras(total)}</Text><Text><Text style={{ color: GRIS }}>Por concepto de: </Text>{d.asunto || '—'}</Text></View>
+        </View>
+        : <TablaItems lineas={d.lineas} e={e} imagenes={d.mostrarImagenes} sinPrecios={sinPrecios} />}
+
+      {/* Las condiciones cortas van junto al total para aprovechar la hoja. */}
+      {!valor && !sinPrecios ? <View wrap={false} style={[s.fila, { gap: 24, marginBottom: 14 }]}>
+        <View style={{ flex: 1 }}>
+          <Nota t="Valor en letras" x={enLetras(T.total)} c={c} />
+          {tipo !== 'orden_compra' && tipo !== 'nota_credito' ? <Nota t="Datos para el pago" x={e.banco} c={c} /> : null}
+          {alLado ? <Nota t="Condiciones" x={d.condiciones} c={c} /> : null}
+          {e.responsableIva === 'no' && tipo !== 'orden_compra' ? <Text style={s.etiqueta}>Emisor no responsable de IVA.</Text> : null}
+        </View>
+        <View style={{ width: 236 }}>
+          <Suma k="Subtotal" v={pesos(T.bruto)} />
+          {T.descuento ? <Suma k="Descuentos" v={'- ' + pesos(T.descuento)} /> : null}
+          {T.porTarifa.filter((p) => p.tarifa !== 'EXC').map((p) => <Suma key={String(p.tarifa)} k={`IVA ${p.tarifa}% sobre ${pesos(p.base)}`} v={pesos(p.iva)} />)}
+          <View style={[s.fila, { backgroundColor: c, color: '#fff', paddingVertical: 8, paddingHorizontal: 10, justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }]}><Text style={{ fontSize: 10, fontWeight: 600 }}>Total COP</Text><Text style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.1 }}>{pesos(T.total)}</Text></View>
+          {T.retenciones.length ? <View style={{ marginTop: 4 }}>{T.retenciones.map((q) => <Suma key={q.tipo} k={`${{ fuente: 'Retención en la fuente', iva: 'ReteIVA', ica: 'ReteICA' }[q.tipo]} ${numero(q.tarifa)}${q.tipo === 'ica' ? ' por mil' : '%'}`} v={'- ' + pesos(q.valor)} />)}
+            <View style={[s.fila, { justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 3 }]}><Text style={s.negrita}>Neto a pagar</Text><Text style={s.negrita}>{pesos(T.neto)}</Text></View></View> : null}
+        </View>
+      </View> : null}
+
+      {!alLado ? <Nota t="Condiciones" x={d.condiciones} c={c} /> : null}
+      <Nota t="Observaciones" x={d.notas} c={c} />
+
+      {fiscal ? <View wrap={false} style={[s.fila, { gap: 12, borderWidth: 0.8, borderColor: LINEA, padding: 10, marginTop: 4 }]}>
+        {x.qr ? <Image src={x.qr} style={{ width: 74, height: 74 }} /> : null}
+        <View style={{ flex: 1, fontSize: 7.4, gap: 2 }}>
+          <Text style={{ fontWeight: 600, fontSize: 8, color: '#A2461A' }}>Documento sin validación previa de la DIAN: no es una factura electrónica de venta ni sirve como soporte fiscal.</Text>
+          {tipo === 'factura' && r?.numero ? <Text>Autorización de numeración DIAN N.º {r.numero} del {fechaLarga(r.fecha)}. Rango {r.prefijo}{r.desde} a {r.prefijo}{r.hasta}. Vigencia hasta el {fechaLarga(r.vigenciaHasta)}.</Text> : <Text>{tipo === 'factura' ? 'Numeración interna, sin resolución de la DIAN registrada.' : null}</Text>}
+          <Text>{e.responsableIva === 'si' ? 'Responsable de IVA' : 'No responsable de IVA'}{e.responsabilidades.includes('O-13') ? ' · Gran contribuyente' : ''}{e.responsabilidades.includes('O-15') ? ' · Autorretenedor' : ''}{e.responsabilidades.includes('O-23') ? ' · Agente de retención de IVA' : ''}{e.responsabilidades.includes('O-47') ? ' · Régimen simple de tributación' : ''}</Text>
+          {x.codigo ? <Text>{tipo === 'factura' ? 'CUFE' : 'CUDE'} preliminar: {x.codigo.match(/.{1,48}/g)!.join('\n')}</Text> : null}
+          <Text>Generado con BIOfactura.</Text>
+        </View>
+      </View> : null}
+
+      <View wrap={false} style={[s.fila, { gap: 40, marginTop: 14 }]}>
+        <Firma nombre={e.representante || nombreVisible(e)} linea2={nombreVisible(e)} rol={{ recibo: 'Recibió', remision: 'Entregó', egreso: 'Autorizó' }[tipo as string] ?? 'Elaborado por'} imagen={e.firma} />
+        {RECIBE[tipo] ? <Firma rol={RECIBE[tipo]!} /> : <View style={{ flex: 1 }} />}
+      </View>
+      </View>
+      <Pie e={e} />
+    </Page>
+  </Document>
+}

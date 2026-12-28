@@ -1,0 +1,493 @@
+import type { Documento, Empresa, Tercero } from './types'
+import { totales } from './calculo'
+import { cedula, enLetras, fechaLarga, idTexto, municipio, nombreVisible, pesos } from './formato'
+
+/**
+ * Plantillas legales. Formato del cuerpo:
+ *   "## Título" cláusula · "- texto" viñeta · {{variable}} dato · {{tabla}} ítems del documento de origen.
+ */
+export interface Campo { k: string; label: string; def?: string; largo?: boolean; tipo?: 'texto' | 'fecha' | 'valor' | 'numero' }
+export interface Plantilla { id: string; nombre: string; grupo: string; ayuda: string; firmas: 'ambas' | 'empresa' | 'tercero'; partes?: [string, string]; campos: Campo[]; cuerpo: string }
+
+const f = (k: string, label: string, def = '', tipo: Campo['tipo'] = 'texto'): Campo => ({ k, label, def, tipo })
+const L = (k: string, label: string, def = ''): Campo => ({ k, label, def, largo: true })
+
+const comparecen = (a: string, b: string) => `Entre los suscritos, {{empresa_comparece}}, con domicilio en {{empresa_ciudad}}, quien en adelante se denominará **${a}**; y {{tercero_comparece}}, con domicilio en {{tercero_ciudad}}, quien en adelante se denominará **${b}**, se celebra el presente documento, que se rige por las siguientes cláusulas:`
+const datos = `## Protección de datos personales
+Las partes tratarán los datos personales a los que accedan conforme a la Ley 1581 de 2012 y el Decreto 1074 de 2015, solo para ejecutar este documento y con medidas de seguridad adecuadas. Los datos de salud son datos sensibles y exigen autorización expresa del titular o una causa legal que permita su tratamiento.`
+const confid = `## Confidencialidad
+Cada parte mantendrá en reserva la información técnica, comercial, financiera o de salud que conozca con ocasión de este documento, y la usará solo para cumplirlo. Esta obligación se mantiene durante {{confidencialidad}} después de la terminación y no cubre la información pública ni la que exija una autoridad competente.`
+const cfConf = f('confidencialidad', 'Duración de la reserva', 'dos (2) años')
+const cierre = `## Solución de controversias
+Las diferencias se resolverán primero por arreglo directo, dentro de los quince (15) días hábiles siguientes al reclamo escrito. Si no hay acuerdo, las partes acudirán a conciliación ante un centro autorizado en {{ciudad}} y, agotada esta, a la justicia ordinaria.
+## Notificaciones
+Las comunicaciones se enviarán a: **{{empresa}}**, {{empresa_correo}}, {{empresa_telefono}}; y **{{tercero}}**, {{tercero_correo}}, {{tercero_telefono}}.
+## Firma y perfeccionamiento
+El documento se perfecciona con la firma de las partes. Podrá firmarse de forma manuscrita o electrónica, con los efectos previstos en la Ley 527 de 1999. Se firma en {{ciudad}}, el {{fecha}}.`
+const independencia = `## Independencia
+Este contrato es de naturaleza civil o comercial. No genera relación laboral entre las partes ni con el personal que cada una emplee, y cada una responde por los salarios, prestaciones y aportes a seguridad social que le correspondan.`
+const terminacion = `## Terminación
+El contrato termina por cumplimiento del objeto, por mutuo acuerdo escrito, por vencimiento del plazo, o por incumplimiento grave no corregido dentro de los diez (10) días hábiles siguientes al requerimiento escrito. En todo caso se pagará lo efectivamente ejecutado y recibido a satisfacción.`
+const penal = `## Cláusula penal
+El incumplimiento injustificado de las obligaciones principales dará lugar al pago del {{penal}} del valor del contrato, sin perjuicio de exigir el cumplimiento o la indemnización de perjuicios mayores que se demuestren.`
+const cPenal = f('penal', 'Cláusula penal', 'diez por ciento (10%)')
+const valor = `## Valor
+El valor es de **{{valor}}** ({{valor_letras}}). Los impuestos se liquidarán según la ley y la calidad tributaria de cada parte.`
+const cv = f('valor', 'Valor total', '', 'valor')
+const firm = [f('firmante', 'Quién firma por la otra parte'), f('firmante_id', 'Documento de quien firma')]
+const ciu = f('ciudad', 'Ciudad de firma')
+
+export const PLANTILLAS: Plantilla[] = [
+  { id: 'compraventa', nombre: 'Contrato de compraventa de equipos', grupo: 'Contratos', ayuda: 'Venta de equipos médicos, de laboratorio u odontológicos', firmas: 'ambas', partes: ['EL VENDEDOR', 'EL COMPRADOR'],
+    campos: [...firm, L('objeto', 'Equipos objeto de la venta'), cv, L('pago', 'Forma de pago', '50% de anticipo a la firma y 50% contra entrega e instalación'), f('entrega', 'Plazo de entrega', 'treinta (30) días calendario'), f('lugar', 'Lugar de entrega'), f('garantia', 'Garantía', 'doce (12) meses'), cPenal, ciu],
+    cuerpo: `${comparecen('EL VENDEDOR', 'EL COMPRADOR')}
+## Objeto
+EL VENDEDOR transfiere a EL COMPRADOR la propiedad de los siguientes bienes: {{objeto}}
+{{tabla}}
+${valor}
+## Forma de pago
+{{pago}}. El pago se hará a la cuenta que informe EL VENDEDOR por los canales de notificación de este contrato.
+## Entrega e instalación
+La entrega se hará dentro de {{entrega}}, contados desde el pago del anticipo o la firma, en {{lugar}}. Se dejará constancia en un acta con marca, modelo, serie, accesorios y pruebas de funcionamiento. El riesgo sobre los bienes pasa a EL COMPRADOR con la entrega.
+## Obligaciones de EL VENDEDOR
+- Entregar bienes nuevos, originales y conformes con la oferta, salvo que se pacte otra condición por escrito.
+- Entregar, cuando el bien lo requiera, copia del registro sanitario o permiso de comercialización del INVIMA, según el Decreto 4725 de 2005.
+- Entregar manuales en español, certificados disponibles y recomendaciones de mantenimiento.
+- Capacitar al personal que designe EL COMPRADOR en el uso básico del equipo.
+## Obligaciones de EL COMPRADOR
+- Pagar el valor en la forma pactada.
+- Disponer del espacio, la red eléctrica y las condiciones ambientales que indique el fabricante.
+- Operar los equipos con personal idóneo y cumplir el plan de mantenimiento.
+- Informar los eventos o incidentes asociados al dispositivo según su programa de tecnovigilancia.
+## Garantía
+Los equipos tienen garantía de {{garantia}} desde la entrega, por defectos de fabricación o funcionamiento. No cubre consumibles, desgaste normal, golpes, variaciones eléctricas, uso contrario al manual ni intervenciones de terceros no autorizados.
+## Reserva de dominio
+EL VENDEDOR conserva la propiedad de los bienes hasta recibir el pago total del precio.
+${penal}
+${terminacion}
+${datos}
+${cierre}` },
+
+  { id: 'software', nombre: 'Contrato de desarrollo de software', grupo: 'Contratos', ayuda: 'Software a la medida, con entregas y propiedad intelectual', firmas: 'ambas', partes: ['EL DESARROLLADOR', 'EL CLIENTE'],
+    campos: [...firm, L('objeto', 'Qué se va a desarrollar'), L('entregables', 'Entregables', 'aplicación funcional, manual de usuario, capacitación y acceso de administrador'), cv, L('pago', 'Forma de pago', '40% al inicio, 30% con la versión de prueba y 30% con la entrega final'), f('plazo', 'Plazo', 'noventa (90) días calendario'), f('soporte', 'Soporte incluido', 'tres (3) meses'), cfConf, cPenal, ciu],
+    cuerpo: `${comparecen('EL DESARROLLADOR', 'EL CLIENTE')}
+## Objeto
+EL DESARROLLADOR se obliga a diseñar, desarrollar, probar y entregar a EL CLIENTE: {{objeto}}
+{{tabla}}
+## Entregables
+Se entregará: {{entregables}}. El alcance es el descrito en la propuesta aceptada por EL CLIENTE, que hace parte de este contrato.
+${valor}
+## Forma de pago
+{{pago}}.
+## Plazo
+El plazo de ejecución es de {{plazo}}, contado desde el pago inicial y la entrega de la información necesaria por parte de EL CLIENTE. Los retrasos de EL CLIENTE en entregar información o aprobaciones amplían el plazo en el mismo tiempo.
+## Pruebas y aceptación
+EL CLIENTE tendrá diez (10) días hábiles desde cada entrega para probarla y reportar por escrito los errores frente al alcance. Vencido ese término sin observaciones, la entrega se entiende aceptada.
+## Cambios de alcance
+Toda función no incluida en el alcance se cotizará por separado y se ejecutará solo con aprobación escrita de EL CLIENTE.
+## Propiedad intelectual
+Con el pago total, EL DESARROLLADOR transfiere a EL CLIENTE los derechos patrimoniales sobre el software desarrollado de forma específica para este contrato, para uso en cualquier territorio y por el término máximo de protección legal. Los derechos morales permanecen en sus autores. EL DESARROLLADOR conserva la titularidad de sus componentes, librerías y herramientas preexistentes, y otorga a EL CLIENTE una licencia de uso no exclusiva y sin límite de tiempo sobre ellos. El software de terceros o de código abierto se rige por sus propias licencias. Para que la transferencia tenga efectos ante terceros, las partes podrán registrar este contrato en la Dirección Nacional de Derecho de Autor.
+## Garantía y soporte
+EL DESARROLLADOR corregirá sin costo los errores del software durante {{soporte}} después de la entrega final. No incluye funciones nuevas, fallas de servicios de terceros ni cambios hechos por personas ajenas a EL DESARROLLADOR.
+## Costos de terceros
+El alojamiento, los dominios, las licencias, las pasarelas de pago y servicios similares son a cargo de EL CLIENTE, salvo que la propuesta indique lo contrario.
+${confid}
+${datos}
+Cuando EL DESARROLLADOR trate datos personales por cuenta de EL CLIENTE actuará como encargado del tratamiento, siguiendo las instrucciones de EL CLIENTE como responsable.
+${independencia}
+${penal}
+${terminacion}
+${cierre}` },
+
+  { id: 'marketing', nombre: 'Contrato de marketing digital', grupo: 'Contratos', ayuda: 'Redes, pauta, contenido y marketing médico', firmas: 'ambas', partes: ['LA AGENCIA', 'EL CLIENTE'],
+    campos: [...firm, L('objeto', 'Servicios incluidos'), cv, f('periodo', 'Periodicidad del pago', 'mensual, dentro de los cinco (5) primeros días de cada mes'), f('plazo', 'Duración', 'seis (6) meses'), f('revisiones', 'Rondas de cambios por pieza', 'dos (2)'), f('preaviso', 'Preaviso para terminar', 'treinta (30) días calendario'), cfConf, ciu],
+    cuerpo: `${comparecen('LA AGENCIA', 'EL CLIENTE')}
+## Objeto
+LA AGENCIA prestará a EL CLIENTE los siguientes servicios de marketing digital: {{objeto}}
+{{tabla}}
+${valor}
+## Forma de pago
+El pago será {{periodo}}. La mora mayor a diez (10) días permite a LA AGENCIA suspender el servicio hasta el pago.
+## Inversión en pauta
+El presupuesto de anuncios en Meta, Google u otras plataformas no está incluido en el valor, salvo pacto escrito. EL CLIENTE lo paga directamente a cada plataforma o lo entrega de forma anticipada.
+## Duración
+El contrato dura {{plazo}} desde su firma. Cualquiera de las partes puede terminarlo con aviso escrito de {{preaviso}}.
+## Obligaciones de LA AGENCIA
+- Presentar un plan de trabajo y ejecutar las actividades aprobadas.
+- Entregar un informe periódico de resultados con las métricas acordadas.
+- Usar las cuentas y accesos de EL CLIENTE solo para prestar el servicio.
+## Obligaciones de EL CLIENTE
+- Entregar a tiempo la información, las imágenes, los accesos y las aprobaciones.
+- Garantizar que tiene los derechos y las autorizaciones sobre el material que entrega.
+- Responder por la veracidad de la información de sus productos y servicios.
+## Aprobaciones
+Cada pieza incluye {{revisiones}} rondas de cambios. Los cambios adicionales se cotizan por separado.
+## Publicidad de servicios de salud
+Cuando la publicidad se refiera a servicios, profesionales, medicamentos o dispositivos de salud, el contenido será veraz y verificable, y respetará la normativa sanitaria y ética aplicable. No se prometerán resultados. EL CLIENTE entregará los permisos y registros que se necesiten. El uso de imágenes o testimonios de pacientes requiere su autorización previa, expresa y escrita.
+## Resultados
+LA AGENCIA asume obligaciones de medio y no de resultado. No garantiza un número determinado de ventas, seguidores o posiciones en buscadores, que dependen también de factores ajenos a su control.
+## Propiedad de cuentas y contenidos
+Las cuentas, los dominios y las bases de datos de EL CLIENTE son de su propiedad. Las piezas finales pasan a EL CLIENTE con el pago del periodo correspondiente. LA AGENCIA podrá mostrarlas en su portafolio, salvo oposición escrita.
+${confid}
+${datos}
+${independencia}
+${terminacion}
+${cierre}` },
+
+  { id: 'mantenimiento', nombre: 'Contrato de mantenimiento de equipos', grupo: 'Contratos', ayuda: 'Mantenimiento preventivo y correctivo', firmas: 'ambas', partes: ['EL CONTRATISTA', 'EL CONTRATANTE'],
+    campos: [...firm, L('objeto', 'Equipos cubiertos'), cv, L('pago', 'Forma de pago', 'Pagos iguales después de cada visita, contra informe técnico'), f('frecuencia', 'Frecuencia de visitas', 'una (1) visita cada cuatro (4) meses'), f('respuesta', 'Tiempo de respuesta a fallas', 'cuarenta y ocho (48) horas hábiles'), f('plazo', 'Duración', 'un (1) año'), cPenal, ciu],
+    cuerpo: `${comparecen('EL CONTRATISTA', 'EL CONTRATANTE')}
+## Objeto
+EL CONTRATISTA prestará el servicio de mantenimiento preventivo y correctivo de los siguientes equipos: {{objeto}}
+{{tabla}}
+## Alcance
+- **Preventivo:** {{frecuencia}}, con limpieza técnica, verificación, ajuste y pruebas de funcionamiento.
+- **Correctivo:** atención de fallas reportadas, con tiempo de respuesta de {{respuesta}}.
+- **Informe:** reporte técnico de cada intervención, para la hoja de vida del equipo.
+${valor}
+## Forma de pago
+{{pago}}.
+## Repuestos
+Los repuestos y consumibles no están incluidos. Se cotizan por separado y se instalan solo con aprobación escrita de EL CONTRATANTE.
+## Duración
+El contrato dura {{plazo}} desde su firma y puede prorrogarse por acuerdo escrito.
+## Obligaciones de EL CONTRATISTA
+- Asignar personal técnico con la formación y el registro que exija la norma para cada tipo de equipo.
+- Usar instrumentos de medición con calibración vigente cuando la actividad lo requiera.
+- Cumplir las normas de bioseguridad y de seguridad y salud en el trabajo.
+## Obligaciones de EL CONTRATANTE
+- Facilitar el acceso a los equipos limpios, desinfectados y fuera de servicio en la fecha acordada.
+- Suspender el uso de un equipo cuando el informe técnico lo recomiende.
+${independencia}
+${penal}
+${terminacion}
+${datos}
+${cierre}` },
+
+  { id: 'comodato', nombre: 'Contrato de comodato de equipos', grupo: 'Contratos', ayuda: 'Préstamo de equipos, común en laboratorios', firmas: 'ambas', partes: ['EL COMODANTE', 'EL COMODATARIO'],
+    campos: [...firm, L('objeto', 'Equipos entregados'), f('valor', 'Valor comercial de los equipos', '', 'valor'), f('lugar', 'Lugar de uso'), f('plazo', 'Duración', 'doce (12) meses'), L('compromiso', 'Compromiso asociado (si aplica)', 'No se pacta compra mínima de insumos'), ciu],
+    cuerpo: `${comparecen('EL COMODANTE', 'EL COMODATARIO')}
+## Objeto
+EL COMODANTE entrega a EL COMODATARIO, a título de comodato o préstamo de uso gratuito, los siguientes equipos: {{objeto}}
+{{tabla}}
+## Propiedad
+Los equipos son y seguirán siendo propiedad de EL COMODANTE. EL COMODATARIO no puede venderlos, arrendarlos, prestarlos ni darlos en garantía. Si una autoridad pretende embargarlos, informará de inmediato que son de un tercero y avisará a EL COMODANTE.
+## Valor de los bienes
+Para efectos de seguro y reposición, los equipos se estiman en **{{valor}}** ({{valor_letras}}).
+## Lugar de uso
+Los equipos se usarán en {{lugar}} y no podrán trasladarse sin autorización escrita de EL COMODANTE.
+## Duración
+El comodato dura {{plazo}} desde la entrega, que constará en acta. Al terminar, EL COMODATARIO devolverá los equipos dentro de los cinco (5) días hábiles siguientes, en el estado en que los recibió, salvo el deterioro por uso normal.
+## Compromiso asociado
+{{compromiso}}.
+## Obligaciones de EL COMODATARIO
+- Usar los equipos según el manual y con personal idóneo.
+- Cuidarlos con la máxima diligencia y mantenerlos asegurados contra hurto, incendio y daño eléctrico.
+- Avisar cualquier falla dentro de las veinticuatro (24) horas siguientes y permitir las visitas técnicas.
+- Responder por pérdida o daño que no provenga del uso normal.
+## Obligaciones de EL COMODANTE
+- Entregar los equipos en funcionamiento, con sus manuales y documentos sanitarios.
+- Prestar el mantenimiento preventivo, salvo daños causados por mal uso.
+${terminacion}
+${cierre}` },
+
+  { id: 'servicios', nombre: 'Contrato de prestación de servicios', grupo: 'Contratos', ayuda: 'General: consultoría, auditoría médica, asesoría', firmas: 'ambas', partes: ['EL CONTRATISTA', 'EL CONTRATANTE'],
+    campos: [...firm, L('objeto', 'Servicio'), L('actividades', 'Actividades principales'), cv, L('pago', 'Forma de pago', 'Pagos mensuales contra informe de actividades'), f('plazo', 'Plazo'), cfConf, cPenal, ciu],
+    cuerpo: `${comparecen('EL CONTRATISTA', 'EL CONTRATANTE')}
+## Objeto
+EL CONTRATISTA se obliga a prestar, con autonomía técnica y administrativa, el siguiente servicio: {{objeto}}
+{{tabla}}
+## Actividades
+{{actividades}}
+${valor}
+## Forma de pago
+{{pago}}.
+## Plazo
+El plazo es de {{plazo}}, contado desde la firma.
+## Obligaciones de EL CONTRATISTA
+- Ejecutar el servicio con calidad y oportunidad.
+- Entregar los informes y soportes pactados.
+- Acreditar el pago de sus aportes a seguridad social cuando la ley lo exija.
+## Obligaciones de EL CONTRATANTE
+- Entregar la información necesaria para el servicio.
+- Pagar en los plazos acordados.
+${confid}
+${datos}
+${independencia}
+${penal}
+${terminacion}
+${cierre}` },
+
+  { id: 'suministro', nombre: 'Contrato de suministro de insumos', grupo: 'Contratos', ayuda: 'Entregas periódicas de insumos o reactivos', firmas: 'ambas', partes: ['EL PROVEEDOR', 'EL CLIENTE'],
+    campos: [...firm, L('objeto', 'Insumos a suministrar'), f('valor', 'Valor estimado', '', 'valor'), f('frecuencia', 'Pedidos y frecuencia', 'según orden de compra de EL CLIENTE'), f('entrega', 'Tiempo de entrega', 'cinco (5) días hábiles'), f('pago', 'Plazo de pago', 'treinta (30) días desde la radicación de la factura'), f('vidautil', 'Vida útil mínima al entregar', 'seis (6) meses'), f('plazo', 'Duración', 'un (1) año'), cPenal, ciu],
+    cuerpo: `${comparecen('EL PROVEEDOR', 'EL CLIENTE')}
+## Objeto
+EL PROVEEDOR suministrará de forma periódica a EL CLIENTE: {{objeto}}
+{{tabla}}
+## Pedidos y entregas
+Los pedidos se harán {{frecuencia}}. EL PROVEEDOR entregará dentro de {{entrega}} desde la recepción del pedido, con remisión que indique lote y fecha de vencimiento cuando aplique.
+## Valor estimado
+El valor estimado es de **{{valor}}** ({{valor_letras}}). El valor real será la suma de los pedidos entregados y recibidos.
+## Pago
+EL CLIENTE pagará a {{pago}}.
+## Calidad y vencimientos
+Los productos tendrán una vida útil mínima de {{vidautil}} al momento de la entrega, contarán con registro sanitario cuando la norma lo exija y se transportarán en las condiciones que indique el fabricante, incluida la cadena de frío.
+## Devoluciones
+EL CLIENTE informará faltantes o defectos visibles dentro de los tres (3) días hábiles siguientes a la entrega. EL PROVEEDOR repondrá o abonará el producto defectuoso.
+## Duración
+El contrato dura {{plazo}} desde su firma.
+${penal}
+${terminacion}
+${datos}
+${cierre}` },
+
+  { id: 'convenio', nombre: 'Convenio interinstitucional', grupo: 'Convenios y acuerdos', ayuda: 'Cooperación con IPS, laboratorios, universidades', firmas: 'ambas', partes: ['LA EMPRESA', 'LA INSTITUCIÓN'],
+    campos: [...firm, L('objeto', 'Objeto del convenio'), L('aportes_empresa', 'Compromisos de tu empresa'), L('aportes_tercero', 'Compromisos de la otra parte'), f('plazo', 'Duración', 'un (1) año, prorrogable por acuerdo escrito'), f('supervisor', 'Responsables del seguimiento'), cfConf, ciu],
+    cuerpo: `${comparecen('LA EMPRESA', 'LA INSTITUCIÓN')}
+## Objeto
+Aunar esfuerzos para: {{objeto}}
+{{tabla}}
+## Compromisos de LA EMPRESA
+{{aportes_empresa}}
+## Compromisos de LA INSTITUCIÓN
+{{aportes_tercero}}
+## Compromisos comunes
+- Intercambiar la información necesaria para las actividades.
+- Definir por escrito un plan de trabajo con responsables y fechas.
+- Reconocer la participación de la otra parte en las publicaciones y eventos conjuntos.
+## Aspectos económicos
+Este convenio no genera por sí mismo obligación de pago entre las partes. Las actividades que impliquen recursos se acordarán en documentos específicos.
+## Duración
+El convenio tiene una duración de {{plazo}}.
+## Seguimiento
+El seguimiento estará a cargo de {{supervisor}}.
+## Uso de marcas
+Ninguna parte usará el nombre, el logo o las marcas de la otra sin autorización previa y escrita.
+## Autonomía
+Las partes actúan con independencia. El convenio no crea sociedad, representación, solidaridad ni relación laboral entre ellas.
+${confid}
+${datos}
+## Terminación
+Cualquiera de las partes puede terminar el convenio con aviso escrito de treinta (30) días calendario, sin afectar las actividades en curso.
+${cierre}` },
+
+  { id: 'nda', nombre: 'Acuerdo de confidencialidad', grupo: 'Convenios y acuerdos', ayuda: 'Protege información antes de negociar', firmas: 'ambas', partes: ['LA PARTE A', 'LA PARTE B'],
+    campos: [...firm, L('objeto', 'Para qué se comparte la información'), f('confidencialidad', 'Duración de la reserva', 'tres (3) años'), ciu],
+    cuerpo: `${comparecen('LA PARTE A', 'LA PARTE B')}
+## Objeto
+Proteger la información confidencial que las partes intercambien con el fin de: {{objeto}}
+## Información confidencial
+Es confidencial toda información técnica, comercial, financiera, operativa o de salud que una parte entregue a la otra por cualquier medio, incluidos código fuente, bases de datos, precios, listas de clientes y estrategias.
+## Obligaciones
+- Usar la información solo para el fin indicado.
+- No divulgarla ni permitir el acceso a personas que no la necesiten.
+- Protegerla con el mismo cuidado que la información propia y, como mínimo, con diligencia razonable.
+- Avisar de inmediato cualquier acceso no autorizado.
+## Excepciones
+No es confidencial la información que sea pública sin culpa del receptor, la que este conociera legítimamente antes, la que reciba de un tercero autorizado o la que deba entregar por orden de autoridad competente, caso en el cual avisará a la otra parte.
+## Duración
+La reserva se mantiene durante {{confidencialidad}} desde la última entrega de información. Los datos personales y los secretos empresariales se protegen mientras conserven esa calidad.
+## Devolución
+Cuando la otra parte lo pida, el receptor devolverá o destruirá la información dentro de los diez (10) días hábiles siguientes y lo confirmará por escrito.
+## Propiedad
+La entrega de información no transfiere derechos de propiedad intelectual ni otorga licencias.
+## Incumplimiento
+El incumplimiento da derecho a reclamar los perjuicios causados, sin perjuicio de las acciones por competencia desleal y violación de secretos.
+${datos}
+${cierre}` },
+
+  { id: 'alianza', nombre: 'Acuerdo de alianza comercial', grupo: 'Convenios y acuerdos', ayuda: 'Referidos, comisiones y distribuidores', firmas: 'ambas', partes: ['LA EMPRESA', 'EL ALIADO'],
+    campos: [...firm, L('objeto', 'Productos o servicios de la alianza'), f('comision', 'Comisión', '', 'texto'), f('pago', 'Cuándo se paga la comisión', 'dentro de los diez (10) días siguientes al recaudo de la venta'), f('zona', 'Zona', 'todo el territorio nacional, sin exclusividad'), f('plazo', 'Duración', 'un (1) año'), cfConf, ciu],
+    cuerpo: `${comparecen('LA EMPRESA', 'EL ALIADO')}
+## Objeto
+EL ALIADO promoverá los siguientes productos o servicios de LA EMPRESA: {{objeto}}
+{{tabla}}
+## Zona
+La alianza cubre {{zona}}.
+## Comisión
+LA EMPRESA reconocerá a EL ALIADO una comisión de {{comision}} sobre el valor antes de IVA de las ventas que provengan de su gestión. Se pagará {{pago}}, contra factura o documento equivalente.
+## Registro de oportunidades
+EL ALIADO informará por escrito cada cliente potencial. LA EMPRESA confirmará dentro de los tres (3) días hábiles si la oportunidad es nueva.
+## Reglas de actuación
+- EL ALIADO no puede fijar precios, firmar contratos ni recibir dinero a nombre de LA EMPRESA.
+- Solo usará el material comercial aprobado y dará información veraz.
+- Ninguna parte ofrecerá pagos o beneficios indebidos a funcionarios públicos ni a personal de salud.
+## Duración
+El acuerdo dura {{plazo}}. Cualquiera de las partes puede terminarlo con aviso de treinta (30) días calendario. Las comisiones ya causadas se pagarán.
+${confid}
+${datos}
+${independencia}
+${cierre}` },
+
+  { id: 'acta_entrega', nombre: 'Acta de entrega e instalación', grupo: 'Actas', ayuda: 'Constancia de recibo de equipos o proyectos', firmas: 'ambas', partes: ['ENTREGA', 'RECIBE'],
+    campos: [...firm, L('objeto', 'Qué se entrega'), L('seriales', 'Marca, modelo y números de serie'), f('lugar', 'Lugar de entrega'), L('pruebas', 'Pruebas realizadas', 'Encendido, verificación de accesorios y prueba de funcionamiento satisfactoria'), f('capacitados', 'Personas capacitadas'), L('observaciones', 'Observaciones', 'Ninguna'), ciu],
+    cuerpo: `En {{ciudad}}, el {{fecha}}, **{{empresa}}**, con {{empresa_id}}, hace entrega a **{{tercero}}**, con {{tercero_id}}, de lo siguiente: {{objeto}}
+{{tabla}}
+## Identificación
+{{seriales}}
+## Lugar de entrega
+{{lugar}}
+## Verificación y pruebas
+{{pruebas}}
+## Documentos entregados
+- Manual de usuario y recomendaciones de mantenimiento.
+- Certificado de garantía.
+- Documentos sanitarios del dispositivo, cuando aplican.
+## Capacitación
+Se capacitó en el uso básico a: {{capacitados}}.
+## Observaciones
+{{observaciones}}
+Quien recibe declara que verificó lo entregado y que lo recibe a satisfacción, en los términos de esta acta.` },
+
+  { id: 'acta_inicio', nombre: 'Acta de inicio', grupo: 'Actas', ayuda: 'Fecha oficial de arranque de un contrato', firmas: 'ambas', partes: ['CONTRATISTA', 'CONTRATANTE'],
+    campos: [...firm, f('contrato', 'Contrato o cotización'), L('objeto', 'Objeto'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('fin', 'Fecha de terminación', '', 'fecha'), cv, f('supervisor', 'Responsables'), ciu],
+    cuerpo: `En {{ciudad}}, el {{fecha}}, **{{empresa}}**, con {{empresa_id}}, y **{{tercero}}**, con {{tercero_id}}, dejan constancia del inicio de la ejecución de {{contrato}}.
+## Objeto
+{{objeto}}
+{{tabla}}
+## Fechas
+Fecha de inicio: **{{inicio}}**. Fecha de terminación prevista: **{{fin}}**.
+## Valor
+**{{valor}}** ({{valor_letras}}).
+## Responsables
+{{supervisor}}
+## Constancia
+Las partes declaran que se cumplen las condiciones para iniciar y que conocen el alcance, el plazo y las obligaciones.` },
+
+  { id: 'liquidacion', nombre: 'Acta de liquidación y paz y salvo', grupo: 'Actas', ayuda: 'Cierre de un contrato', firmas: 'ambas', partes: ['CONTRATISTA', 'CONTRATANTE'],
+    campos: [...firm, f('contrato', 'Contrato que se liquida'), L('objeto', 'Objeto ejecutado'), cv, f('pagado', 'Valor pagado', '', 'valor'), f('saldo', 'Saldo pendiente', '0', 'valor'), L('observaciones', 'Observaciones', 'Ninguna'), ciu],
+    cuerpo: `En {{ciudad}}, el {{fecha}}, **{{empresa}}**, con {{empresa_id}}, y **{{tercero}}**, con {{tercero_id}}, liquidan de mutuo acuerdo {{contrato}}.
+## Objeto ejecutado
+{{objeto}}
+{{tabla}}
+## Balance
+- Valor del contrato: **{{valor}}**
+- Valor pagado: **{{pagado}}**
+- Saldo pendiente: **{{saldo}}**
+## Observaciones
+{{observaciones}}
+## Paz y salvo
+Una vez pagado el saldo indicado, si lo hay, las partes se declaran a paz y salvo por todo concepto derivado de la ejecución. Se mantienen vigentes las garantías, la confidencialidad y las demás obligaciones que por su naturaleza continúan.` },
+
+  { id: 'garantia', nombre: 'Certificado de garantía', grupo: 'Certificados y cartas', ayuda: 'Para entregar con cada equipo', firmas: 'empresa',
+    campos: [L('objeto', 'Producto'), f('seriales', 'Marca, modelo y serie'), f('factura', 'Factura o remisión'), f('entrega', 'Fecha de entrega', '', 'fecha'), f('garantia', 'Duración de la garantía', 'doce (12) meses'), ciu],
+    cuerpo: `**{{empresa}}**, con {{empresa_id}}, certifica que el siguiente producto, entregado a **{{tercero}}**, con {{tercero_id}}, cuenta con garantía:
+## Producto
+{{objeto}}
+{{tabla}}
+- Identificación: {{seriales}}
+- Factura o remisión: {{factura}}
+- Fecha de entrega: {{entrega}}
+- Duración: **{{garantia}}** desde la entrega
+## Qué cubre
+Defectos de fabricación, materiales o funcionamiento en condiciones normales de uso, según la Ley 1480 de 2011. Incluye la reparación gratuita y, si la falla se repite, el cambio del producto o la devolución del dinero en los términos legales.
+## Qué no cubre
+- Consumibles, accesorios de desgaste y baterías con uso normal.
+- Golpes, líquidos, variaciones de voltaje o uso contrario al manual.
+- Intervenciones de personal no autorizado.
+## Cómo usarla
+Escribe a {{empresa_correo}} o llama al {{empresa_telefono}} e indica el número de factura, la serie y la falla. Conserva este certificado.
+Expedido en {{ciudad}}, el {{fecha}}.` },
+
+  { id: 'certificacion', nombre: 'Certificación comercial', grupo: 'Certificados y cartas', ayuda: 'Constancia de relación comercial', firmas: 'empresa',
+    campos: [f('desde', 'Relación comercial desde', '', 'fecha'), L('objeto', 'Productos o servicios'), f('calificacion', 'Calificación', 'excelente cumplimiento de sus obligaciones'), ciu],
+    cuerpo: `**{{empresa}}**, con {{empresa_id}},
+## Certifica
+Que **{{tercero}}**, con {{tercero_id}}, mantiene relación comercial con nuestra empresa desde el {{desde}}, por concepto de: {{objeto}}.
+Durante este tiempo ha demostrado {{calificacion}}.
+Esta certificación se expide a solicitud del interesado, en {{ciudad}}, el {{fecha}}.
+Para verificarla, comunícate con {{empresa_correo}} o al {{empresa_telefono}}.` },
+
+  { id: 'presentacion', nombre: 'Carta de presentación', grupo: 'Certificados y cartas', ayuda: 'Primer contacto con un cliente', firmas: 'empresa',
+    campos: [f('atencion', 'Atención a', 'Gerencia'), L('servicios', 'Líneas de negocio (una por renglón)', '- Equipos médicos, de laboratorio y odontológicos.\n- Software a la medida para empresas.\n- Marketing digital y marketing médico.'), L('mensaje', 'Mensaje', 'Nos gustaría conocer sus necesidades y presentarles una propuesta sin compromiso'), ciu],
+    cuerpo: `{{ciudad}}, {{fecha}}
+Señores
+**{{tercero}}**
+Atención: {{atencion}}
+Reciban un cordial saludo de **{{empresa}}**. Somos una empresa colombiana que acompaña a instituciones, profesionales y empresarios con soluciones en:
+{{servicios}}
+{{mensaje}}.
+Quedamos atentos en {{empresa_correo}} y en el {{empresa_telefono}}.
+Cordialmente,` },
+
+  { id: 'datos', nombre: 'Autorización de tratamiento de datos', grupo: 'Certificados y cartas', ayuda: 'Ley 1581, para clientes y pacientes', firmas: 'tercero',
+    campos: [...firm, L('finalidades', 'Para qué se usarán los datos', '- Elaborar cotizaciones, facturas y contratos.\n- Prestar los servicios contratados y dar soporte.\n- Enviar información comercial, si se autoriza.'), ciu],
+    cuerpo: `Yo, **{{firmante}}**, con documento {{firmante_id}}, en nombre propio o en representación de **{{tercero}}**, autorizo de manera previa, expresa e informada a **{{empresa}}**, con {{empresa_id}}, para tratar mis datos personales.
+## Finalidades
+{{finalidades}}
+## Datos sensibles
+Entiendo que los datos de salud y biométricos son sensibles, y que no estoy obligado a autorizar su tratamiento ni a responder preguntas sobre ellos.
+## Derechos del titular
+- Conocer, actualizar y rectificar mis datos.
+- Solicitar prueba de esta autorización.
+- Ser informado sobre el uso de mis datos.
+- Presentar quejas ante la Superintendencia de Industria y Comercio.
+- Revocar la autorización o pedir la supresión de los datos, cuando no exista un deber legal o contractual de conservarlos.
+- Acceder de forma gratuita a mis datos.
+## Canal de atención
+Podré ejercer estos derechos en {{empresa_correo}} o en el {{empresa_telefono}}. La empresa responderá en los plazos de la Ley 1581 de 2012.
+Firmado en {{ciudad}}, el {{fecha}}.` },
+]
+export const plantilla = (id?: string) => PLANTILLAS.find((p) => p.id === id)
+
+export const valorNumero = (s?: string) => { const n = Number(String(s ?? '').replace(/[^\d]/g, '')); return Number.isFinite(n) ? n : 0 }
+
+const VACIO = '______________'
+/** Variables disponibles en el cuerpo. Las vacías se muestran como una línea para completar. */
+export function variables(d: Documento, e: Empresa, t?: Tercero): Record<string, string> {
+  const p = plantilla(d.plantilla)
+  const v: Record<string, string> = {
+    empresa: nombreVisible(e), empresa_id: idTexto(e), empresa_ciudad: municipio(e.municipio)?.nombre ?? '', empresa_correo: e.correo ?? '', empresa_telefono: e.whatsapp || e.telefono || '',
+    representante: e.representante, representante_cc: cedula(e.cedulaRepresentante),
+    tercero: t?.nombre ?? '', tercero_id: t ? idTexto(t) : '', tercero_ciudad: municipio(t?.municipio)?.nombre ?? '', tercero_correo: t?.correo ?? '', tercero_telefono: t?.telefono ?? '',
+    fecha: fechaLarga(d.fecha),
+  }
+  for (const c of p?.campos ?? []) {
+    const val = (d.campos?.[c.k] ?? '').trim()
+    if (c.tipo === 'valor') { v[c.k] = val ? pesos(valorNumero(val)) : ''; v[c.k + '_letras'] = val ? enLetras(valorNumero(val)) : '' }
+    else if (c.tipo === 'fecha') v[c.k] = fechaLarga(val)
+    else v[c.k] = c.largo ? val : val.replace(/\.$/, '')
+  }
+  if (!v.ciudad) v.ciudad = v.empresa_ciudad
+  if (!v.firmante && t?.tipoPersona === 'natural') { v.firmante = t.nombre; v.firmante_id = v.firmante_id || idTexto(t) }
+  v.empresa_comparece = e.tipoPersona === 'natural'
+    ? `**${e.nombre}**, con ${v.empresa_id}, quien actúa en nombre propio${e.nombreComercial ? ` y como propietario del establecimiento de comercio **${e.nombreComercial}**` : ''}`
+    : `**${e.nombre}**, con ${v.empresa_id}, representada legalmente por **${v.representante || VACIO}**, con cédula de ciudadanía ${v.representante_cc || VACIO}`
+  v.tercero_comparece = !t ? '' : t.tipoPersona === 'natural'
+    ? `**${t.nombre}**, con ${v.tercero_id || VACIO}, quien actúa en nombre propio`
+    : `**${t.nombre}**, con ${v.tercero_id || VACIO}, representada legalmente por **${v.firmante || VACIO}**, con documento ${v.firmante_id || VACIO}`
+  return v
+}
+
+export interface Bloque { tipo: 'titulo' | 'parrafo' | 'vineta' | 'tabla'; texto: string }
+export function componer(cuerpo: string, v: Record<string, string>): Bloque[] {
+  const out: Bloque[] = []
+  for (const cruda of cuerpo.split('\n')) {
+    if (cruda.trim() === '{{tabla}}') { out.push({ tipo: 'tabla', texto: '' }); continue }
+    const linea = cruda.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]?.trim() || VACIO).replace(/\.\.(?=\s|$)/g, '.')
+    for (const s of linea.split('\n')) {
+      const l = s.trim(); if (!l) continue
+      if (l.startsWith('## ')) out.push({ tipo: 'titulo', texto: l.slice(3) })
+      else if (l.startsWith('- ')) out.push({ tipo: 'vineta', texto: l.slice(2) })
+      else out.push({ tipo: 'parrafo', texto: l.length > 60 && /[\p{L}\d)]$/u.test(l) ? l + '.' : l })
+    }
+  }
+  return out
+}
+export const pendientes = (cuerpo: string, v: Record<string, string>) => [...new Set([...cuerpo.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).filter((k) => k !== 'tabla' && !v[k]?.trim()))]
+
+const ORD = ['Primera', 'Segunda', 'Tercera', 'Cuarta', 'Quinta', 'Sexta', 'Séptima', 'Octava', 'Novena', 'Décima', 'Undécima', 'Duodécima', 'Decimotercera', 'Decimocuarta', 'Decimoquinta', 'Decimosexta', 'Decimoséptima', 'Decimoctava', 'Decimonovena', 'Vigésima', 'Vigesimoprimera', 'Vigesimosegunda', 'Vigesimotercera', 'Vigesimocuarta', 'Vigesimoquinta']
+export const ordinal = (i: number) => ORD[i] ?? `Cláusula ${i + 1}`
+export const esClausulado = (id?: string) => ['Contratos', 'Convenios y acuerdos'].includes(plantilla(id)?.grupo ?? '')
+
+export function legalDesde(p: Plantilla, base: Documento, origen?: Documento, t?: Tercero): Documento {
+  const campos = Object.fromEntries(p.campos.map((c) => [c.k, c.def ?? '']))
+  if (origen) {
+    campos.valor = String(Math.round(totales(origen.lineas).total))
+    if ('objeto' in campos) campos.objeto = origen.asunto || 'los bienes o servicios que se relacionan a continuación.'
+    if ('contrato' in campos) campos.contrato = origen.numero ?? ''
+    if ('factura' in campos) campos.factura = origen.numero ?? ''
+  }
+  if ('lugar' in campos && t?.direccion) campos.lugar = [t.direccion, municipio(t.municipio)?.nombre].filter(Boolean).join(', ')
+  return { ...base, plantilla: p.id, titulo: p.nombre, campos, cuerpo: p.cuerpo, origenId: origen?.id, terceroId: t?.id, lineas: origen ? origen.lineas.map((l) => ({ ...l })) : [] }
+}

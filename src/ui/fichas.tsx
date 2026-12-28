@@ -1,0 +1,77 @@
+import { useState } from 'react'
+import type { Identidad, Producto, TarifaIva, Tercero, TipoId } from '../domain/types'
+import { dv, TIPOS_ID } from '../domain/formato'
+import { guardar, leer, useDatos } from '../data/store'
+import { Area, aviso, Boton, Campo, Elegir, Modal, Municipio, Numero, SubirImagen, Texto } from './kit'
+
+const nuevo = (empresaId: string) => ({ id: crypto.randomUUID(), empresaId, creado: new Date().toISOString(), actualizado: '' })
+export const terceroNuevo = (empresaId: string, rol: Tercero['rol'], nombre = ''): Tercero => ({ ...nuevo(empresaId), nombre, rol, tipoPersona: 'juridica', tipoId: '31', numeroId: '', responsableIva: 'sin_definir', responsabilidades: ['R-99-PN'] })
+export const productoNuevo = (empresaId: string, nombre = ''): Producto => ({ ...nuevo(empresaId), codigo: '', nombre, categoria: 'Equipos médicos', tipo: 'producto', precio: 0, iva: leer().empresas.find((e) => e.id === empresaId)?.responsableIva === 'si' ? 19 : 'EXC', unidad: 'Unidad' })
+
+export const CATEGORIAS = ['Equipos médicos', 'Laboratorio', 'Odontología', 'Insumos', 'Software', 'Marketing digital', 'Servicios']
+export const IVAS: [string, string][] = [['19', '19%'], ['5', '5%'], ['0', '0% (exento)'], ['EXC', 'Excluido / sin IVA']]
+export const aIva = (s: string): TarifaIva => (s === 'EXC' ? 'EXC' : (Number(s) as TarifaIva))
+const UNIDADES = ['Unidad', 'Caja', 'Paquete', 'Kit', 'Par', 'Litro', 'Galón', 'Kilogramo', 'Metro', 'Hora', 'Día', 'Mes', 'Proyecto', 'Servicio']
+
+export function CamposIdentidad<T extends Identidad>({ x, set }: { x: T; set: (p: Partial<Identidad>) => void }) {
+  return <>
+    <Campo label="Tipo de persona"><Elegir valor={x.tipoPersona} alCambiar={(v) => set({ tipoPersona: v as T['tipoPersona'], tipoId: v === 'juridica' ? '31' : x.tipoId })} opciones={[['juridica', 'Empresa (jurídica)'], ['natural', 'Persona natural']]} /></Campo>
+    <Campo label="Tipo de documento"><Elegir valor={x.tipoId} alCambiar={(v) => set({ tipoId: v as TipoId })} opciones={Object.entries(TIPOS_ID).sort((a, b) => (a[0] === '31' ? -1 : b[0] === '31' ? 1 : +a[0] - +b[0]))} /></Campo>
+    <Campo label="Número" ayuda={x.tipoId === '31' ? (x.numeroId ? `Dígito de verificación: ${dv(x.numeroId)}` : 'Sin dígito de verificación') : undefined}>
+      <Texto valor={x.numeroId} alCambiar={(v) => set({ numeroId: ['31', '13'].includes(x.tipoId) ? v.split('-')[0].replace(/\D/g, '') : v.trim() })} inputMode={['31', '13'].includes(x.tipoId) ? 'numeric' : 'text'} /></Campo>
+    <Campo label="Teléfono o WhatsApp"><Texto type="tel" valor={x.telefono} alCambiar={(v) => set({ telefono: v })} /></Campo>
+    <Campo label="Correo"><Texto type="email" valor={x.correo} alCambiar={(v) => set({ correo: v.trim() })} /></Campo>
+    <Campo label="Municipio"><Municipio valor={x.municipio} alCambiar={(v) => set({ municipio: v })} /></Campo>
+    <Campo label="Dirección" ancho><Texto valor={x.direccion} alCambiar={(v) => set({ direccion: v })} /></Campo>
+    <Campo label="¿Responsable de IVA?" ayuda="RUT casilla 53: 48 = sí, 49 = no"><Elegir valor={x.responsableIva} alCambiar={(v) => set({ responsableIva: v as T['responsableIva'] })} opciones={[['sin_definir', 'No lo sé'], ['si', 'Sí'], ['no', 'No']]} /></Campo>
+    <Campo label="Responsabilidad fiscal"><Elegir valor={x.responsabilidades[0] ?? 'R-99-PN'} alCambiar={(v) => set({ responsabilidades: [v] })} opciones={[['R-99-PN', 'Ninguna especial'], ['O-13', 'Gran contribuyente'], ['O-15', 'Autorretenedor'], ['O-23', 'Agente de retención IVA'], ['O-47', 'Régimen simple']]} /></Campo>
+  </>
+}
+
+export function FichaTercero({ inicial, cerrar, alGuardar }: { inicial: Tercero; cerrar: () => void; alGuardar?: (t: Tercero) => void }) {
+  const [t, setT] = useState(inicial), { terceros } = useDatos()
+  const set = (p: Partial<Tercero>) => setT({ ...t, ...p })
+  const repetido = t.numeroId && terceros.find((o) => o.id !== t.id && o.numeroId === t.numeroId)
+  const ok = () => {
+    if (!t.nombre.trim()) return aviso('Escribe el nombre o la razón social.', true)
+    if (repetido) return aviso(`Ese número ya está registrado: ${repetido.nombre}.`, true)
+    const g = guardar('terceros', { ...t, nombre: t.nombre.trim() }); aviso('Contacto guardado'); alGuardar?.(g); cerrar()
+  }
+  return <Modal titulo={inicial.actualizado ? t.nombre : 'Nuevo contacto'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar contacto</Boton></>}>
+    <div className="rejilla">
+      <Campo label="Nombre o razón social" ancho><Texto valor={t.nombre} alCambiar={(nombre) => set({ nombre })} autoFocus /></Campo>
+      <Campo label="Es"><Elegir valor={t.rol} alCambiar={(v) => set({ rol: v as Tercero['rol'] })} opciones={[['cliente', 'Cliente'], ['proveedor', 'Proveedor'], ['ambos', 'Cliente y proveedor']]} /></Campo>
+      <CamposIdentidad x={t} set={set} />
+      <Campo label="Persona de contacto"><Texto valor={t.contacto} alCambiar={(contacto) => set({ contacto })} /></Campo>
+      <Campo label="Notas internas" ancho><Area valor={t.notas} alCambiar={(notas) => set({ notas })} filas={2} /></Campo>
+    </div>
+  </Modal>
+}
+
+export function FichaProducto({ inicial, cerrar, alGuardar }: { inicial: Producto; cerrar: () => void; alGuardar?: (p: Producto) => void }) {
+  const [p, setP] = useState(inicial), { empresa } = useDatos()
+  const set = (x: Partial<Producto>) => setP({ ...p, ...x })
+  const ok = () => { if (!p.nombre.trim()) return aviso('Escribe el nombre.', true); const g = guardar('productos', { ...p, nombre: p.nombre.trim() }); aviso('Producto guardado'); alGuardar?.(g); cerrar() }
+  const equipo = p.tipo === 'producto'
+  return <Modal titulo={inicial.actualizado ? p.nombre : 'Nuevo producto o servicio'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar producto</Boton></>}>
+    <div className="rejilla">
+      <Campo label="Nombre" ancho><Texto valor={p.nombre} alCambiar={(nombre) => set({ nombre })} autoFocus /></Campo>
+      <Campo label="Tipo"><Elegir valor={p.tipo} alCambiar={(v) => set({ tipo: v as Producto['tipo'], unidad: v === 'servicio' ? 'Servicio' : 'Unidad' })} opciones={[['producto', 'Producto o equipo'], ['servicio', 'Servicio']]} /></Campo>
+      <Campo label="Categoría"><Elegir valor={p.categoria} alCambiar={(categoria) => set({ categoria })} opciones={CATEGORIAS.map((c) => [c, c])} /></Campo>
+      <Campo label="Precio de venta sin IVA"><Numero prefijo="$" valor={p.precio} alCambiar={(precio) => set({ precio })} /></Campo>
+      <Campo label="Costo" ayuda="Solo lo ves tú"><Numero prefijo="$" valor={p.costo} alCambiar={(costo) => set({ costo })} /></Campo>
+      {empresa?.responsableIva !== 'no' ? <Campo label="IVA"><Elegir valor={String(p.iva)} alCambiar={(v) => set({ iva: aIva(v) })} opciones={IVAS} /></Campo> : null}
+      <Campo label="Unidad"><Elegir valor={p.unidad} alCambiar={(unidad) => set({ unidad })} opciones={UNIDADES.map((u) => [u, u])} /></Campo>
+      <Campo label="Código o referencia"><Texto valor={p.codigo} alCambiar={(codigo) => set({ codigo })} /></Campo>
+      {equipo ? <>
+        <Campo label="Marca"><Texto valor={p.marca} alCambiar={(marca) => set({ marca })} /></Campo>
+        <Campo label="Modelo"><Texto valor={p.modelo} alCambiar={(modelo) => set({ modelo })} /></Campo>
+        <Campo label="Registro INVIMA"><Texto valor={p.invima} alCambiar={(invima) => set({ invima })} /></Campo>
+        <Campo label="Garantía"><Texto valor={p.garantia} alCambiar={(garantia) => set({ garantia })} placeholder="12 meses" /></Campo></> : null}
+      <Campo label="Descripción para los documentos" ancho><Area valor={p.descripcion} alCambiar={(descripcion) => set({ descripcion })} filas={4} /></Campo>
+      <div className="campo ancho"><span>Foto</span><SubirImagen valor={p.imagen} texto="Subir foto" max={500} alCambiar={(imagen) => set({ imagen })} /></div>
+    </div>
+  </Modal>
+}
+/** Texto técnico que acompaña al producto en cotizaciones y facturas. */
+export const detalleDe = (p: Producto) => [p.descripcion, [p.marca && `Marca ${p.marca}`, p.modelo && `modelo ${p.modelo}`, p.invima && `INVIMA ${p.invima}`, p.garantia && `garantía ${p.garantia}`].filter(Boolean).join(', ')].filter(Boolean).join('\n')

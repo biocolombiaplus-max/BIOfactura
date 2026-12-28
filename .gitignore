@@ -1,0 +1,10 @@
+node_modules
+dist
+dist-portable
+.DS_Store
+*.log
+# Datos reales de la empresa: nunca se publican en el repositorio
+*.local.json
+.env*
+*.p12
+*.pfx

@@ -1,0 +1,84 @@
+import { useState } from 'react'
+import { Check, Circle, Download, Upload } from 'lucide-react'
+import type { Empresa, Resolucion, TipoComercial } from '../domain/types'
+import { preparacionDian } from '../domain/dian'
+import { hoy } from '../domain/formato'
+import { META, TIPOS_COMERCIALES } from '../domain/documentos'
+import { elegirEmpresa, exportar, guardar, importar, useDatos } from '../data/store'
+import { empresaVacia } from '../data/empresa'
+import { CamposIdentidad } from './fichas'
+import { Area, aviso, Boton, Campo, descargar, Elegir, ir, SubirImagen, Texto } from './kit'
+
+export const respaldar = () => { descargar(new Blob([exportar()], { type: 'application/json' }), `respaldo-biofactura-${hoy()}.json`); localStorage.setItem('respaldo', hoy()); aviso('Respaldo descargado. Guárdalo en un lugar seguro.') }
+
+export function FormEmpresa({ nueva }: { nueva?: boolean }) {
+  const { empresa, empresas } = useDatos(), [e, setE] = useState<Empresa>(() => (nueva ? empresaVacia() : empresa!))
+  const set = (p: Partial<Empresa>) => setE((x) => ({ ...x, ...p }))
+  const ok = () => {
+    if (!e.nombre.trim() || !e.numeroId) return aviso('Escribe al menos el nombre y el número de identificación.', true)
+    // La numeración puede haber avanzado mientras el formulario estaba abierto: nunca retrocede por accidente.
+    const vivo = empresas.find((x) => x.id === e.id)
+    const numeracion = vivo ? Object.fromEntries(Object.entries(e.numeracion).map(([k, n]) => { const v = vivo.numeracion[k as TipoComercial]; return [k, n.siguiente === empresa?.numeracion[k as TipoComercial].siguiente ? { ...n, siguiente: v.siguiente } : n] })) as Empresa['numeracion'] : e.numeracion
+    guardar('empresas', { ...e, numeracion }); if (nueva) { elegirEmpresa(e.id); ir('') } aviso('Empresa guardada')
+  }
+  return <div className="form ancho-form">
+    <section><h2>Identidad</h2><div className="rejilla">
+      <Campo label={e.tipoPersona === 'natural' ? 'Nombre completo, como en el RUT' : 'Razón social'} ancho><Texto valor={e.nombre} alCambiar={(nombre) => set({ nombre })} /></Campo>
+      <Campo label="Nombre comercial" ancho><Texto valor={e.nombreComercial} alCambiar={(nombreComercial) => set({ nombreComercial })} /></Campo>
+      <CamposIdentidad x={e} set={set} />
+      <Campo label="WhatsApp"><Texto valor={e.whatsapp} alCambiar={(whatsapp) => set({ whatsapp })} /></Campo>
+      <Campo label="Página web"><Texto valor={e.web} alCambiar={(web) => set({ web })} /></Campo>
+      <Campo label={e.tipoPersona === 'natural' ? 'Quien firma' : 'Representante legal'}><Texto valor={e.representante} alCambiar={(representante) => set({ representante })} /></Campo>
+      <Campo label="Cédula de quien firma"><Texto valor={e.cedulaRepresentante} alCambiar={(v) => set({ cedulaRepresentante: v.replace(/\D/g, '') })} /></Campo>
+    </div></section>
+    <section><h2>Imagen</h2><div className="rejilla">
+      <div className="campo ancho"><span>Logo</span><SubirImagen valor={e.logo} texto="Subir logo" max={1200} alCambiar={(logo) => set({ logo })} /></div>
+      <div className="campo ancho"><span>Firma escaneada, con fondo blanco o transparente</span><SubirImagen valor={e.firma} texto="Subir firma" alCambiar={(firma) => set({ firma })} /></div>
+      <Campo label="Color principal"><input type="color" value={e.colorPrimario} onChange={(x) => set({ colorPrimario: x.target.value })} /></Campo>
+      <Campo label="Color de acento"><input type="color" value={e.colorAcento} onChange={(x) => set({ colorAcento: x.target.value })} /></Campo>
+    </div></section>
+    <section><h2>Textos que se repiten</h2>
+      <Campo label="Datos bancarios para recibir pagos"><Area valor={e.banco} alCambiar={(banco) => set({ banco })} filas={2} placeholder="Banco, tipo de cuenta, número y titular" /></Campo>
+      <Campo label="Condiciones de las cotizaciones"><Area valor={e.condicionesCotizacion} alCambiar={(condicionesCotizacion) => set({ condicionesCotizacion })} filas={5} /></Campo>
+      <Campo label="Observación en las facturas"><Area valor={e.notaFactura} alCambiar={(notaFactura) => set({ notaFactura })} filas={2} /></Campo></section>
+    {!nueva ? <section><details><summary>Numeración de los documentos</summary><div className="tabla-num">{TIPOS_COMERCIALES.map((t) => <div key={t}><span>{META[t].nombre}</span>
+      <Texto aria-label={`Prefijo de ${META[t].nombre}`} valor={e.numeracion[t].prefijo} alCambiar={(v) => set({ numeracion: { ...e.numeracion, [t]: { ...e.numeracion[t], prefijo: v.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) } } })} />
+      <input type="number" min={1} aria-label={`Siguiente número de ${META[t].nombre}`} value={e.numeracion[t].siguiente} onChange={(x) => set({ numeracion: { ...e.numeracion, [t]: { ...e.numeracion[t], siguiente: Math.max(1, Math.floor(+x.target.value) || 1) } } })} /></div>)}</div></details></section> : null}
+    <div className="fijo-abajo"><Boton v="primario" onClick={ok}>{nueva ? 'Crear empresa' : 'Guardar empresa'}</Boton></div>
+  </div>
+}
+
+export function Respaldo() {
+  return <section className="bloque"><h2>Copia de seguridad</h2><p>Tus datos viven solo en este navegador. Si lo limpias o cambias de equipo, los recuperas con este archivo. Contiene datos de tus clientes: guárdalo en un lugar privado.</p>
+    <div className="grupo-bot"><Boton v="primario" onClick={respaldar}><Download size={17} />Descargar respaldo</Boton>
+      <label className="btn btn-normal"><Upload size={17} />Restaurar respaldo<input type="file" accept=".json,application/json" className="oculto" onChange={async (x) => { const f = x.target.files?.[0]; x.target.value = ''; if (f) try { await importar(await f.text()); aviso('Respaldo restaurado') } catch (er) { aviso((er as Error).message, true) } }} /></label></div></section>
+}
+
+const RES: Resolucion = { numero: '', fecha: '', prefijo: '', desde: 1, hasta: 1, vigenciaDesde: '', vigenciaHasta: '', claveTecnica: '' }
+export function Dian() {
+  const { empresa } = useDatos(), [dian, setD] = useState(empresa!.dian), r = dian.resolucion ?? RES
+  const rev = preparacionDian(empresa!, hoy()), listos = rev.filter((x) => x.ok).length
+  const res = (p: Partial<Resolucion>) => setD({ ...dian, resolucion: { ...r, ...p } })
+  const ok = () => {
+    if (r.numero && (!r.vigenciaDesde || !r.vigenciaHasta || r.hasta < r.desde)) return aviso('Completa el rango y las fechas de vigencia de la resolución.', true)
+    guardar('empresas', { ...empresa!, dian: { ...dian, resolucion: r.numero ? r : undefined } }); aviso('Configuración DIAN guardada')
+  }
+  return <div className="pagina"><h1>Facturación electrónica</h1>
+    <p className="alerta">Hoy la app prepara la factura, calcula el CUFE y crea el XML. <b>Todavía no firma ni transmite a la DIAN</b>, así que sus facturas son de control interno.</p>
+    <section className="bloque"><h2>Preparación: {listos} de {rev.length}</h2><ul className="revision">{rev.map((x) => <li key={x.texto} className={x.ok ? 'ok' : ''}>{x.ok ? <Check size={18} aria-label="Listo" /> : <Circle size={18} aria-label="Pendiente" />}{x.texto}</li>)}</ul></section>
+    <section className="bloque form"><h2>Resolución de numeración</h2><p className="tenue">La solicitas en el portal de la DIAN (MUISCA). Copia aquí los datos tal como aparecen.</p><div className="rejilla">
+      <Campo label="Número de resolución"><Texto valor={r.numero} alCambiar={(v) => res({ numero: v.replace(/\D/g, '') })} /></Campo>
+      <Campo label="Fecha"><Texto type="date" valor={r.fecha} alCambiar={(fecha) => res({ fecha })} /></Campo>
+      <Campo label="Prefijo"><Texto valor={r.prefijo} alCambiar={(v) => res({ prefijo: v.toUpperCase().slice(0, 4) })} /></Campo>
+      <Campo label="Clave técnica"><Texto valor={r.claveTecnica} alCambiar={(v) => res({ claveTecnica: v.trim() })} /></Campo>
+      <Campo label="Desde"><Texto type="number" valor={String(r.desde)} alCambiar={(v) => res({ desde: +v })} /></Campo>
+      <Campo label="Hasta"><Texto type="number" valor={String(r.hasta)} alCambiar={(v) => res({ hasta: +v })} /></Campo>
+      <Campo label="Vigente desde"><Texto type="date" valor={r.vigenciaDesde} alCambiar={(vigenciaDesde) => res({ vigenciaDesde })} /></Campo>
+      <Campo label="Vigente hasta"><Texto type="date" valor={r.vigenciaHasta} alCambiar={(vigenciaHasta) => res({ vigenciaHasta })} /></Campo></div>
+      <h2>Software</h2><p className="tenue">Se obtiene al registrar un software propio en el ambiente de habilitación.</p><div className="rejilla">
+        <Campo label="Identificador del software"><Texto valor={dian.softwareId} alCambiar={(v) => setD({ ...dian, softwareId: v.trim() })} /></Campo>
+        <Campo label="PIN del software"><Texto type="password" autoComplete="off" valor={dian.pin} alCambiar={(v) => setD({ ...dian, pin: v.trim() })} /></Campo>
+        <Campo label="Ambiente"><Elegir valor={dian.ambiente} alCambiar={(v) => setD({ ...dian, ambiente: v as 'pruebas' })} opciones={[['pruebas', 'Pruebas (habilitación)'], ['produccion', 'Producción']]} /></Campo></div>
+      <Boton v="primario" onClick={ok}>Guardar configuración</Boton></section>
+  </div>
+}

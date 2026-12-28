@@ -1,0 +1,102 @@
+/** Modelo de datos. Cada registro lleva `empresaId`: la app es multiempresa desde el primer día. */
+export interface Base { id: string; empresaId: string; creado: string; actualizado: string }
+
+export type TipoId = '13' | '22' | '31' | '41' | '42' | '11' | '12' | '47' | '48' | '50'
+export type TipoPersona = 'juridica' | 'natural'
+
+export interface Identidad {
+  nombre: string
+  nombreComercial?: string
+  tipoPersona: TipoPersona
+  tipoId: TipoId
+  numeroId: string
+  /** Código DANE del municipio (5 dígitos). */
+  municipio?: string
+  direccion?: string
+  correo?: string
+  telefono?: string
+  responsableIva: 'si' | 'no' | 'sin_definir'
+  /** Códigos DIAN: O-13, O-15, O-23, O-47, R-99-PN */
+  responsabilidades: string[]
+}
+
+export type TipoComercial =
+  | 'cotizacion' | 'factura' | 'remision' | 'orden_compra' | 'cuenta_cobro'
+  | 'nota_credito' | 'nota_debito' | 'recibo' | 'egreso'
+export type TipoDocumento = TipoComercial | 'legal'
+
+export interface Resolucion { numero: string; fecha: string; prefijo: string; desde: number; hasta: number; vigenciaDesde: string; vigenciaHasta: string; claveTecnica: string }
+export interface ConfigDian { ambiente: 'pruebas' | 'produccion'; softwareId: string; pin: string; resolucion?: Resolucion }
+export interface Numeracion { prefijo: string; siguiente: number }
+
+export interface Empresa extends Identidad {
+  id: string; creado: string; actualizado: string
+  representante: string
+  cedulaRepresentante: string
+  whatsapp?: string
+  web?: string
+  lema?: string
+  logo?: string
+  firma?: string
+  colorPrimario: string
+  colorAcento: string
+  banco?: string
+  condicionesCotizacion: string
+  notaFactura: string
+  numeracion: Record<TipoDocumento, Numeracion>
+  dian: ConfigDian
+  demo?: boolean
+}
+
+export interface Tercero extends Base, Identidad { rol: 'cliente' | 'proveedor' | 'ambos'; contacto?: string; notas?: string }
+
+export type TarifaIva = 19 | 5 | 0 | 'EXC'
+
+export interface Producto extends Base {
+  codigo: string; nombre: string; descripcion?: string; categoria: string
+  tipo: 'producto' | 'servicio'
+  precio: number; costo?: number; iva: TarifaIva; unidad: string
+  marca?: string; modelo?: string; invima?: string; garantia?: string; imagen?: string
+}
+
+export interface Linea {
+  id: string; productoId?: string; codigo?: string; nombre: string; detalle?: string
+  unidad: string; cantidad: number; precio: number; descuento: number; iva: TarifaIva
+  imagen?: string
+}
+
+export interface Retencion { tipo: 'fuente' | 'iva' | 'ica'; tarifa: number }
+
+export type Estado = 'borrador' | 'emitido' | 'aceptado' | 'rechazado' | 'anulado'
+
+export interface Documento extends Base {
+  tipo: TipoDocumento
+  estado: Estado
+  numero?: string
+  consecutivo?: number
+  fecha: string
+  hora?: string
+  vence?: string
+  terceroId?: string
+  /** Copia del tercero y de la empresa al emitir: un documento emitido no cambia si luego se edita la ficha. */
+  terceroSnap?: Tercero
+  empresaSnap?: Empresa
+  lineas: Linea[]
+  retenciones: Retencion[]
+  asunto?: string
+  notas?: string
+  condiciones?: string
+  formaPago?: 'contado' | 'credito'
+  medioPago?: string
+  ordenCompra?: string
+  /** Documento del que nace: cotización → factura, factura → nota o recibo. */
+  origenId?: string
+  concepto?: string
+  valor?: number
+  portada?: boolean
+  mostrarImagenes?: boolean
+  plantilla?: string
+  titulo?: string
+  campos?: Record<string, string>
+  cuerpo?: string
+}

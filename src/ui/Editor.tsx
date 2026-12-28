@@ -1,0 +1,181 @@
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Ban, Copy, Download, FileCode2, Mail, MessageCircle, Pencil, Plus, Trash2, Share2 } from 'lucide-react'
+import type { Documento, Linea, Producto, Retencion, Tercero, TipoComercial } from '../domain/types'
+import { r2, saldo, totales, totalLinea, usaValor, valorDoc } from '../domain/calculo'
+import { bloqueado, colorDoc, CONVERSIONES, convertir, META, nombreDoc, nuevoDocumento } from '../domain/documentos'
+import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
+import { idTexto, nombreVisible, pesos } from '../domain/formato'
+import { legalDesde, plantilla, PLANTILLAS, pendientes, variables } from '../domain/plantillas'
+import { borrar, emitir, guardar, useDatos } from '../data/store'
+import { generarPdf, nombreArchivo } from '../pdf/generar'
+import { aIva, detalleDe, FichaProducto, FichaTercero, IVAS, productoNuevo, terceroNuevo } from './fichas'
+import { Area, aviso, Boton, Buscador, Campo, descargar, Elegir, ir, Modal, Numero, Petalo, Texto } from './kit'
+import { Vista } from './Vista'
+
+/** Documentos recién creados que aún no tienen contenido: no ensucian la base hasta el primer cambio. */
+const nuevos = new Map<string, Documento>()
+export const abrirNuevo = (d: Documento) => { nuevos.set(d.id, d); ir('documento/' + d.id) }
+
+export function Editor({ id }: { id: string }) {
+  const { documentos } = useDatos()
+  const d = documentos.find((x) => x.id === id) ?? nuevos.get(id)
+  if (!d) return <section className="pagina"><h1>Este documento no existe</h1><p>Pudo ser eliminado o pertenece a otra empresa.</p><Boton v="primario" onClick={() => ir('')}>Volver al inicio</Boton></section>
+  return <Hoja key={id} inicial={d} />
+}
+
+function Hoja({ inicial }: { inicial: Documento }) {
+  const { empresa: actual, terceros, documentos } = useDatos()
+  const [d, setD] = useState(inicial), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' ? 'form' : 'pdf')
+  const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'borrar' | 'anular' | 'emitir'>(), [ocupado, setOcupado] = useState(false)
+  const pend = useRef<Documento>(undefined)
+  const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
+  const set = (p: Partial<Documento>) => setD((x) => { const y = { ...x, ...p }; pend.current = y; return y })
+  useEffect(() => { const k = setTimeout(persistir, 500); return () => clearTimeout(k) }, [d])
+  useEffect(() => { addEventListener('pagehide', persistir); return () => { removeEventListener('pagehide', persistir); persistir() } }, [])
+
+  const fijo = d.estado !== 'borrador' && !editando
+  const e = (fijo ? d.empresaSnap : undefined) ?? actual!
+  const t = (fijo ? d.terceroSnap : undefined) ?? terceros.find((x) => x.id === d.terceroId)
+  const origen = documentos.find((x) => x.id === d.origenId)
+  const clave = useMemo(() => JSON.stringify([d, t, { ...e, numeracion: 0 }, origen?.numero]), [d, t, e, origen])
+  const hacer = () => generarPdf(d, e, t, origen)
+  const color = colorDoc(d.tipo), nombre = nombreDoc(d), meta = d.tipo === 'legal' ? undefined : META[d.tipo]
+  const errores = () => {
+    if (esElectronico(d)) return validarFiscal(d, actual!, t)
+    const m: string[] = []
+    if (!t) m.push(meta?.tercero === 'proveedor' ? 'Elige el proveedor.' : 'Elige el cliente o la otra parte.')
+    if (usaValor(d) ? !(d.valor && d.valor > 0) : d.tipo !== 'legal' && !d.lineas.length) m.push(usaValor(d) ? 'Escribe el valor.' : 'Agrega al menos un ítem.')
+    if (d.lineas.some((l) => !l.nombre.trim() || !(l.cantidad > 0))) m.push('Cada ítem necesita nombre y cantidad.')
+    return m
+  }
+  const [fallas, setFallas] = useState<string[]>([])
+  const pedirEmision = () => { const f = errores(); setFallas(f); if (f.length) { setPanel('form'); return } esElectronico(d) && d.estado === 'borrador' ? setConfirmar('emitir') : void finalizar() }
+  const finalizar = async () => {
+    setConfirmar(undefined); setOcupado(true)
+    try { const era = d.estado; pend.current = undefined; const x = await emitir(d); setD(era === 'aceptado' ? guardar('documentos', { ...x, estado: era }) : x); setEditando(false); setPanel('pdf'); aviso(`${nombre} ${x.numero} lista para enviar`.replace('lista', meta && !meta.femenino ? 'listo' : 'lista')) }
+    catch (er) { aviso('No se pudo guardar: ' + (er as Error).message, true) } finally { setOcupado(false) }
+  }
+  const bajar = async () => { try { descargar(await hacer(), nombreArchivo(d, t)) } catch (er) { aviso('No se pudo crear el PDF: ' + (er as Error).message, true) } }
+  const mensaje = `Hola${t ? ' ' + (t.contacto || t.nombre) : ''}. Te comparto ${meta?.femenino === false ? 'el' : d.tipo === 'legal' ? 'el documento' : 'la'} ${nombre.toLowerCase()} ${d.numero ?? ''}${d.tipo === 'legal' ? '' : ` por ${pesos(valorDoc(d))}`}. Quedo atento a tus comentarios.\n${nombreVisible(e)}`
+  const compartir = async () => {
+    const f = new File([await hacer()], nombreArchivo(d, t), { type: 'application/pdf' })
+    if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text: mensaje }) } catch { /* cancelado */ } } else { descargar(f, f.name); aviso('PDF descargado. Adjúntalo donde quieras.') }
+  }
+  const whatsapp = async () => {
+    const tel = (t?.telefono ?? '').replace(/\D/g, ''), num = tel.length === 10 ? '57' + tel : tel
+    window.open(`https://wa.me/${num}?text=${encodeURIComponent(mensaje)}`, '_blank', 'noopener'); await bajar(); aviso('PDF descargado: adjúntalo en el chat de WhatsApp.')
+  }
+  const correo = async () => { await bajar(); location.href = `mailto:${t?.correo ?? ''}?subject=${encodeURIComponent(`${nombre} ${d.numero ?? ''}`)}&body=${encodeURIComponent(mensaje)}` }
+  const xml = async () => { if (t) descargar(new Blob([await generarXml(d, e, t, origen)], { type: 'application/xml' }), nombreArchivo(d, t).replace(/pdf$/, 'xml')) }
+  const pendiente = d.tipo === 'factura' ? saldo(d, documentos) : 0
+  const pasarA = (tipo: TipoComercial) => abrirNuevo(convertir(d, tipo, actual!, tipo === 'recibo' ? pendiente : r2(valorDoc(d))))
+  const derivados = documentos.filter((x) => x.origenId === d.id)
+
+  return <div className={'editor ver-' + panel}>
+    <div className="barra">
+      <div className="titulo-doc"><Petalo color={color} /><div><h1>{nombre} {d.numero ?? ''}</h1><small>{d.estado === 'borrador' ? 'Borrador, se guarda automáticamente' : <Estado d={d} />}</small></div></div>
+      <div className="tabs" role="tablist"><button role="tab" aria-selected={panel === 'form'} onClick={() => setPanel('form')}>{fijo ? 'Opciones' : 'Editar'}</button><button role="tab" aria-selected={panel === 'pdf'} onClick={() => setPanel('pdf')}>Documento</button></div>
+      {fijo ? <Boton v="primario" onClick={bajar}><Download size={17} />Descargar PDF</Boton> : <Boton v="primario" disabled={ocupado} onClick={pedirEmision}>{d.numero ? 'Guardar cambios' : 'Terminar y numerar'}</Boton>}
+    </div>
+    <div className="lado">
+      {fallas.length && !fijo ? <div className="alerta" role="alert"><b>Falta un detalle</b><ul>{fallas.map((f) => <li key={f}>{f}</li>)}</ul></div> : null}
+      {fijo ? <div className="acciones">
+        <div className="grupo-bot">
+          <Boton v="normal" onClick={whatsapp}><MessageCircle size={17} />WhatsApp</Boton><Boton onClick={correo}><Mail size={17} />Correo</Boton><Boton onClick={compartir}><Share2 size={17} />Compartir</Boton>
+        </div>
+        {d.tipo === 'factura' && d.estado === 'emitido' ? <p className="saldo"><span>Saldo por cobrar</span><b>{pesos(pendiente)}</b></p> : null}
+        {d.tipo === 'cotizacion' && d.estado !== 'anulado' ? <Campo label="Respuesta del cliente"><Elegir valor={d.estado} alCambiar={(v) => setD(guardar('documentos', { ...d, estado: v as Documento['estado'] }))} opciones={[['emitido', 'Esperando respuesta'], ['aceptado', 'Aceptada'], ['rechazado', 'Rechazada']]} /></Campo> : null}
+        {d.estado !== 'anulado' && CONVERSIONES[d.tipo] ? <><h2>Crear a partir de {meta?.femenino === false ? 'este' : 'esta'}</h2><div className="lista-acc">
+          {CONVERSIONES[d.tipo]!.filter((x) => x !== 'recibo' || pendiente > 0).map((x) => <button key={x} onClick={() => pasarA(x)}><Petalo color={META[x].color} alto={20} />{META[x].nombre}</button>)}</div></> : null}
+        {['cotizacion', 'factura', 'remision'].includes(d.tipo) && d.estado !== 'anulado' ? <><h2>Contrato, acta o garantía</h2><Buscador etiqueta="Plantilla" placeholder="Buscar plantilla" opciones={PLANTILLAS.map((p) => ({ id: p.id, titulo: p.nombre, sub: p.ayuda }))} alElegir={(pid) => abrirNuevo(legalDesde(plantilla(pid)!, nuevoDocumento(actual!, 'legal'), d, t))} /></> : null}
+        {derivados.length ? <><h2>Documentos relacionados</h2><div className="lista-acc">{derivados.map((x) => <button key={x.id} onClick={() => ir('documento/' + x.id)}><Petalo color={colorDoc(x.tipo)} alto={20} />{nombreDoc(x)} {x.numero ?? '(borrador)'}</button>)}</div></> : null}
+        <h2>Más</h2><div className="lista-acc">
+          {!bloqueado(d) && d.estado !== 'anulado' ? <button onClick={() => { setEditando(true); setPanel('form') }}><Pencil size={17} />Editar</button> : null}
+          <button onClick={() => { const n = nuevoDocumento(actual!, d.tipo); abrirNuevo({ ...d, id: n.id, creado: n.creado, actualizado: '', fecha: n.fecha, vence: n.vence, estado: 'borrador', numero: undefined, consecutivo: undefined, hora: undefined, terceroSnap: undefined, empresaSnap: undefined, lineas: d.lineas.map((l) => ({ ...l, id: crypto.randomUUID() })) }) }}><Copy size={17} />Duplicar</button>
+          {esElectronico(d) ? <button onClick={xml}><FileCode2 size={17} />XML para DIAN (sin firmar)</button> : null}
+          {!bloqueado(d) && d.estado !== 'anulado' ? <button className="rojo" onClick={() => setConfirmar('anular')}><Ban size={17} />Anular</button> : null}
+        </div>
+        {bloqueado(d) ? <p className="tenue">Las facturas y notas emitidas no se editan. Si hay un error, corrígelo con una nota crédito o débito.</p> : null}
+      </div>
+        : <Formulario d={d} set={set} t={t} abrirFicha={setFicha} />}
+      {!fijo && d.estado === 'borrador' ? <Boton v="peligro" onClick={() => setConfirmar('borrar')}><Trash2 size={16} />Eliminar borrador</Boton> : null}
+    </div>
+    <Vista crear={hacer} clave={clave} />
+    {ficha ? <FichaTercero inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={(x) => set({ terceroId: x.id })} /> : null}
+    {confirmar ? <Modal titulo={confirmar === 'emitir' ? `Emitir ${nombre.toLowerCase()}` : confirmar === 'borrar' ? 'Eliminar borrador' : `Anular ${nombre.toLowerCase()}`} cerrar={() => setConfirmar(undefined)} pie={<><Boton onClick={() => setConfirmar(undefined)}>Cancelar</Boton>
+      <Boton v="primario" onClick={() => { if (confirmar === 'emitir') return void finalizar(); if (confirmar === 'borrar') { pend.current = undefined; nuevos.delete(d.id); borrar('documentos', d.id); aviso('Borrador eliminado'); return ir('') } setD(guardar('documentos', { ...d, estado: 'anulado' })); setConfirmar(undefined); aviso('Documento anulado') }}>{confirmar === 'emitir' ? 'Emitir' : confirmar === 'borrar' ? 'Eliminar' : 'Anular'}</Boton></>}>
+      {confirmar === 'emitir' ? <><p>Recibirá un número consecutivo y ya no se podrá editar.</p><p className="alerta">La app todavía no transmite a la DIAN. Este PDF es de control interno: la factura electrónica válida debes expedirla en el servicio gratuito de la DIAN o con tu proveedor actual.</p></> : confirmar === 'borrar' ? <p>No se puede deshacer.</p> : <p>Conservará su número y aparecerá como anulado.</p>}
+    </Modal> : null}
+  </div>
+}
+
+export const Estado = ({ d, documentos }: { d: Documento; documentos?: Documento[] }) => {
+  const fem = d.tipo !== 'legal' && META[d.tipo].femenino
+  let [k, x]: [string, string] = { borrador: ['gris', 'Borrador'], emitido: ['azul', d.tipo === 'cotizacion' ? 'Por responder' : fem ? 'Emitida' : 'Emitido'], aceptado: ['verde', 'Aceptada'], rechazado: ['rojo', 'Rechazada'], anulado: ['rojo', fem ? 'Anulada' : 'Anulado'] }[d.estado] as [string, string]
+  if (documentos && d.tipo === 'factura' && d.estado === 'emitido') { const s = saldo(d, documentos), hoy = new Date().toLocaleDateString('sv'); [k, x] = s <= 0 ? ['verde', 'Pagada'] : d.vence && d.vence < hoy ? ['rojo', 'Vencida'] : ['ambar', 'Por cobrar'] }
+  return <span className={'estado e-' + k}>{x}</span>
+}
+
+function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: (p: Partial<Documento>) => void; t?: Tercero; abrirFicha: (t: Tercero) => void }) {
+  const { empresa, terceros, documentos } = useDatos(), e = empresa!
+  const legal = d.tipo === 'legal', rol = legal ? undefined : META[d.tipo as TipoComercial].tercero, valor = usaValor(d), p = plantilla(d.plantilla)
+  const nota = d.tipo === 'nota_credito' || d.tipo === 'nota_debito'
+  const opciones = terceros.filter((x) => !rol || x.rol === rol || x.rol === 'ambos').sort((a, b) => a.nombre.localeCompare(b.nombre)).map((x) => ({ id: x.id, titulo: x.nombre, sub: idTexto(x) }))
+  const facturas = documentos.filter((x) => x.tipo === 'factura' && x.estado === 'emitido' && (d.tipo !== 'recibo' || !d.terceroId || x.terceroId === d.terceroId))
+  const campo = (k: string, v: string) => set({ campos: { ...d.campos, [k]: v } })
+  const faltan = legal ? pendientes(d.cuerpo ?? '', variables(d, e, t)) : []
+  const RET: [Retencion['tipo'], string][] = [['fuente', 'Retefuente %'], ['iva', 'ReteIVA %'], ['ica', 'ReteICA por mil']]
+  return <div className="form">
+    <section><h2>{rol === 'proveedor' ? 'Proveedor' : legal ? 'Otra parte' : 'Cliente'}</h2>
+      <Buscador etiqueta="Contacto" placeholder="Buscar o crear" valor={t?.nombre} opciones={opciones} alElegir={(id) => set({ terceroId: id })} crear={(q) => abrirFicha(terceroNuevo(e.id, rol ?? 'cliente', q))} />
+      {t ? <p className="tenue">{[idTexto(t) || 'Sin identificación', t.correo, t.telefono].filter(Boolean).join(' · ')} <button type="button" className="enlace" onClick={() => abrirFicha(t)}>Completar datos</button></p> : null}
+    </section>
+    {nota || d.tipo === 'recibo' ? <section><Campo label={nota ? 'Factura que corrige' : 'Factura que paga (opcional)'}><Elegir valor={d.origenId} alCambiar={(id) => {
+      const f = facturas.find((x) => x.id === id)
+      set({ origenId: id || undefined, ...(f ? { terceroId: f.terceroId, ...(nota ? { lineas: f.lineas.map((l) => ({ ...l, id: crypto.randomUUID() })), retenciones: f.retenciones } : { valor: saldo(f, documentos), asunto: `Pago de factura ${f.numero}` }) } : {}) })
+    }} opciones={[['', nota ? 'Elige una factura' : 'Ninguna'], ...facturas.map((f) => [f.id, `${f.numero} · ${f.terceroSnap?.nombre ?? ''} · ${pesos(valorDoc(f))}`] as [string, string])]} /></Campo>
+      {nota ? <Campo label="Motivo"><Elegir valor={d.concepto} alCambiar={(concepto) => set({ concepto })} opciones={Object.entries(CONCEPTOS[d.tipo as 'nota_credito'])} /></Campo> : null}</section> : null}
+    {valor ? <section className="rejilla"><Campo label="Valor"><Numero prefijo="$" valor={d.valor} alCambiar={(v) => set({ valor: v })} /></Campo><Campo label="Medio de pago"><Elegir valor={d.medioPago} alCambiar={(medioPago) => set({ medioPago })} opciones={Object.entries(MEDIOS_PAGO)} /></Campo><Campo label="Concepto" ancho><Texto valor={d.asunto} alCambiar={(asunto) => set({ asunto })} /></Campo></section> : null}
+    {!valor && !legal ? <section><Campo label="Asunto (opcional)"><Texto valor={d.asunto} alCambiar={(asunto) => set({ asunto })} placeholder="Dotación de equipos para laboratorio" /></Campo></section> : null}
+    {!valor && !legal ? <Lineas d={d} set={set} /> : null}
+    {legal ? <section><h2>Datos del documento</h2><div className="rejilla">{p?.campos.filter((c) => !(t?.tipoPersona === 'natural' && c.k.startsWith('firmante'))).map((c) => <Campo key={c.k} label={c.label} ancho={c.largo}>{c.tipo === 'valor' ? <Numero prefijo="$" valor={Number(d.campos?.[c.k] || 0)} alCambiar={(v) => campo(c.k, String(Math.round(v)))} /> : c.largo ? <Area valor={d.campos?.[c.k]} alCambiar={(v) => campo(c.k, v)} filas={2} /> : <Texto type={c.tipo === 'fecha' ? 'date' : 'text'} valor={d.campos?.[c.k]} alCambiar={(v) => campo(c.k, v)} placeholder={c.k === 'ciudad' ? variables(d, e, t).ciudad : ''} />}</Campo>)}</div>
+      {faltan.length ? <p className="tenue">Los datos vacíos salen como una línea para completar a mano ({faltan.length}).</p> : null}</section> : null}
+    <section className="rejilla"><Campo label="Fecha"><Texto type="date" valor={d.fecha} alCambiar={(fecha) => fecha && set({ fecha })} /></Campo>
+      {['cotizacion', 'factura', 'orden_compra', 'cuenta_cobro'].includes(d.tipo) ? <Campo label={d.tipo === 'cotizacion' ? 'Válida hasta' : d.tipo === 'orden_compra' ? 'Entregar antes de' : 'Vence'}><Texto type="date" valor={d.vence} alCambiar={(vence) => set({ vence })} /></Campo> : null}
+      {d.tipo === 'factura' ? <><Campo label="Forma de pago"><Elegir valor={d.formaPago} alCambiar={(v) => set({ formaPago: v as 'contado' })} opciones={[['contado', 'Contado'], ['credito', 'Crédito']]} /></Campo><Campo label="Medio de pago"><Elegir valor={d.medioPago} alCambiar={(medioPago) => set({ medioPago })} opciones={Object.entries(MEDIOS_PAGO)} /></Campo></> : null}</section>
+    {!valor && !legal ? <section><Campo label="Condiciones"><Area valor={d.condiciones} alCambiar={(condiciones) => set({ condiciones })} /></Campo></section> : null}
+    {!legal ? <section><Campo label="Observaciones"><Area valor={d.notas} alCambiar={(notas) => set({ notas })} filas={2} /></Campo></section> : null}
+    {!valor ? <details open={d.tipo === 'cotizacion'}><summary>{legal ? 'Editar el texto completo' : 'Más opciones'}</summary><div>
+      {legal ? <><Campo label="Título"><Texto valor={d.titulo} alCambiar={(titulo) => set({ titulo })} /></Campo><Campo label="Texto" ayuda="“## ” inicia una cláusula y “- ” una viñeta. Lo que está entre {{llaves}} se reemplaza por los datos."><Area filas={22} valor={d.cuerpo} alCambiar={(cuerpo) => set({ cuerpo })} /></Campo></> : null}
+      {d.tipo === 'cotizacion' ? <Interruptor texto="Portada premium" valor={d.portada} set={(portada) => set({ portada })} /> : null}
+      {!legal ? <Interruptor texto="Mostrar fotos de los productos" valor={d.mostrarImagenes} set={(mostrarImagenes) => set({ mostrarImagenes })} /> : null}
+      {d.tipo === 'factura' ? <Campo label="Orden de compra del cliente"><Texto valor={d.ordenCompra} alCambiar={(ordenCompra) => set({ ordenCompra })} /></Campo> : null}
+      {d.tipo === 'factura' || nota ? <div className="rejilla tres">{RET.map(([tipo, l]) => <Campo key={tipo} label={l}><Numero valor={d.retenciones.find((r) => r.tipo === tipo)?.tarifa} alCambiar={(tarifa) => set({ retenciones: [...d.retenciones.filter((r) => r.tipo !== tipo), ...(tarifa ? [{ tipo, tarifa }] : [])] })} /></Campo>)}</div> : null}
+    </div></details> : null}
+  </div>
+}
+const Interruptor = ({ texto, valor, set }: { texto: string; valor?: boolean; set: (b: boolean) => void }) => <label className="check"><input type="checkbox" checked={!!valor} onChange={(x) => set(x.target.checked)} />{texto}</label>
+
+function Lineas({ d, set }: { d: Documento; set: (p: Partial<Documento>) => void }) {
+  const { empresa, productos } = useDatos(), e = empresa!, [ficha, setFicha] = useState<Producto>()
+  const compra = d.tipo === 'orden_compra', sinIva = e.responsableIva === 'no' && !compra, sinPrecio = d.tipo === 'remision'
+  const agregar = (p: Producto) => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), productoId: p.id, codigo: p.codigo, nombre: p.nombre, detalle: detalleDe(p), unidad: p.unidad, cantidad: 1, precio: compra ? p.costo ?? 0 : p.precio, descuento: 0, iva: sinIva ? 'EXC' : p.iva, imagen: p.imagen }] })
+  const cambiar = (id: string, x: Partial<Linea>) => set({ lineas: d.lineas.map((l) => (l.id === id ? { ...l, ...x } : l)) })
+  const T = totales(d.lineas, d.retenciones)
+  return <section><h2>Productos y servicios</h2>
+    {d.lineas.map((l, i) => <article className="linea" key={l.id}>
+      <div className="linea-top"><Texto aria-label={`Nombre del ítem ${i + 1}`} valor={l.nombre} alCambiar={(nombre) => cambiar(l.id, { nombre })} /><button type="button" className="icono" aria-label={`Quitar ${l.nombre}`} onClick={() => set({ lineas: d.lineas.filter((x) => x.id !== l.id) })}><Trash2 size={17} /></button></div>
+      <div className="linea-num">
+        <Campo label="Cantidad"><Numero valor={l.cantidad} alCambiar={(cantidad) => cambiar(l.id, { cantidad })} /></Campo>
+        {!sinPrecio ? <><Campo label="Precio"><Numero prefijo="$" valor={l.precio} alCambiar={(precio) => cambiar(l.id, { precio })} /></Campo>
+          <Campo label="Dto. %"><Numero valor={l.descuento} alCambiar={(x) => cambiar(l.id, { descuento: Math.min(x, 100) })} /></Campo>
+          {!sinIva || l.iva !== 'EXC' ? <Campo label="IVA"><Elegir valor={String(l.iva)} alCambiar={(v) => cambiar(l.id, { iva: aIva(v) })} opciones={IVAS} /></Campo> : null}</> : null}
+      </div>
+      <details><summary>Descripción{!sinPrecio ? <b>{pesos(totalLinea(l).base)}</b> : null}</summary><Area valor={l.detalle} alCambiar={(detalle) => cambiar(l.id, { detalle })} /></details>
+    </article>)}
+    <Buscador etiqueta="Agregar producto o servicio" placeholder="+ Agregar producto o servicio" opciones={productos.map((p) => ({ id: p.id, titulo: p.nombre, sub: pesos(compra ? p.costo ?? 0 : p.precio), busca: p.codigo + ' ' + p.categoria }))} alElegir={(id) => agregar(productos.find((p) => p.id === id)!)} crear={(q) => setFicha(productoNuevo(e.id, q))} />
+    <button type="button" className="enlace" onClick={() => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), nombre: '', unidad: 'Unidad', cantidad: 1, precio: 0, descuento: 0, iva: sinIva ? 'EXC' : 19 }] })}><Plus size={15} />Escribir un ítem libre</button>
+    {!sinPrecio ? <dl className="sumas"><div><dt>Subtotal</dt><dd>{pesos(T.subtotal)}</dd></div>{T.iva ? <div><dt>IVA</dt><dd>{pesos(T.iva)}</dd></div> : null}<div className="gran"><dt>Total</dt><dd>{pesos(T.total)}</dd></div>{T.retenido ? <div><dt>Neto con retenciones</dt><dd>{pesos(T.neto)}</dd></div> : null}</dl> : null}
+    {ficha ? <FichaProducto inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={agregar} /> : null}
+  </section>
+}

@@ -77,4 +77,6 @@ export function FichaProducto({ inicial, cerrar, alGuardar }: { inicial: Product
   </Modal>
 }
 /** Texto técnico que acompaña al producto en cotizaciones y facturas. */
-export const detalleDe = (p: Producto) => [p.descripcion, [p.marca && `Marca ${p.marca}`, p.modelo && `modelo ${p.modelo}`, p.invima && `INVIMA ${p.invima}`, p.garantia && `garantía ${p.garantia}`].filter(Boolean).join(', ')].filter(Boolean).join('\n')
+/** Descripción y ficha técnica. La marca y el modelo no se repiten si ya están escritos en la descripción. */
+const falta = (p: Producto, x?: string) => !!x?.trim() && !(p.descripcion ?? '').toLowerCase().includes(x.trim().toLowerCase())
+export const detalleDe = (p: Producto) => [p.descripcion, [falta(p, p.marca) && `Marca ${p.marca}`, falta(p, p.modelo) && `modelo ${p.modelo}`, p.invima && `INVIMA ${p.invima}`, p.garantia && `garantía ${p.garantia}`].filter(Boolean).join(', ').replace(/^./, (c) => c.toUpperCase())].filter(Boolean).join('\n')

@@ -1,6 +1,6 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
 import type { Documento, Empresa, Tercero } from '../domain/types'
-import { type Bloque, componer, esClausulado, ordinal, plantilla, variables } from '../domain/plantillas'
+import { type Bloque, componer, esClausulado, ordinal, plantilla, preciosOcultos, variables } from '../domain/plantillas'
 import { conEntrega } from '../domain/entrega'
 import { fechaLarga, idTexto, nombreVisible } from '../domain/formato'
 import { Encabezado, Firma, GRIS, Pie, s } from './base'
@@ -17,7 +17,7 @@ export function Legal({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
   const natural = t.tipoPersona === 'natural'
   const ultimo = bloques.length - 1, corte = Math.max(0, bloques[ultimo - 1]?.tipo === 'titulo' ? ultimo - 1 : ultimo)
   const pintar = (b: Bloque, i: number) => {
-    if (b.tipo === 'tabla') return d.lineas.length ? <TablaItems key={i} lineas={d.lineas} e={e} serif sinPrecios={d.plantilla?.startsWith('acta') || d.plantilla === 'garantia' || d.plantilla === 'comodato'} /> : null
+    if (b.tipo === 'tabla') return d.lineas.length ? <TablaItems key={i} lineas={d.lineas} e={e} serif imagenes={d.mostrarImagenes} sinPrecios={preciosOcultos(d)} /> : null
     if (b.tipo === 'titulo') return <Text key={i} minPresenceAhead={46} style={{ fontWeight: 600, fontSize: 12.2, color: e.colorPrimario, marginTop: 9, marginBottom: 2.5 }}>{claus ? `${ordinal(num.get(i)!)}. ` : ''}{b.texto}</Text>
     if (b.tipo === 'vineta') return <View key={i} style={[s.fila, { paddingLeft: 10, marginBottom: 2.5 }]}><Text style={{ width: 12, color: e.colorAcento }}>•</Text><Text style={{ flex: 1 }}><Rico t={b.texto} /></Text></View>
     return <Text key={i} style={{ textAlign: b.texto.length > 90 ? 'justify' : 'left', marginBottom: 5 }}><Rico t={b.texto} /></Text>

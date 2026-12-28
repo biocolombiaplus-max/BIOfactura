@@ -108,6 +108,8 @@ export interface Documento extends Base {
   mostrarImagenes?: boolean
   /** Orden de compra: el proveedor queda registrado, pero no sale en el PDF ni en el nombre del archivo. */
   ocultarTercero?: boolean
+  /** Contratos y actas: si la tabla de productos va sin precios. Sin definir, depende de la plantilla. */
+  ocultarPrecios?: boolean
   /** Agrega páginas con la foto grande y la descripción de cada producto. */
   fichas?: boolean
   ocultarPago?: boolean

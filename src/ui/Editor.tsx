@@ -6,7 +6,7 @@ import { bloqueado, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nom
 import { admiteEntrega, camposEntrega, entregaInicial, filasEntrega, ladoEntrega } from '../domain/entrega'
 import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
 import { idTexto, nombreVisible, pesos } from '../domain/formato'
-import { legalDesde, plantilla, PLANTILLAS, pendientes, variables } from '../domain/plantillas'
+import { conLineas, conTabla, legalDesde, plantilla, PLANTILLAS, pendientes, preciosOcultos, valorNumero, valorSumaProductos, variables } from '../domain/plantillas'
 import { borrar, emitir, guardar, useDatos } from '../data/store'
 import { generarPdf, nombreArchivo } from '../pdf/generar'
 import { aIva, detalleDe, FichaProducto, FichaTercero, IVAS, productoNuevo, terceroNuevo } from './fichas'
@@ -27,7 +27,7 @@ export function Editor({ id }: { id: string }) {
 type Poner = (p: Partial<Documento> | ((d: Documento) => Partial<Documento>)) => void
 function Hoja({ inicial }: { inicial: Documento }) {
   const { empresa: actual, terceros, documentos, productos } = useDatos()
-  const [d, setD] = useState<Documento>(() => (inicial.tipo === 'orden_compra' && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' ? 'form' : 'pdf')
+  const [d, setD] = useState<Documento>(() => (['orden_compra', 'legal'].includes(inicial.tipo) && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' ? 'form' : 'pdf')
   const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'borrar' | 'anular' | 'emitir'>(), [ocupado, setOcupado] = useState(false)
   const pend = useRef<Documento>(undefined)
   const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
@@ -156,7 +156,8 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
     {valor ? <section className="rejilla"><Campo label="Valor"><Numero prefijo="$" valor={d.valor} alCambiar={(v) => set({ valor: v })} /></Campo><Campo label="Medio de pago"><Elegir valor={d.medioPago} alCambiar={(medioPago) => set({ medioPago })} opciones={Object.entries(MEDIOS_PAGO)} /></Campo><Campo label="Concepto" ancho><Texto valor={d.asunto} alCambiar={(asunto) => set({ asunto })} /></Campo></section> : null}
     {!valor && !legal ? <section><Campo label="Asunto (opcional)"><Texto valor={d.asunto} alCambiar={(asunto) => set({ asunto })} placeholder="Dotación de equipos para laboratorio" /></Campo></section> : null}
     {!valor && !legal ? <Lineas d={d} set={set} /> : null}
-    {legal ? <section><h2>Datos del documento</h2><div className="rejilla">{p?.campos.filter((c) => !(t?.tipoPersona === 'natural' && c.k.startsWith('firmante'))).map((c) => <Campo key={c.k} label={c.label} ancho={c.largo}>{c.tipo === 'valor' ? <Numero prefijo="$" valor={Number(d.campos?.[c.k] || 0)} alCambiar={(v) => campo(c.k, String(Math.round(v)))} /> : c.largo ? <Area valor={d.campos?.[c.k]} alCambiar={(v) => campo(c.k, v)} filas={2} /> : <Texto type={c.tipo === 'fecha' ? 'date' : 'text'} valor={d.campos?.[c.k]} alCambiar={(v) => campo(c.k, v)} placeholder={c.k === 'ciudad' ? variables(d, e, t).ciudad : ''} />}</Campo>)}</div>
+    {legal && conTabla(d) ? <Lineas d={d} set={(x) => set((y) => conLineas(y, typeof x === 'function' ? x(y) : x))} /> : null}
+    {legal ? <section><h2>Datos del documento</h2><div className="rejilla">{p?.campos.filter((c) => !(t?.tipoPersona === 'natural' && c.k.startsWith('firmante'))).map((c) => <Campo key={c.k} label={c.k === 'objeto' && d.lineas.length && d.plantilla !== 'convenio' ? c.label + ' (opcional: ya está en la tabla)' : c.label} ancho={c.largo}>{c.tipo === 'valor' ? <Numero prefijo="$" valor={Number(d.campos?.[c.k] || 0)} alCambiar={(v) => campo(c.k, String(Math.round(v)))} /> : c.largo ? <Area valor={d.campos?.[c.k]} alCambiar={(v) => campo(c.k, v)} filas={2} /> : <Texto type={c.tipo === 'fecha' ? 'date' : 'text'} valor={d.campos?.[c.k]} alCambiar={(v) => campo(c.k, v)} placeholder={c.k === 'ciudad' ? variables(d, e, t).ciudad : ''} />}</Campo>)}</div>
       {faltan.length ? <p className="tenue">Los datos vacíos salen como una línea para completar a mano ({faltan.length}).</p> : null}</section> : null}
     <section className="rejilla"><Campo label="Fecha"><Texto type="date" valor={d.fecha} alCambiar={(fecha) => fecha && set({ fecha })} /></Campo>
       {['cotizacion', 'factura', 'orden_compra', 'cuenta_cobro'].includes(d.tipo) ? <Campo label={d.tipo === 'cotizacion' ? 'Válida hasta' : d.tipo === 'orden_compra' ? 'Entregar antes de' : 'Vence'}><Texto type="date" valor={d.vence} alCambiar={(vence) => set({ vence })} /></Campo> : null}
@@ -195,11 +196,12 @@ const Interruptor = ({ texto, valor, set }: { texto: string; valor?: boolean; se
 
 function Lineas({ d, set }: { d: Documento; set: Poner }) {
   const { empresa, productos } = useDatos(), e = empresa!, [ficha, setFicha] = useState<Producto>()
-  const compra = d.tipo === 'orden_compra', sinIva = e.responsableIva === 'no' && !compra, sinPrecio = d.tipo === 'remision'
+  const compra = d.tipo === 'orden_compra', sinIva = e.responsableIva === 'no' && !compra, legal = d.tipo === 'legal', sinPrecio = d.tipo === 'remision' || (legal && preciosOcultos(d) && d.plantilla !== 'comodato')
   const agregar = (p: Producto) => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), productoId: p.id, codigo: p.codigo, nombre: p.nombre, detalle: detalleDe(p), unidad: p.unidad, cantidad: 1, precio: compra ? p.costo ?? 0 : p.precio, descuento: 0, iva: sinIva ? 'EXC' : p.iva, imagen: p.imagen }] })
   const cambiar = (id: string, x: Partial<Linea>) => set((d) => ({ lineas: d.lineas.map((l) => (l.id === id ? { ...l, ...x } : l)) }))
-  const T = totales(d.lineas, d.retenciones)
+  const T = totales(d.lineas, d.retenciones), pactado = valorNumero(d.campos?.valor), suma = Math.round(T.total)
   return <section><h2>Productos y servicios</h2>
+    {legal && !d.lineas.length ? <p className="tenue">Elige los productos de tu catálogo: salen en el documento con foto y características.</p> : null}
     {d.lineas.map((l, i) => <article className="linea" key={l.id}>
       <div className="linea-top">{d.mostrarImagenes ? <Foto chica valor={l.imagen ?? productos.find((p) => p.id === l.productoId)?.imagen} alCambiar={(imagen) => cambiar(l.id, { imagen: imagen ?? '' })} /> : null}<Texto aria-label={`Nombre del ítem ${i + 1}`} valor={l.nombre} alCambiar={(nombre) => cambiar(l.id, { nombre })} /><button type="button" className="icono" aria-label={`Quitar ${l.nombre}`} onClick={() => set({ lineas: d.lineas.filter((x) => x.id !== l.id) })}><Trash2 size={17} /></button></div>
       <div className="linea-num">
@@ -213,6 +215,8 @@ function Lineas({ d, set }: { d: Documento; set: Poner }) {
     <Buscador etiqueta="Agregar producto o servicio" placeholder="+ Agregar producto o servicio" opciones={productos.map((p) => ({ id: p.id, titulo: p.nombre, img: p.imagen, sub: pesos(compra ? p.costo ?? 0 : p.precio), busca: p.codigo + ' ' + p.categoria }))} alElegir={(id) => agregar(productos.find((p) => p.id === id)!)} crear={(q) => setFicha(productoNuevo(e.id, q))} />
     <button type="button" className="enlace" onClick={() => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), nombre: '', unidad: 'Unidad', cantidad: 1, precio: 0, descuento: 0, iva: sinIva ? 'EXC' : 19 }] })}><Plus size={15} />Escribir un ítem libre</button>
     {!sinPrecio ? <dl className="sumas"><div><dt>Subtotal</dt><dd>{pesos(T.subtotal)}</dd></div>{T.iva ? <div><dt>IVA</dt><dd>{pesos(T.iva)}</dd></div> : null}<div className="gran"><dt>Total</dt><dd>{pesos(T.total)}</dd></div>{T.retenido ? <div><dt>Neto con retenciones</dt><dd>{pesos(T.neto)}</dd></div> : null}</dl> : null}
+    {legal && d.lineas.length && valorSumaProductos(d) && suma > 0 && pactado !== suma ? <p className="alerta">El valor del documento es {pesos(pactado)} y los productos suman {pesos(suma)}. <button type="button" className="enlace" onClick={() => set((x) => ({ campos: { ...x.campos, valor: String(suma) } }))}>Usar {pesos(suma)}</button></p> : null}
+    {legal && d.lineas.length ? <><Interruptor texto="Mostrar fotos" valor={d.mostrarImagenes} set={(mostrarImagenes) => set({ mostrarImagenes })} /><Interruptor texto="Mostrar precios en la tabla" valor={!preciosOcultos(d)} set={(v) => set({ ocultarPrecios: !v })} /></> : null}
     {ficha ? <FichaProducto inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={agregar} /> : null}
   </section>
 }

@@ -4,7 +4,7 @@ import { cufe, generarXml, validarFiscal } from './dian'
 import { combinarEmpresa, convertir, enlaceWhatsapp, nuevoDocumento, sinTercero, pagoTexto, siguienteNumero } from './documentos'
 import { conEntrega, entregaInicial } from './entrega'
 import { dv, enLetras, enParrafos, MUNICIPIOS, paraPdf, sumarDias } from './formato'
-import { componer, legalDesde, pendientes, PLANTILLAS, variables } from './plantillas'
+import { componer, conLineas, legalDesde, pendientes, PLANTILLAS, variables } from './plantillas'
 import { empresaDemo, tercerosDemo } from '../data/demo'
 import { ponerImagenes, refsDe, sacarImagenes } from '../data/archivos'
 import { leerConfig } from '../data/nube.config'
@@ -118,6 +118,14 @@ describe('nube', () => {
 describe('entrega e instalación', () => {
   const con = { lugar: 'Calle 1', plazo: '45 días hábiles desde el anticipo', instalacion: 'Incluida' }
   const cot = { ...nuevoDocumento(e, 'cotizacion'), entrega: con }, p = PLANTILLAS.find((x) => x.id === 'compraventa')!
+  it('los productos elegidos reemplazan la línea en blanco y suman el valor del contrato', () => {
+    const p = PLANTILLAS.find((x) => x.id === 'compraventa')!, c = legalDesde(p, nuevoDocumento(e, 'legal'), undefined, t), texto = (d: typeof c) => componer(d.cuerpo!, variables(d, e, t)).map((b) => b.texto).join('\n')
+    expect(texto(c)).toContain('siguientes bienes: ___')
+    expect(componer(c.cuerpo!, variables(c, e, { ...t, nombre: '' }))[0].texto).toContain('y ______________, con domicilio')
+    const l = [{ id: '1', nombre: 'Equipo', unidad: 'Unidad', cantidad: 2, precio: 1000000, descuento: 0, iva: 'EXC' } as Linea], x = { ...c, ...conLineas(c, { lineas: l }) }
+    expect(x.campos!.valor).toBe('2000000'); expect(texto(x)).toMatch(/siguientes bienes:$/m)
+    expect(conLineas({ ...c, campos: { ...c.campos, valor: '8900000' } }, { lineas: l }).campos).toBeUndefined()
+  })
   it('oculta el proveedor solo en la orden de compra', () => { const o = nuevoDocumento(e, 'orden_compra'), p = { nombre: 'X' } as Tercero; expect([sinTercero(o), sinTercero(o, p), sinTercero({ ...o, ocultarTercero: true }, p), sinTercero({ ...cot, ocultarTercero: true }, p)]).toEqual([true, false, true, false]) })
   it('pasa a la factura pero no a la orden de compra', () => { expect(convertir(cot, 'factura', e).entrega).toEqual(con); expect(convertir(cot, 'orden_compra', e).entrega).toBeUndefined(); expect(nuevoDocumento(e, 'orden_compra').mostrarImagenes).toBe(true) })
   it('entra al contrato como cláusula sin repetir lugar ni plazo', () => {

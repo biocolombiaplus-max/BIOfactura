@@ -4,7 +4,7 @@ import { cedula, enLetras, fechaLarga, idTexto, municipio, nombreVisible, pesos 
 
 /**
  * Plantillas legales. Formato del cuerpo:
- *   "## Título" cláusula · "- texto" viñeta · {{variable}} dato · {{tabla}} ítems del documento de origen.
+ *   "## Título" cláusula · "- texto" viñeta · {{variable}} dato · {{tabla}} productos elegidos.
  */
 export interface Campo { k: string; label: string; def?: string; largo?: boolean; tipo?: 'texto' | 'fecha' | 'valor' | 'numero' }
 export interface Plantilla { id: string; nombre: string; grupo: string; ayuda: string; firmas: 'ambas' | 'empresa' | 'tercero'; partes?: [string, string]; campos: Campo[]; cuerpo: string }
@@ -428,11 +428,24 @@ Entiendo que los datos de salud y biométricos son sensibles, y que no estoy obl
 Podré ejercer estos derechos en {{empresa_correo}} o en el {{empresa_telefono}}. La empresa responderá en los plazos de la Ley 1581 de 2012.
 Firmado en {{ciudad}}, el {{fecha}}.` },
 ]
+/** El texto tiene lugar para la tabla de productos. */
+export const conTabla = (d: Pick<Documento, 'cuerpo'>) => /^\s*\{\{tabla\}\}\s*$/m.test(d.cuerpo ?? '')
+export const preciosOcultos = (d: Pick<Documento, 'plantilla' | 'ocultarPrecios'>) => d.ocultarPrecios ?? (!!d.plantilla?.startsWith('acta') || d.plantilla === 'garantia' || d.plantilla === 'comodato')
+/** El valor del contrato es la suma de los productos (en el comodato es su valor comercial, aunque la tabla no lo muestre). */
+export const valorSumaProductos = (d: Pick<Documento, 'plantilla' | 'ocultarPrecios'>) => !!plantilla(d.plantilla)?.campos.some((c) => c.k === 'valor') && (d.plantilla === 'comodato' || !preciosOcultos(d))
+/** Al cambiar los productos, actualiza el valor del contrato salvo que el usuario haya escrito uno distinto. */
+export function conLineas(d: Documento, x: Partial<Documento>): Partial<Documento> {
+  if (!x.lineas || !valorSumaProductos(d)) return x
+  const v = valorNumero(d.campos?.valor), antes = Math.round(totales(d.lineas).total)
+  return v && v !== antes ? x : { ...x, campos: { ...d.campos, valor: String(Math.round(totales(x.lineas).total)) } }
+}
 export const plantilla = (id?: string) => PLANTILLAS.find((p) => p.id === id)
 
 export const valorNumero = (s?: string) => { const n = Number(String(s ?? '').replace(/[^\d]/g, '')); return Number.isFinite(n) ? n : 0 }
 
 const VACIO = '______________'
+/** Marca un dato que se omite a propósito, sin dejar la línea para completar. */
+const OMITIR = '\u0000'
 /** Variables disponibles en el cuerpo. Las vacías se muestran como una línea para completar. */
 export function variables(d: Documento, e: Empresa, t?: Tercero): Record<string, string> {
   const p = plantilla(d.plantilla)
@@ -449,11 +462,13 @@ export function variables(d: Documento, e: Empresa, t?: Tercero): Record<string,
     else v[c.k] = c.largo ? val : val.replace(/\.$/, '')
   }
   if (!v.ciudad) v.ciudad = v.empresa_ciudad
+  // Con productos elegidos, la tabla ya dice cuáles son los bienes. El convenio sí necesita su propósito escrito.
+  if ('objeto' in v && !v.objeto && d.lineas.length && d.plantilla !== 'convenio' && conTabla(d)) v.objeto = OMITIR
   if (!v.firmante && t?.tipoPersona === 'natural') { v.firmante = t.nombre; v.firmante_id = v.firmante_id || idTexto(t) }
   v.empresa_comparece = e.tipoPersona === 'natural'
     ? `**${e.nombre}**, con ${v.empresa_id}, quien actúa en nombre propio${e.nombreComercial ? ` y como propietario del establecimiento de comercio **${e.nombreComercial}**` : ''}`
     : `**${e.nombre}**, con ${v.empresa_id}, representada legalmente por **${v.representante || VACIO}**, con cédula de ciudadanía ${v.representante_cc || VACIO}`
-  v.tercero_comparece = !t ? '' : t.tipoPersona === 'natural'
+  v.tercero_comparece = !t?.nombre.trim() ? '' : t.tipoPersona === 'natural'
     ? `**${t.nombre}**, con ${v.tercero_id || VACIO}, quien actúa en nombre propio`
     : `**${t.nombre}**, con ${v.tercero_id || VACIO}, representada legalmente por **${v.firmante || VACIO}**, con documento ${v.firmante_id || VACIO}`
   return v
@@ -464,7 +479,7 @@ export function componer(cuerpo: string, v: Record<string, string>): Bloque[] {
   const out: Bloque[] = []
   for (const cruda of cuerpo.split('\n')) {
     if (cruda.trim() === '{{tabla}}') { out.push({ tipo: 'tabla', texto: '' }); continue }
-    const linea = cruda.replace(/\{\{(\w+)\}\}/g, (_, k) => v[k]?.trim() || VACIO).replace(/\.\.(?=\s|$)/g, '.')
+    const linea = cruda.replace(/\{\{(\w+)\}\}/g, (_, k) => (v[k] === OMITIR ? '' : v[k]?.trim() || VACIO)).replace(/\.\.(?=\s|$)/g, '.')
     for (const s of linea.split('\n')) {
       const l = s.trim(); if (!l) continue
       if (l.startsWith('## ')) out.push({ tipo: 'titulo', texto: l.slice(3) })
@@ -484,7 +499,7 @@ export function legalDesde(p: Plantilla, base: Documento, origen?: Documento, t?
   const campos = Object.fromEntries(p.campos.map((c) => [c.k, c.def ?? '']))
   if (origen) {
     campos.valor = String(Math.round(totales(origen.lineas).total))
-    if ('objeto' in campos) campos.objeto = origen.asunto || 'los bienes o servicios que se relacionan a continuación.'
+    if ('objeto' in campos) campos.objeto = origen.asunto || ''
     if ('contrato' in campos) campos.contrato = origen.numero ?? ''
     if ('factura' in campos) campos.factura = origen.numero ?? ''
   }
@@ -493,5 +508,5 @@ export function legalDesde(p: Plantilla, base: Documento, origen?: Documento, t?
   if (en?.lugar && 'lugar' in campos) campos.lugar = en.lugar
   // El contrato ya dice desde cuándo se cuenta el plazo: solo se toma la duración.
   if (en?.plazo && p.campos.some((c) => c.k === 'entrega' && c.tipo !== 'fecha')) campos.entrega = en.plazo.split(/,?\s+(?:contad|desde|a partir|después)/i)[0]
-  return { ...base, ...(en ? { entrega: en } : {}), plantilla: p.id, titulo: p.nombre, campos, cuerpo: p.cuerpo, origenId: origen?.id, terceroId: t?.id, lineas: origen ? origen.lineas.map((l) => ({ ...l })) : [] }
+  return { ...base, ...(en ? { entrega: en } : {}), mostrarImagenes: true, ...(!origen && ['mantenimiento', 'convenio', 'alianza'].includes(p.id) ? { ocultarPrecios: true } : {}), plantilla: p.id, titulo: p.nombre, campos, cuerpo: p.cuerpo, origenId: origen?.id, terceroId: t?.id, lineas: origen ? origen.lineas.map((l) => ({ ...l })) : [] }
 }

@@ -75,7 +75,7 @@ export const paraPdf = (s: string): string => [...s.normalize('NFC')].map((c) =>
   const k = c.normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
   return /^[\x20-\x7E]+$/.test(k) ? k : ''
 }).join('')
-export const limpiarPdf = <T,>(x: T): T => typeof x === 'string' ? (x.startsWith('data:') ? x : paraPdf(x)) as T : Array.isArray(x) ? x.map(limpiarPdf) as T : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, limpiarPdf(v)])) as T : x
+export const limpiarPdf = <T,>(x: T): T => typeof x === 'string' ? (x.startsWith('data:') ? x : paraPdf(x).trim()) as T : Array.isArray(x) ? x.map(limpiarPdf) as T : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).map(([k, v]) => [k, limpiarPdf(v)])) as T : x
 
 /** Separa un texto en párrafos: quita viñetas escritas a mano y une los renglones cortados a mitad de frase. */
 export const enParrafos = (x = '') => x.split('\n').map((l) => l.trim()).filter(Boolean).reduce<string[]>((l, t) => {

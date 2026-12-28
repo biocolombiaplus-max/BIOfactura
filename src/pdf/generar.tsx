@@ -6,6 +6,7 @@ import { limpiarPdf } from '../domain/formato'
 import { enlaceWhatsapp, nombreDoc, pideCobro, sinTercero } from '../domain/documentos'
 import { Comercial } from './Comercial'
 import { Legal } from './Legal'
+import { logoAjustado } from './logo'
 
 const SIN_TERCERO: Tercero = { id: '', empresaId: '', creado: '', actualizado: '', nombre: '', tipoPersona: 'juridica', tipoId: '31', numeroId: '', responsableIva: 'sin_definir', responsabilidades: [], rol: 'cliente' }
 
@@ -13,6 +14,7 @@ export async function generarPdf(d: Documento, e: Empresa, t: Tercero | undefine
   const codigo = d.tipo === 'legal' ? undefined : await codigoUnico(d, e, t ?? SIN_TERCERO)
   const tt = limpiarPdf(t ?? SIN_TERCERO)
   d = limpiarPdf(d); e = limpiarPdf(e)
+  if (e.logo) e = { ...e, logo: await logoAjustado(e.logo) }
   if (d.tipo === 'legal') return pdf(<Legal d={d} e={e} t={tt} />).toBlob()
   const qr = codigo ? await QR.toDataURL(urlQr(codigo, e), { margin: 0, width: 300 }) : undefined
   const qrSoporte = pideCobro(d.tipo) && !d.ocultarPago && e.cuentas?.length && e.whatsapp

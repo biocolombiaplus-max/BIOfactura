@@ -62,6 +62,7 @@ export interface Producto extends Base {
 export interface Linea {
   id: string; productoId?: string; codigo?: string; nombre: string; detalle?: string
   unidad: string; cantidad: number; precio: number; descuento: number; iva: TarifaIva
+  /** Sin definir: usa la foto del catálogo. Vacía: el usuario la quitó de este documento. */
   imagen?: string
 }
 
@@ -95,6 +96,8 @@ export interface Documento extends Base {
   valor?: number
   portada?: boolean
   mostrarImagenes?: boolean
+  /** Agrega páginas con la foto grande y la descripción de cada producto. */
+  fichas?: boolean
   plantilla?: string
   titulo?: string
   campos?: Record<string, string>

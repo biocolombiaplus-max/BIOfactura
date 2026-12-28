@@ -2,7 +2,7 @@ import { useState } from 'react'
 import type { Identidad, Producto, TarifaIva, Tercero, TipoId } from '../domain/types'
 import { dv, TIPOS_ID } from '../domain/formato'
 import { guardar, leer, useDatos } from '../data/store'
-import { Area, aviso, Boton, Campo, Elegir, Modal, Municipio, Numero, SubirImagen, Texto } from './kit'
+import { Area, aviso, Boton, Campo, Elegir, Modal, Municipio, Foto, Numero, Texto } from './kit'
 
 const nuevo = (empresaId: string) => ({ id: crypto.randomUUID(), empresaId, creado: new Date().toISOString(), actualizado: '' })
 export const terceroNuevo = (empresaId: string, rol: Tercero['rol'], nombre = ''): Tercero => ({ ...nuevo(empresaId), nombre, rol, tipoPersona: 'juridica', tipoId: '31', numeroId: '', responsableIva: 'sin_definir', responsabilidades: ['R-99-PN'] })
@@ -54,8 +54,10 @@ export function FichaProducto({ inicial, cerrar, alGuardar }: { inicial: Product
   const ok = () => { if (!p.nombre.trim()) return aviso('Escribe el nombre.', true); const g = guardar('productos', { ...p, nombre: p.nombre.trim() }); aviso('Producto guardado'); alGuardar?.(g); cerrar() }
   const equipo = p.tipo === 'producto'
   return <Modal titulo={inicial.actualizado ? p.nombre : 'Nuevo producto o servicio'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar producto</Boton></>}>
+    <div className="producto-top"><Foto valor={p.imagen} alCambiar={(imagen) => set({ imagen })} /><div className="form">
+      <Campo label="Nombre"><Texto valor={p.nombre} alCambiar={(nombre) => set({ nombre })} autoFocus /></Campo>
+      <Campo label="Descripción para los documentos"><Area valor={p.descripcion} alCambiar={(descripcion) => set({ descripcion })} filas={5} /></Campo></div></div>
     <div className="rejilla">
-      <Campo label="Nombre" ancho><Texto valor={p.nombre} alCambiar={(nombre) => set({ nombre })} autoFocus /></Campo>
       <Campo label="Tipo"><Elegir valor={p.tipo} alCambiar={(v) => set({ tipo: v as Producto['tipo'], unidad: v === 'servicio' ? 'Servicio' : 'Unidad' })} opciones={[['producto', 'Producto o equipo'], ['servicio', 'Servicio']]} /></Campo>
       <Campo label="Categoría"><Elegir valor={p.categoria} alCambiar={(categoria) => set({ categoria })} opciones={CATEGORIAS.map((c) => [c, c])} /></Campo>
       <Campo label="Precio de venta sin IVA"><Numero prefijo="$" valor={p.precio} alCambiar={(precio) => set({ precio })} /></Campo>
@@ -68,8 +70,6 @@ export function FichaProducto({ inicial, cerrar, alGuardar }: { inicial: Product
         <Campo label="Modelo"><Texto valor={p.modelo} alCambiar={(modelo) => set({ modelo })} /></Campo>
         <Campo label="Registro INVIMA"><Texto valor={p.invima} alCambiar={(invima) => set({ invima })} /></Campo>
         <Campo label="Garantía"><Texto valor={p.garantia} alCambiar={(garantia) => set({ garantia })} placeholder="12 meses" /></Campo></> : null}
-      <Campo label="Descripción para los documentos" ancho><Area valor={p.descripcion} alCambiar={(descripcion) => set({ descripcion })} filas={4} /></Campo>
-      <div className="campo ancho"><span>Foto</span><SubirImagen valor={p.imagen} texto="Subir foto" max={500} alCambiar={(imagen) => set({ imagen })} /></div>
     </div>
   </Modal>
 }

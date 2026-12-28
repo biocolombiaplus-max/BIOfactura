@@ -17,11 +17,12 @@ export function Vista({ crear, clave }: { crear: () => Promise<Blob>; clave: str
       try {
         const lib = await pdfjs(), blob = await crear()
         const tarea = lib.getDocument({ data: new Uint8Array(await blob.arrayBuffer()) }), doc = await tarea.promise
+        if (n !== turno.current || !caja.current) { void tarea.destroy(); return }
         const lienzos: HTMLCanvasElement[] = []
         for (let i = 1; i <= doc.numPages; i++) {
           if (n !== turno.current) { void tarea.destroy(); return }
           const p = await doc.getPage(i), c = document.createElement('canvas')
-          const v = p.getViewport({ scale: Math.min(2.4, Math.max(1.5, (caja.current!.clientWidth / 612) * Math.min(devicePixelRatio, 2))) })
+          const v = p.getViewport({ scale: Math.min(2.4, Math.max(1.5, ((caja.current?.clientWidth ?? 612) / 612) * Math.min(devicePixelRatio, 2))) })
           c.width = v.width; c.height = v.height; c.setAttribute('role', 'img'); c.setAttribute('aria-label', `Página ${i} del documento`)
           await p.render({ canvas: c, viewport: v }).promise; lienzos.push(c)
         }
@@ -30,7 +31,7 @@ export function Vista({ crear, clave }: { crear: () => Promise<Blob>; clave: str
       } catch (e) { console.error(e); if (n === turno.current) set(e instanceof Error ? e.message : String(e)) }
     }, primera.current ? 0 : 450)
     primera.current = false
-    return () => clearTimeout(k)
+    return () => { clearTimeout(k); turno.current++ }
   }, [clave]) // eslint-disable-line
   return <div className="vista" data-estado={estado === 'listo' || estado === 'cargando' ? estado : 'error'}>{estado === 'cargando' ? <p className="tenue">Preparando el documento…</p> : estado !== 'listo' ? <p className="error" role="alert">No se pudo generar el PDF: {estado}</p> : null}<div ref={caja} className="hojas" /></div>
 }

@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
-import { X } from 'lucide-react'
+import { ImagePlus, X } from 'lucide-react'
 import { MUNICIPIOS, municipio, numero } from '../domain/formato'
 
 export const ir = (r: string) => { location.hash = '#/' + r }
@@ -34,7 +34,7 @@ export function Elegir({ valor, alCambiar, opciones, ...p }: { valor?: string; a
   return <select value={valor ?? ''} onChange={(e) => alCambiar(e.target.value)} {...p}>{opciones.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
 }
 
-export interface Opcion { id: string; titulo: string; sub?: string; busca?: string }
+export interface Opcion { id: string; titulo: string; sub?: string; busca?: string; img?: string }
 const plano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 export function Buscador({ opciones, alElegir, crear, placeholder, valor, etiqueta }: { opciones: Opcion[]; alElegir: (id: string) => void; crear?: (txt: string) => void; placeholder: string; valor?: string; etiqueta: string }) {
   const [q, setQ] = useState<string>(), [i, setI] = useState(0), id = useId(), abierto = q !== undefined
@@ -52,7 +52,7 @@ export function Buscador({ opciones, alElegir, crear, placeholder, valor, etique
         if (e.key === 'Escape') { e.stopPropagation(); setQ(undefined) }
       }} />
     {abierto ? <ul id={id} role="listbox">
-      {lista.map((o, k) => <li key={o.id} id={`${id}-${k}`} role="option" aria-selected={k === i} onMouseDown={(e) => { e.preventDefault(); tomar(k); (document.activeElement as HTMLElement)?.blur() }}><b>{o.titulo}</b>{o.sub ? <span>{o.sub}</span> : null}</li>)}
+      {lista.map((o, k) => <li key={o.id} id={`${id}-${k}`} role="option" aria-selected={k === i} onMouseDown={(e) => { e.preventDefault(); tomar(k); (document.activeElement as HTMLElement)?.blur() }}>{o.img ? <img src={o.img} alt="" /> : null}<div><b>{o.titulo}</b>{o.sub ? <span>{o.sub}</span> : null}</div></li>)}
       {crear ? <li id={`${id}-${lista.length}`} role="option" aria-selected={i === lista.length} className="crear" onMouseDown={(e) => { e.preventDefault(); tomar(lista.length); (document.activeElement as HTMLElement)?.blur() }}>{q ? `Crear “${q}”` : 'Crear nuevo'}</li> : null}
       {!total ? <li className="nada">Sin resultados</li> : null}
     </ul> : null}
@@ -89,6 +89,38 @@ export async function leerImagen(f: File, max: number): Promise<string> {
     c.getContext('2d')!.drawImage(img, 0, 0, c.width, c.height)
     return c.toDataURL('image/png')
   } finally { URL.revokeObjectURL(url) }
+}
+/** Foto de producto: recorta los márgenes blancos, para que todas se vean del mismo tamaño, y la guarda liviana. */
+export async function leerFoto(f: File, max = 900): Promise<string> {
+  const url = URL.createObjectURL(f)
+  try {
+    const img = new Image(); img.src = url; await img.decode()
+    const k = Math.min(1, 1600 / Math.max(img.naturalWidth, img.naturalHeight)), w = Math.round(img.naturalWidth * k), h = Math.round(img.naturalHeight * k)
+    const lienzo = (a: number, b: number) => { const c = document.createElement('canvas'); c.width = a; c.height = b; const x = c.getContext('2d', { willReadFrequently: true })!; x.fillStyle = '#fff'; x.fillRect(0, 0, a, b); x.imageSmoothingQuality = 'high'; return [c, x] as const }
+    const [c1, x1] = lienzo(w, h); x1.drawImage(img, 0, 0, w, h)
+    const px = x1.getImageData(0, 0, w, h).data
+    let l = w, t = h, r = -1, b = -1
+    for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) { const i = (y * w + x) * 4; if (px[i] < 244 || px[i + 1] < 244 || px[i + 2] < 244) { if (x < l) l = x; if (x > r) r = x; if (y < t) t = y; if (y > b) b = y } }
+    if (r - l < 20 || b - t < 20) { l = 0; t = 0; r = w - 1; b = h - 1 }
+    const cw = r - l + 1, ch = b - t + 1, q = Math.min(1, max / Math.max(cw, ch)), [c2, x2] = lienzo(Math.max(1, Math.round(cw * q)), Math.max(1, Math.round(ch * q)))
+    x2.drawImage(c1, l, t, cw, ch, 0, 0, c2.width, c2.height)
+    return c2.toDataURL('image/jpeg', 0.88)
+  } finally { URL.revokeObjectURL(url) }
+}
+export function Foto({ valor, alCambiar, chica }: { valor?: string; alCambiar: (s?: string) => void; chica?: boolean }) {
+  const [sobre, setSobre] = useState(false), [leyendo, setLeyendo] = useState(false)
+  const tomar = async (f?: File | null) => {
+    if (!f) return
+    if (!f.type.startsWith('image/')) return aviso('Ese archivo no es una imagen.', true)
+    setLeyendo(true)
+    try { alCambiar(await leerFoto(f)) } catch { aviso('No se pudo leer la foto. Prueba con JPG o PNG.', true) } finally { setLeyendo(false) }
+  }
+  return <div className={'foto' + (chica ? ' chica' : '') + (sobre ? ' sobre' : '')} onDragOver={(e) => { e.preventDefault(); setSobre(true) }} onDragLeave={() => setSobre(false)} onDrop={(e) => { e.preventDefault(); setSobre(false); void tomar(e.dataTransfer.files[0]) }}
+    onPaste={(e) => { const f = [...e.clipboardData.files][0]; if (f) { e.preventDefault(); void tomar(f) } }}>
+    <label title={valor ? 'Cambiar foto' : 'Agregar foto'}>{valor ? <img src={valor} alt="Foto del producto" /> : <span className="foto-vacia"><ImagePlus size={chica ? 20 : 30} />{chica ? null : <><b>{leyendo ? 'Procesando…' : 'Agregar foto'}</b><small>Haz clic, arrástrala o pégala con Ctrl+V</small></>}</span>}
+      <input type="file" accept="image/*" aria-label={valor ? 'Cambiar foto' : 'Agregar foto'} onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ''; void tomar(f) }} /></label>
+    {valor ? <button type="button" className="quitar" aria-label="Quitar foto" onClick={() => alCambiar(undefined)}><X size={15} /></button> : null}
+  </div>
 }
 export function SubirImagen({ valor, alCambiar, texto, max = 900 }: { valor?: string; alCambiar: (s?: string) => void; texto: string; max?: number }) {
   return <div className="subir">{valor ? <img src={valor} alt="" /> : null}

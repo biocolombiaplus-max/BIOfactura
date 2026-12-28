@@ -20,7 +20,7 @@ export const tinte = (hex: string, k: number) => {
   return '#' + [n >> 16, (n >> 8) & 255, n & 255].map((c) => Math.round(255 - (255 - c) * k).toString(16).padStart(2, '0')).join('')
 }
 export const s = StyleSheet.create({
-  pagina: { fontFamily: 'Franklin', fontSize: 8.6, color: TINTA, paddingTop: 34, paddingBottom: 62, paddingHorizontal: 42 },
+  pagina: { fontFamily: 'Franklin', fontSize: 8.6, color: TINTA, paddingTop: 34, paddingBottom: 54, paddingHorizontal: 42 },
   // El interlineado va aquí y no en la página: heredado, react-pdf borra el número de página.
   cuerpo: { fontSize: 8.6, lineHeight: 1.4 },
   fila: { flexDirection: 'row' },
@@ -76,7 +76,7 @@ export function Ficha({ titulo, i, color }: { titulo: string; i: Identidad & { c
 
 export function Firma({ nombre, linea2, linea3, rol, imagen }: { nombre?: string; linea2?: string; linea3?: string; rol: string; imagen?: string }) {
   return <View style={{ flex: 1 }}>
-    <View style={{ height: 46, justifyContent: 'flex-end' }}>{imagen ? <Image src={imagen} style={{ height: 44, objectFit: 'contain', objectPosition: 'left' }} /> : null}</View>
+    <View style={{ height: imagen ? 46 : 32, justifyContent: 'flex-end' }}>{imagen ? <Image src={imagen} style={{ height: 44, objectFit: 'contain', objectPosition: 'left' }} /> : null}</View>
     <View style={{ borderTopWidth: 0.8, borderTopColor: TINTA, paddingTop: 4 }}>
       <Text style={{ fontWeight: 600 }}>{nombre || ' '}</Text>
       {linea2 ? <Text>{linea2}</Text> : null}

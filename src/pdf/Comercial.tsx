@@ -10,34 +10,52 @@ import { Encabezado, Ficha, Firma, GRIS, LINEA, Marca, Petalos, Pie, s, tinte } 
 export interface Extras { qr?: string; codigo?: string; origen?: Documento }
 const nombreIva = (t: Linea['iva']) => (t === 'EXC' ? 'Excl.' : `${t}%`)
 
+const Marco = ({ src, lado }: { src: string; lado: number }) => <View style={{ width: lado, height: lado, borderWidth: 0.8, borderColor: LINEA, borderRadius: 5, padding: 5, backgroundColor: '#fff' }}><Image src={src} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /></View>
+
 export function TablaItems({ lineas, e, imagenes, sinPrecios, serif }: { lineas: Linea[]; e: Empresa; imagenes?: boolean; sinPrecios?: boolean; serif?: boolean }) {
   const conIva = lineas.some((l) => l.iva !== 'EXC') && !sinPrecios, conDesc = lineas.some((l) => l.descuento > 0) && !sinPrecios
   const W = { n: 20, cant: 58, precio: 76, desc: 36, iva: 34, total: 82 }
+  const conFotos = !!imagenes && lineas.some((l) => l.imagen)
+  const cifras = (l: Linea) => <>
+      <View style={{ width: W.cant, alignItems: 'flex-end' }}><Text>{numero(l.cantidad)}</Text><Text style={s.etiqueta}>{l.unidad}</Text></View>
+      {!sinPrecios && <><Text style={{ width: W.precio, textAlign: 'right' }}>{pesos(l.precio)}</Text>
+        {conDesc && <Text style={{ width: W.desc, textAlign: 'right' }}>{l.descuento ? `${numero(l.descuento)}%` : '–'}</Text>}
+        {conIva && <Text style={{ width: W.iva, textAlign: 'right' }}>{nombreIva(l.iva)}</Text>}
+        <Text style={[s.negrita, { width: W.total, textAlign: 'right' }]}>{pesos(totalLinea(l).base)}</Text></>}
+  </>
   const th = { color: '#fff', fontWeight: 600 as const, fontSize: 7.8 }
   return <View style={{ marginBottom: 12, fontFamily: 'Franklin', fontSize: 8.6, lineHeight: 1.4, marginTop: serif ? 6 : 0 }}>
     <View fixed style={[s.fila, { backgroundColor: e.colorPrimario, paddingVertical: 6, paddingHorizontal: 8, gap: 6 }]}>
-      <Text style={[th, { width: W.n }]}>N.º</Text><Text style={[th, { flex: 1 }]}>Descripción</Text>
+      {!conFotos && <Text style={[th, { width: W.n }]}>N.º</Text>}<Text style={[th, { flex: 1 }]}>Descripción</Text>
       <Text style={[th, { width: W.cant, textAlign: 'right' }]}>Cantidad</Text>
       {!sinPrecios && <><Text style={[th, { width: W.precio, textAlign: 'right' }]}>Valor unitario</Text>
         {conDesc && <Text style={[th, { width: W.desc, textAlign: 'right' }]}>Dto.</Text>}
         {conIva && <Text style={[th, { width: W.iva, textAlign: 'right' }]}>IVA</Text>}
         <Text style={[th, { width: W.total, textAlign: 'right' }]}>Subtotal</Text></>}
     </View>
-    {lineas.map((l, i) => <View key={l.id} wrap={(l.detalle?.length ?? 0) > 700} style={[s.fila, { paddingVertical: 7, paddingHorizontal: 8, gap: 6, borderBottomWidth: 0.6, borderBottomColor: LINEA }]}>
+    {!conFotos && lineas.map((l, i) => <View key={l.id} wrap={(l.detalle?.length ?? 0) > 700} style={[s.fila, { paddingVertical: 7, paddingHorizontal: 8, gap: 6, borderBottomWidth: 0.6, borderBottomColor: LINEA }]}>
       <Text style={{ width: W.n, color: GRIS }}>{i + 1}</Text>
       <View style={[s.fila, { flex: 1, gap: 8 }]}>
-        {imagenes && l.imagen ? <Image src={l.imagen} style={{ width: 52, height: 52, objectFit: 'contain' }} /> : null}
         <View style={{ flex: 1 }}>
           <Text style={s.negrita}>{l.nombre}</Text>
           {l.codigo ? <Text style={s.etiqueta}>Ref. {l.codigo}</Text> : null}
           {l.detalle ? <Text style={{ color: GRIS, fontSize: 7.8, lineHeight: 1.35 }}>{l.detalle}</Text> : null}
         </View>
       </View>
-      <View style={{ width: W.cant, alignItems: 'flex-end' }}><Text>{numero(l.cantidad)}</Text><Text style={s.etiqueta}>{l.unidad}</Text></View>
-      {!sinPrecios && <><Text style={{ width: W.precio, textAlign: 'right' }}>{pesos(l.precio)}</Text>
-        {conDesc && <Text style={{ width: W.desc, textAlign: 'right' }}>{l.descuento ? `${numero(l.descuento)}%` : '–'}</Text>}
-        {conIva && <Text style={{ width: W.iva, textAlign: 'right' }}>{nombreIva(l.iva)}</Text>}
-        <Text style={[s.negrita, { width: W.total, textAlign: 'right' }]}>{pesos(totalLinea(l).base)}</Text></>}
+      {cifras(l)}
+    </View>)}
+    {/* Con fotos, cada producto es una tarjeta: texto a todo el ancho y cifras alineadas a sus columnas. Sin foto, la fila es compacta. */}
+    {conFotos && lineas.map((l, i) => <View key={l.id} wrap={(l.detalle?.length ?? 0) > 1200} style={[s.fila, { paddingVertical: 8, paddingHorizontal: 8, gap: l.imagen ? 12 : 6, borderBottomWidth: 0.6, borderBottomColor: LINEA }]}>
+      {l.imagen ? <Marco src={l.imagen} lado={80} /> : null}
+      <View style={{ flex: 1, minHeight: l.imagen ? 80 : 0, justifyContent: 'space-between' }}>
+        <View>
+          <Text style={{ fontWeight: 700, fontSize: 10.4, lineHeight: 1.25, marginBottom: 1.5 }}>{i + 1}. {l.nombre}</Text>
+          {l.codigo ? <Text style={s.etiqueta}>Ref. {l.codigo}</Text> : null}
+          {l.detalle ? <Text style={{ color: GRIS, fontSize: 8, lineHeight: 1.4, marginTop: 1 }}>{l.detalle}</Text> : null}
+        </View>
+        {l.imagen ? <View style={[s.fila, { gap: 6, marginTop: 4, justifyContent: 'flex-end' }]}>{cifras(l)}</View> : null}
+      </View>
+      {!l.imagen ? cifras(l) : null}
     </View>)}
   </View>
 }
@@ -61,6 +79,27 @@ function Portada({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
         <Text style={{ fontSize: 9.5 }}>{d.numero ? `Cotización N.º ${d.numero}` : 'Borrador'}</Text>
       </View>
     </View>
+  </Page>
+}
+
+/** Fichas de producto: foto grande y descripción completa, para que el cliente vea lo que va a recibir. */
+function Fichas({ d, e }: { d: Documento; e: Empresa }) {
+  const lineas = d.lineas.filter((l) => l.imagen)
+  return !lineas.length ? null : <Page size="LETTER" style={s.pagina}>
+    <View style={s.cuerpo}>
+      <Text style={{ fontFamily: 'Garamond', fontSize: 27, color: e.colorPrimario, lineHeight: 1.1, marginTop: 8, marginBottom: 14 }}>Conoce tus productos</Text>
+      {lineas.map((l, i) => <View key={l.id} wrap={(l.detalle?.length ?? 0) > 1500} style={[s.fila, { gap: 24, paddingVertical: 16, borderTopWidth: i ? 0.6 : 0, borderTopColor: LINEA }]}>
+        <Marco src={l.imagen!} lado={200} />
+        <View style={{ flex: 1, justifyContent: 'center' }}>
+          <Text style={{ fontFamily: 'Garamond', fontSize: 18, lineHeight: 1.2, color: e.colorPrimario }}>{l.nombre}</Text>
+          <View style={{ width: 34, height: 2.5, backgroundColor: e.colorAcento, marginVertical: 8 }} />
+          {l.detalle ? <Text style={{ fontSize: 9.4, lineHeight: 1.5 }}>{l.detalle}</Text> : null}
+          <Text style={{ fontSize: 12.5, fontWeight: 700, marginTop: 10, lineHeight: 1.2 }}>{pesos(l.precio)}</Text>
+          <Text style={s.etiqueta}>por {l.unidad.toLowerCase()}{l.iva === 'EXC' ? '' : `, más IVA del ${l.iva}%`}</Text>
+        </View>
+      </View>)}
+    </View>
+    <Pie e={e} />
   </Page>
 }
 
@@ -140,5 +179,6 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
       </View>
       <Pie e={e} />
     </Page>
+    {tipo === 'cotizacion' && d.fichas ? <Fichas d={d} e={e} /> : null}
   </Document>
 }

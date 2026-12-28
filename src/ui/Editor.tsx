@@ -9,7 +9,7 @@ import { legalDesde, plantilla, PLANTILLAS, pendientes, variables } from '../dom
 import { borrar, emitir, guardar, useDatos } from '../data/store'
 import { generarPdf, nombreArchivo } from '../pdf/generar'
 import { aIva, detalleDe, FichaProducto, FichaTercero, IVAS, productoNuevo, terceroNuevo } from './fichas'
-import { Area, aviso, Boton, Buscador, Campo, descargar, Elegir, ir, Modal, Numero, Petalo, Texto } from './kit'
+import { Area, aviso, Boton, Buscador, Campo, descargar, Elegir, Foto, ir, Modal, Numero, Petalo, Texto } from './kit'
 import { Vista } from './Vista'
 
 /** Documentos recién creados que aún no tienen contenido: no ensucian la base hasta el primer cambio. */
@@ -24,7 +24,7 @@ export function Editor({ id }: { id: string }) {
 }
 
 function Hoja({ inicial }: { inicial: Documento }) {
-  const { empresa: actual, terceros, documentos } = useDatos()
+  const { empresa: actual, terceros, documentos, productos } = useDatos()
   const [d, setD] = useState(inicial), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' ? 'form' : 'pdf')
   const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'borrar' | 'anular' | 'emitir'>(), [ocupado, setOcupado] = useState(false)
   const pend = useRef<Documento>(undefined)
@@ -37,8 +37,10 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const e = (fijo ? d.empresaSnap : undefined) ?? actual!
   const t = (fijo ? d.terceroSnap : undefined) ?? terceros.find((x) => x.id === d.terceroId)
   const origen = documentos.find((x) => x.id === d.origenId)
-  const clave = useMemo(() => JSON.stringify([d, t, { ...e, numeracion: 0 }, origen?.numero]), [d, t, e, origen])
-  const hacer = () => generarPdf(d, e, t, origen)
+  // En un borrador, los ítems sin foto propia toman la que tenga hoy el catálogo.
+  const vista = useMemo<Documento>(() => (fijo ? d : { ...d, lineas: d.lineas.map((l) => ({ ...l, imagen: l.imagen ?? productos.find((p) => p.id === l.productoId)?.imagen })) }), [d, fijo, productos])
+  const clave = useMemo(() => JSON.stringify([vista, t, { ...e, numeracion: 0 }, origen?.numero]), [vista, t, e, origen])
+  const hacer = () => generarPdf(vista, e, t, origen)
   const color = colorDoc(d.tipo), nombre = nombreDoc(d), meta = d.tipo === 'legal' ? undefined : META[d.tipo]
   const errores = () => {
     if (esElectronico(d)) return validarFiscal(d, actual!, t)
@@ -52,7 +54,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const pedirEmision = () => { const f = errores(); setFallas(f); if (f.length) { setPanel('form'); return } esElectronico(d) && d.estado === 'borrador' ? setConfirmar('emitir') : void finalizar() }
   const finalizar = async () => {
     setConfirmar(undefined); setOcupado(true)
-    try { const era = d.estado; pend.current = undefined; const x = await emitir(d); setD(era === 'aceptado' ? guardar('documentos', { ...x, estado: era }) : x); setEditando(false); setPanel('pdf'); aviso(`${nombre} ${x.numero} lista para enviar`.replace('lista', meta && !meta.femenino ? 'listo' : 'lista')) }
+    try { const era = d.estado; pend.current = undefined; const x = await emitir(vista); setD(era === 'aceptado' ? guardar('documentos', { ...x, estado: era }) : x); setEditando(false); setPanel('pdf'); aviso(`${nombre} ${x.numero} lista para enviar`.replace('lista', meta && !meta.femenino ? 'listo' : 'lista')) }
     catch (er) { aviso('No se pudo guardar: ' + (er as Error).message, true) } finally { setOcupado(false) }
   }
   const bajar = async () => { try { descargar(await hacer(), nombreArchivo(d, t)) } catch (er) { aviso('No se pudo crear el PDF: ' + (er as Error).message, true) } }
@@ -149,6 +151,7 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: (p: Partial<
       {legal ? <><Campo label="Título"><Texto valor={d.titulo} alCambiar={(titulo) => set({ titulo })} /></Campo><Campo label="Texto" ayuda="“## ” inicia una cláusula y “- ” una viñeta. Lo que está entre {{llaves}} se reemplaza por los datos."><Area filas={22} valor={d.cuerpo} alCambiar={(cuerpo) => set({ cuerpo })} /></Campo></> : null}
       {d.tipo === 'cotizacion' ? <Interruptor texto="Portada premium" valor={d.portada} set={(portada) => set({ portada })} /> : null}
       {!legal ? <Interruptor texto="Mostrar fotos de los productos" valor={d.mostrarImagenes} set={(mostrarImagenes) => set({ mostrarImagenes })} /> : null}
+      {d.tipo === 'cotizacion' ? <Interruptor texto="Agregar fichas con foto grande" valor={d.fichas} set={(fichas) => set({ fichas })} /> : null}
       {d.tipo === 'factura' ? <Campo label="Orden de compra del cliente"><Texto valor={d.ordenCompra} alCambiar={(ordenCompra) => set({ ordenCompra })} /></Campo> : null}
       {d.tipo === 'factura' || nota ? <div className="rejilla tres">{RET.map(([tipo, l]) => <Campo key={tipo} label={l}><Numero valor={d.retenciones.find((r) => r.tipo === tipo)?.tarifa} alCambiar={(tarifa) => set({ retenciones: [...d.retenciones.filter((r) => r.tipo !== tipo), ...(tarifa ? [{ tipo, tarifa }] : [])] })} /></Campo>)}</div> : null}
     </div></details> : null}
@@ -164,7 +167,7 @@ function Lineas({ d, set }: { d: Documento; set: (p: Partial<Documento>) => void
   const T = totales(d.lineas, d.retenciones)
   return <section><h2>Productos y servicios</h2>
     {d.lineas.map((l, i) => <article className="linea" key={l.id}>
-      <div className="linea-top"><Texto aria-label={`Nombre del ítem ${i + 1}`} valor={l.nombre} alCambiar={(nombre) => cambiar(l.id, { nombre })} /><button type="button" className="icono" aria-label={`Quitar ${l.nombre}`} onClick={() => set({ lineas: d.lineas.filter((x) => x.id !== l.id) })}><Trash2 size={17} /></button></div>
+      <div className="linea-top">{d.mostrarImagenes ? <Foto chica valor={l.imagen ?? productos.find((p) => p.id === l.productoId)?.imagen} alCambiar={(imagen) => cambiar(l.id, { imagen: imagen ?? '' })} /> : null}<Texto aria-label={`Nombre del ítem ${i + 1}`} valor={l.nombre} alCambiar={(nombre) => cambiar(l.id, { nombre })} /><button type="button" className="icono" aria-label={`Quitar ${l.nombre}`} onClick={() => set({ lineas: d.lineas.filter((x) => x.id !== l.id) })}><Trash2 size={17} /></button></div>
       <div className="linea-num">
         <Campo label="Cantidad"><Numero valor={l.cantidad} alCambiar={(cantidad) => cambiar(l.id, { cantidad })} /></Campo>
         {!sinPrecio ? <><Campo label="Precio"><Numero prefijo="$" valor={l.precio} alCambiar={(precio) => cambiar(l.id, { precio })} /></Campo>
@@ -173,7 +176,7 @@ function Lineas({ d, set }: { d: Documento; set: (p: Partial<Documento>) => void
       </div>
       <details><summary>Descripción{!sinPrecio ? <b>{pesos(totalLinea(l).base)}</b> : null}</summary><Area valor={l.detalle} alCambiar={(detalle) => cambiar(l.id, { detalle })} /></details>
     </article>)}
-    <Buscador etiqueta="Agregar producto o servicio" placeholder="+ Agregar producto o servicio" opciones={productos.map((p) => ({ id: p.id, titulo: p.nombre, sub: pesos(compra ? p.costo ?? 0 : p.precio), busca: p.codigo + ' ' + p.categoria }))} alElegir={(id) => agregar(productos.find((p) => p.id === id)!)} crear={(q) => setFicha(productoNuevo(e.id, q))} />
+    <Buscador etiqueta="Agregar producto o servicio" placeholder="+ Agregar producto o servicio" opciones={productos.map((p) => ({ id: p.id, titulo: p.nombre, img: p.imagen, sub: pesos(compra ? p.costo ?? 0 : p.precio), busca: p.codigo + ' ' + p.categoria }))} alElegir={(id) => agregar(productos.find((p) => p.id === id)!)} crear={(q) => setFicha(productoNuevo(e.id, q))} />
     <button type="button" className="enlace" onClick={() => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), nombre: '', unidad: 'Unidad', cantidad: 1, precio: 0, descuento: 0, iva: sinIva ? 'EXC' : 19 }] })}><Plus size={15} />Escribir un ítem libre</button>
     {!sinPrecio ? <dl className="sumas"><div><dt>Subtotal</dt><dd>{pesos(T.subtotal)}</dd></div>{T.iva ? <div><dt>IVA</dt><dd>{pesos(T.iva)}</dd></div> : null}<div className="gran"><dt>Total</dt><dd>{pesos(T.total)}</dd></div>{T.retenido ? <div><dt>Neto con retenciones</dt><dd>{pesos(T.neto)}</dd></div> : null}</dl> : null}
     {ficha ? <FichaProducto inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={agregar} /> : null}

@@ -3,7 +3,12 @@
  * de cada usuario y `firestore.rules`. Vacía = la app guarda solo en el navegador.
  * También se puede definir con la variable VITE_FIREBASE_CONFIG, pegando el bloque tal como lo da Firebase.
  */
-const PROYECTO = ''
+const PROYECTO = `{
+  apiKey: "AIzaSyCFLTsj_JCotRj7mu1VTAcJuTYPFAqxpkQ",
+  authDomain: "biofactura-99749.firebaseapp.com",
+  projectId: "biofactura-99749",
+  appId: "1:42040988075:web:ed6d4866e14a1be43f42ee",
+}`
 
 export interface ConfigNube { apiKey: string; projectId: string; authDomain?: string; appId?: string }
 /** Acepta el bloque `const firebaseConfig = {…}` o su JSON. */

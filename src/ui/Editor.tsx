@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Ban, Copy, Download, FileCode2, Mail, MessageCircle, Pencil, Plus, Trash2, Share2 } from 'lucide-react'
 import type { Documento, Linea, Producto, Retencion, Tercero, TipoComercial } from '../domain/types'
 import { r2, saldo, totales, totalLinea, usaValor, valorDoc } from '../domain/calculo'
-import { bloqueado, colorDoc, CONVERSIONES, convertir, META, nombreDoc, nuevoDocumento } from '../domain/documentos'
+import { bloqueado, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nombreDoc, nuevoDocumento, pagoTexto, pideCobro } from '../domain/documentos'
 import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
 import { idTexto, nombreVisible, pesos } from '../domain/formato'
 import { legalDesde, plantilla, PLANTILLAS, pendientes, variables } from '../domain/plantillas'
@@ -34,7 +34,9 @@ function Hoja({ inicial }: { inicial: Documento }) {
   useEffect(() => { addEventListener('pagehide', persistir); return () => { removeEventListener('pagehide', persistir); persistir() } }, [])
 
   const fijo = d.estado !== 'borrador' && !editando
-  const e = (fijo ? d.empresaSnap : undefined) ?? actual!
+  const base = (fijo ? d.empresaSnap : undefined) ?? actual!
+  // Los documentos emitidos antes de registrar cuentas bancarias muestran las actuales.
+  const e = useMemo(() => (base.cuentas?.length ? base : { ...base, cuentas: actual!.cuentas, notaPago: actual!.notaPago }), [base, actual])
   const t = (fijo ? d.terceroSnap : undefined) ?? terceros.find((x) => x.id === d.terceroId)
   const origen = documentos.find((x) => x.id === d.origenId)
   // En un borrador, los ítems sin foto propia toman la que tenga hoy el catálogo.
@@ -64,8 +66,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
     if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text: mensaje }) } catch { /* cancelado */ } } else { descargar(f, f.name); aviso('PDF descargado. Adjúntalo donde quieras.') }
   }
   const whatsapp = async () => {
-    const tel = (t?.telefono ?? '').replace(/\D/g, ''), num = tel.length === 10 ? '57' + tel : tel
-    window.open(`https://wa.me/${num}?text=${encodeURIComponent(mensaje)}`, '_blank', 'noopener'); await bajar(); aviso('PDF descargado: adjúntalo en el chat de WhatsApp.')
+    window.open(enlaceWhatsapp(t?.telefono, mensaje), '_blank', 'noopener'); await bajar(); aviso('PDF descargado: adjúntalo en el chat de WhatsApp.')
   }
   const correo = async () => { await bajar(); location.href = `mailto:${t?.correo ?? ''}?subject=${encodeURIComponent(`${nombre} ${d.numero ?? ''}`)}&body=${encodeURIComponent(mensaje)}` }
   const xml = async () => { if (t) descargar(new Blob([await generarXml(d, e, t, origen)], { type: 'application/xml' }), nombreArchivo(d, t).replace(/pdf$/, 'xml')) }
@@ -84,6 +85,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
       {fijo ? <div className="acciones">
         <div className="grupo-bot">
           <Boton v="normal" onClick={whatsapp}><MessageCircle size={17} />WhatsApp</Boton><Boton onClick={correo}><Mail size={17} />Correo</Boton><Boton onClick={compartir}><Share2 size={17} />Compartir</Boton>
+          {pideCobro(d.tipo) && e.cuentas?.length ? <Boton onClick={() => navigator.clipboard.writeText(pagoTexto(e)).then(() => aviso('Datos de pago copiados. Pégalos en el chat.'), () => aviso('No se pudo copiar.', true))}><Copy size={17} />Copiar datos de pago</Boton> : null}
         </div>
         {d.tipo === 'factura' && d.estado === 'emitido' ? <p className="saldo"><span>Saldo por cobrar</span><b>{pesos(pendiente)}</b></p> : null}
         {d.tipo === 'cotizacion' && d.estado !== 'anulado' ? <Campo label="Respuesta del cliente"><Elegir valor={d.estado} alCambiar={(v) => setD(guardar('documentos', { ...d, estado: v as Documento['estado'] }))} opciones={[['emitido', 'Esperando respuesta'], ['aceptado', 'Aceptada'], ['rechazado', 'Rechazada']]} /></Campo> : null}
@@ -151,6 +153,7 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: (p: Partial<
       {legal ? <><Campo label="Título"><Texto valor={d.titulo} alCambiar={(titulo) => set({ titulo })} /></Campo><Campo label="Texto" ayuda="“## ” inicia una cláusula y “- ” una viñeta. Lo que está entre {{llaves}} se reemplaza por los datos."><Area filas={22} valor={d.cuerpo} alCambiar={(cuerpo) => set({ cuerpo })} /></Campo></> : null}
       {d.tipo === 'cotizacion' ? <Interruptor texto="Portada premium" valor={d.portada} set={(portada) => set({ portada })} /> : null}
       {!legal ? <Interruptor texto="Mostrar fotos de los productos" valor={d.mostrarImagenes} set={(mostrarImagenes) => set({ mostrarImagenes })} /> : null}
+      {pideCobro(d.tipo) && empresa!.cuentas?.length ? <Interruptor texto="Mostrar datos para el pago" valor={!d.ocultarPago} set={(v) => set({ ocultarPago: !v })} /> : null}
       {d.tipo === 'cotizacion' ? <Interruptor texto="Agregar fichas con foto grande" valor={d.fichas} set={(fichas) => set({ fichas })} /> : null}
       {d.tipo === 'factura' ? <Campo label="Orden de compra del cliente"><Texto valor={d.ordenCompra} alCambiar={(ordenCompra) => set({ ordenCompra })} /></Campo> : null}
       {d.tipo === 'factura' || nota ? <div className="rejilla tres">{RET.map(([tipo, l]) => <Campo key={tipo} label={l}><Numero valor={d.retenciones.find((r) => r.tipo === tipo)?.tarifa} alCambiar={(tarifa) => set({ retenciones: [...d.retenciones.filter((r) => r.tipo !== tipo), ...(tarifa ? [{ tipo, tarifa }] : [])] })} /></Campo>)}</div> : null}

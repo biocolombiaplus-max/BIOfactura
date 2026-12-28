@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Check, Circle, Download, Upload } from 'lucide-react'
-import type { Empresa, Resolucion, TipoComercial } from '../domain/types'
+import type { Cuenta, Empresa, Resolucion, TipoComercial } from '../domain/types'
 import { preparacionDian } from '../domain/dian'
 import { hoy } from '../domain/formato'
 import { META, TIPOS_COMERCIALES } from '../domain/documentos'
@@ -14,7 +14,9 @@ export const respaldar = () => { descargar(new Blob([exportar()], { type: 'appli
 export function FormEmpresa({ nueva }: { nueva?: boolean }) {
   const { empresa, empresas } = useDatos(), [e, setE] = useState<Empresa>(() => (nueva ? empresaVacia() : empresa!))
   const set = (p: Partial<Empresa>) => setE((x) => ({ ...x, ...p }))
+  const cuenta = (id: string, p: Partial<Cuenta>) => set({ cuentas: e.cuentas!.map((q) => (q.id === id ? { ...q, ...p } : q)) })
   const ok = () => {
+    if (e.cuentas?.some((q) => !q.banco.trim() || !(q.numero.trim() || q.llave))) return aviso('Cada cuenta necesita el banco y un número o una llave.', true)
     if (!e.nombre.trim() || !e.numeroId) return aviso('Escribe al menos el nombre y el número de identificación.', true)
     // La numeración puede haber avanzado mientras el formulario estaba abierto: nunca retrocede por accidente.
     const vivo = empresas.find((x) => x.id === e.id)
@@ -37,8 +39,18 @@ export function FormEmpresa({ nueva }: { nueva?: boolean }) {
       <Campo label="Color principal"><input type="color" value={e.colorPrimario} onChange={(x) => set({ colorPrimario: x.target.value })} /></Campo>
       <Campo label="Color de acento"><input type="color" value={e.colorAcento} onChange={(x) => set({ colorAcento: x.target.value })} /></Campo>
     </div></section>
+    <section><h2>Cuentas para recibir pagos</h2><p className="tenue">Salen en cotizaciones, facturas y cuentas de cobro, con un QR para que el cliente envíe el soporte a tu WhatsApp.</p>
+      {(e.cuentas ?? []).map((q, i) => <article className="linea" key={q.id}><div className="rejilla">
+        <Campo label="Banco"><Texto valor={q.banco} alCambiar={(banco) => cuenta(q.id, { banco })} /></Campo>
+        <Campo label="Tipo de cuenta"><Elegir valor={q.tipo} alCambiar={(tipo) => cuenta(q.id, { tipo })} opciones={['Ahorros', 'Corriente', 'Depósito'].map((x) => [x, x])} /></Campo>
+        <Campo label="Número de cuenta"><Texto valor={q.numero} alCambiar={(numero) => cuenta(q.id, { numero })} /></Campo>
+        <Campo label="Llave Bre-B"><Texto valor={q.llave} alCambiar={(llave) => cuenta(q.id, { llave: llave.trim() })} /></Campo>
+        <Campo label="A nombre de"><Texto valor={q.titular} alCambiar={(titular) => cuenta(q.id, { titular })} /></Campo>
+        <Campo label="Color"><input type="color" value={q.color} onChange={(x) => cuenta(q.id, { color: x.target.value })} /></Campo></div>
+        <Boton v="peligro" aria-label={`Quitar cuenta ${i + 1}`} onClick={() => set({ cuentas: e.cuentas!.filter((x) => x.id !== q.id) })}>Quitar cuenta</Boton></article>)}
+      <div><Boton onClick={() => set({ cuentas: [...(e.cuentas ?? []), { id: crypto.randomUUID(), banco: '', tipo: 'Ahorros', numero: '', titular: e.nombre, color: e.colorPrimario }] })}>Agregar cuenta</Boton></div>
+      <Campo label="Mensaje sobre los pagos"><Area valor={e.notaPago} alCambiar={(notaPago) => set({ notaPago })} /></Campo></section>
     <section><h2>Textos que se repiten</h2>
-      <Campo label="Datos bancarios para recibir pagos"><Area valor={e.banco} alCambiar={(banco) => set({ banco })} filas={2} placeholder="Banco, tipo de cuenta, número y titular" /></Campo>
       <Campo label="Condiciones de las cotizaciones"><Area valor={e.condicionesCotizacion} alCambiar={(condicionesCotizacion) => set({ condicionesCotizacion })} filas={5} /></Campo>
       <Campo label="Observación en las facturas"><Area valor={e.notaFactura} alCambiar={(notaFactura) => set({ notaFactura })} filas={2} /></Campo></section>
     {!nueva ? <section><details><summary>Numeración de los documentos</summary><div className="tabla-num">{TIPOS_COMERCIALES.map((t) => <div key={t}><span>{META[t].nombre}</span>

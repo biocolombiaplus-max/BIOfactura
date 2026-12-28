@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { saldo, totales } from './calculo'
 import { cufe, generarXml, validarFiscal } from './dian'
-import { convertir, nuevoDocumento, siguienteNumero } from './documentos'
+import { convertir, enlaceWhatsapp, nuevoDocumento, pagoTexto, siguienteNumero } from './documentos'
 import { dv, enLetras, MUNICIPIOS, paraPdf, sumarDias } from './formato'
 import { componer, legalDesde, pendientes, PLANTILLAS, variables } from './plantillas'
 import { empresaDemo, tercerosDemo } from '../data/demo'
@@ -67,6 +67,11 @@ describe('DIAN', () => {
     const nc = { ...convertir(d, 'nota_credito', e), numero: 'NC1', estado: 'emitido' as const }
     expect(await generarXml(nc, e, t, d)).toContain('<cac:BillingReference>')
   })
+})
+
+it('arma los datos de pago y el enlace de WhatsApp', () => {
+  expect(pagoTexto(e)).toContain('Llave Bre-B: @EJEMPLO01'); expect(pagoTexto(e)).toContain('WhatsApp 300 000 0000')
+  expect(enlaceWhatsapp('300 000 0000', 'a b')).toBe('https://wa.me/573000000000?text=a%20b')
 })
 
 describe('plantillas', () => {

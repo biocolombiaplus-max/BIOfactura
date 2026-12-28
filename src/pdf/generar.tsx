@@ -3,7 +3,7 @@ import QR from 'qrcode'
 import type { Documento, Empresa, Tercero } from '../domain/types'
 import { codigoUnico, urlQr } from '../domain/dian'
 import { limpiarPdf } from '../domain/formato'
-import { nombreDoc } from '../domain/documentos'
+import { enlaceWhatsapp, nombreDoc, pideCobro } from '../domain/documentos'
 import { Comercial } from './Comercial'
 import { Legal } from './Legal'
 
@@ -15,7 +15,9 @@ export async function generarPdf(d: Documento, e: Empresa, t: Tercero | undefine
   d = limpiarPdf(d); e = limpiarPdf(e)
   if (d.tipo === 'legal') return pdf(<Legal d={d} e={e} t={tt} />).toBlob()
   const qr = codigo ? await QR.toDataURL(urlQr(codigo, e), { margin: 0, width: 300 }) : undefined
-  return pdf(<Comercial d={d} e={e} t={tt} x={{ codigo, qr, origen }} />).toBlob()
+  const qrSoporte = pideCobro(d.tipo) && !d.ocultarPago && e.cuentas?.length && e.whatsapp
+    ? await QR.toDataURL(enlaceWhatsapp(e.whatsapp, `Hola, envío el soporte de pago de ${nombreDoc(d).toLowerCase()} ${d.numero ?? ''}`.trim()), { margin: 0, width: 300, errorCorrectionLevel: 'L' }) : undefined
+  return pdf(<Comercial d={d} e={e} t={tt} x={{ codigo, qr, qrSoporte, origen }} />).toBlob()
 }
 export const nombreArchivo = (d: Documento, t?: Tercero) =>
   [nombreDoc(d), d.numero ?? 'borrador', t?.nombre].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+$/, '') + '.pdf'

@@ -62,3 +62,12 @@ export function convertir(d: Documento, tipo: TipoComercial, e: Empresa, saldoAc
     asunto: valor ? `Pago de ${nombreDoc(d).toLowerCase()} ${d.numero ?? ''}`.trim() : d.asunto,
     ...(valor ? { valor: saldoActual } : {}) }
 }
+
+export const pideCobro = (t: TipoDocumento) => ['cotizacion', 'factura', 'cuenta_cobro', 'nota_debito'].includes(t)
+export const telefonoTexto = (s?: string) => { const n = (s ?? '').replace(/\D/g, ''); return n.length === 10 ? `${n.slice(0, 3)} ${n.slice(3, 6)} ${n.slice(6)}` : s ?? '' }
+export const enlaceWhatsapp = (tel: string | undefined, texto: string) => { const n = (tel ?? '').replace(/\D/g, ''); return `https://wa.me/${n.length === 10 ? '57' + n : n}?text=${encodeURIComponent(texto)}` }
+/** Datos de pago en texto, para pegar en un chat o correo. */
+export const pagoTexto = (e: Empresa) => [
+  ...(e.cuentas ?? []).map((c) => [`*${c.banco}* ${c.tipo.toLowerCase()} ${c.numero}`, c.titular && `A nombre de ${c.titular}`, c.llave && `Llave Bre-B: ${c.llave}`].filter(Boolean).join('\n')),
+  e.notaPago, [e.whatsapp && `WhatsApp ${telefonoTexto(e.whatsapp)}`, e.correo].filter(Boolean).length ? `Envíe el soporte de pago a: ${[e.whatsapp && `WhatsApp ${telefonoTexto(e.whatsapp)}`, e.correo].filter(Boolean).join(' o ')}` : '',
+].filter(Boolean).join('\n\n')

@@ -29,6 +29,9 @@ export interface Resolucion { numero: string; fecha: string; prefijo: string; de
 export interface ConfigDian { ambiente: 'pruebas' | 'produccion'; softwareId: string; pin: string; resolucion?: Resolucion }
 export interface Numeracion { prefijo: string; siguiente: number }
 
+/** Cuenta para recibir pagos. `llave` es la llave Bre-B asociada. */
+export interface Cuenta { id: string; banco: string; tipo: string; numero: string; titular: string; llave?: string; color: string }
+
 export interface Empresa extends Identidad {
   id: string; creado: string; actualizado: string
   representante: string
@@ -40,7 +43,10 @@ export interface Empresa extends Identidad {
   firma?: string
   colorPrimario: string
   colorAcento: string
+  /** Texto libre de versiones anteriores; se usa solo si no hay cuentas. */
   banco?: string
+  cuentas?: Cuenta[]
+  notaPago?: string
   condicionesCotizacion: string
   notaFactura: string
   numeracion: Record<TipoDocumento, Numeracion>
@@ -98,6 +104,7 @@ export interface Documento extends Base {
   mostrarImagenes?: boolean
   /** Agrega páginas con la foto grande y la descripción de cada producto. */
   fichas?: boolean
+  ocultarPago?: boolean
   plantilla?: string
   titulo?: string
   campos?: Record<string, string>

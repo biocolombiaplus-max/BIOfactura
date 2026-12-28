@@ -5,7 +5,7 @@ import { nuevoDocumento, siguienteNumero } from '../domain/documentos'
 import { empresaVacia } from './empresa'
 
 const ts = () => new Date().toISOString()
-export const empresaDemo = (): Empresa => ({ ...empresaVacia(), id: 'demo', demo: true, nombre: 'Salud Andina Demo S.A.S.', nombreComercial: 'Salud Andina', tipoPersona: 'juridica', tipoId: '31', numeroId: '900123456', municipio: '54001', direccion: 'Calle 10 # 5-20, oficina 301', correo: 'ventas@saludandina.example', telefono: '300 000 0000', whatsapp: '3000000000', representante: 'Laura Ejemplo Pérez', cedulaRepresentante: '1000000000', responsableIva: 'si', banco: 'Banco de Ejemplo, cuenta de ahorros 000-000000-00' })
+export const empresaDemo = (): Empresa => ({ ...empresaVacia(), id: 'demo', demo: true, nombre: 'Salud Andina Demo S.A.S.', nombreComercial: 'Salud Andina', tipoPersona: 'juridica', tipoId: '31', numeroId: '900123456', municipio: '54001', direccion: 'Calle 10 # 5-20, oficina 301', correo: 'ventas@saludandina.example', telefono: '300 000 0000', whatsapp: '3000000000', representante: 'Laura Ejemplo Pérez', cedulaRepresentante: '1000000000', responsableIva: 'si', cuentas: [{ id: 'd1', banco: 'Banco de Ejemplo', tipo: 'Ahorros', numero: '000 000000 00', titular: 'Salud Andina Demo S.A.S.', llave: '@EJEMPLO01', color: '#1F5F8B' }], notaPago: 'Con la llave Bre-B puede transferir desde cualquier banco.' })
 
 export const tercerosDemo = (empresaId: string): Tercero[] => ([
   ['Clínica Los Nogales S.A.S.', '900765432', 'cliente', '68001', 'Carrera 27 # 48-15', 'compras@losnogales.example', 'juridica', '31'],

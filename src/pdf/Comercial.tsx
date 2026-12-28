@@ -1,13 +1,13 @@
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import type { Documento, Empresa, Linea, Tercero } from '../domain/types'
 import { totales, totalLinea, usaValor } from '../domain/calculo'
-import { META } from '../domain/documentos'
+import { META, pideCobro, telefonoTexto } from '../domain/documentos'
 import { CONCEPTOS, esElectronico, MEDIOS_PAGO } from '../domain/dian'
 import { enLetras, fechaLarga, idTexto, nombreVisible, numero, pesos } from '../domain/formato'
 import type { TipoComercial } from '../domain/types'
 import { Encabezado, Ficha, Firma, GRIS, LINEA, Marca, Petalos, Pie, s, tinte } from './base'
 
-export interface Extras { qr?: string; codigo?: string; origen?: Documento }
+export interface Extras { qr?: string; qrSoporte?: string; codigo?: string; origen?: Documento }
 const nombreIva = (t: Linea['iva']) => (t === 'EXC' ? 'Excl.' : `${t}%`)
 
 const Marco = ({ src, lado }: { src: string; lado: number }) => <View style={{ width: lado, height: lado, borderWidth: 0.8, borderColor: LINEA, borderRadius: 5, padding: 5, backgroundColor: '#fff' }}><Image src={src} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /></View>
@@ -82,25 +82,59 @@ function Portada({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
   </Page>
 }
 
+/** Datos para pagar: una tarjeta por banco, la llave Bre-B destacada y el QR para enviar el soporte. */
+function Pago({ e, qr }: { e: Empresa; qr?: string }) {
+  const c = e.colorPrimario
+  return <View wrap={false} style={{ marginTop: 16 }}>
+    <View style={[s.fila, { alignItems: 'center', gap: 10, marginBottom: 7 }]}>
+      <Text style={{ fontFamily: 'Garamond', fontSize: 15, color: c, lineHeight: 1.1 }}>Datos para el pago</Text><View style={{ flex: 1, height: 0.8, backgroundColor: LINEA }} />
+    </View>
+    <View style={[s.fila, { gap: 10 }]}>
+      <View style={{ flex: 1, gap: 8 }}>
+        <View style={[s.fila, { flexWrap: 'wrap', gap: 8 }]}>
+          {e.cuentas!.map((q) => <View key={q.id} style={{ flexGrow: 1, flexBasis: '46%', borderWidth: 0.8, borderColor: LINEA, borderRadius: 5, overflow: 'hidden' }}>
+            <View style={[s.fila, { backgroundColor: q.color, color: '#fff', paddingVertical: 4, paddingHorizontal: 10, justifyContent: 'space-between', alignItems: 'center' }]}><Text style={{ fontSize: 10.5, fontWeight: 700, lineHeight: 1.2 }}>{q.banco}</Text><Text style={{ fontSize: 7.6 }}>{q.tipo}</Text></View>
+            <View style={{ paddingVertical: 6, paddingHorizontal: 10 }}>
+              <Text style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.2 }}>{q.numero}</Text>
+              {q.titular ? <Text style={s.etiqueta}>{q.titular}</Text> : null}
+              {q.llave ? <View style={[s.fila, { backgroundColor: tinte(e.colorAcento, 0.13), borderRadius: 3, paddingVertical: 3, paddingHorizontal: 7, marginTop: 5, justifyContent: 'space-between', alignItems: 'center' }]}><Text style={{ fontSize: 7.6 }}>Llave Bre-B</Text><Text style={{ fontSize: 10.5, fontWeight: 700, lineHeight: 1.2 }}>{q.llave}</Text></View> : null}
+            </View>
+          </View>)}
+        </View>
+        {e.notaPago ? <Text style={{ fontSize: 8, lineHeight: 1.4 }}>{e.notaPago}</Text> : null}
+      </View>
+      {qr || e.correo ? <View style={{ width: 116, backgroundColor: tinte(c, 0.07), borderRadius: 5, padding: 8, alignItems: 'center' }}>
+        <Text style={{ fontWeight: 600, fontSize: 8.2, color: c, marginBottom: 4 }}>Envíe su soporte de pago</Text>
+        {qr ? <Image src={qr} style={{ width: 58, height: 58, marginBottom: 4 }} /> : null}
+        {e.whatsapp ? <Text style={{ fontSize: 7.8, fontWeight: 600 }}>WhatsApp {telefonoTexto(e.whatsapp)}</Text> : null}
+        {e.correo ? <Text style={{ fontSize: 6.8, color: GRIS, textAlign: 'center' }}>{e.correo}</Text> : null}
+      </View> : null}
+    </View>
+  </View>
+}
+
 /** Fichas de producto: foto grande y descripción completa, para que el cliente vea lo que va a recibir. */
 function Fichas({ d, e }: { d: Documento; e: Empresa }) {
   const lineas = d.lineas.filter((l) => l.imagen)
-  return !lineas.length ? null : <Page size="LETTER" style={s.pagina}>
-    <View style={s.cuerpo}>
-      <Text style={{ fontFamily: 'Garamond', fontSize: 27, color: e.colorPrimario, lineHeight: 1.1, marginTop: 8, marginBottom: 14 }}>Conoce tus productos</Text>
-      {lineas.map((l, i) => <View key={l.id} wrap={(l.detalle?.length ?? 0) > 1500} style={[s.fila, { gap: 24, paddingVertical: 16, borderTopWidth: i ? 0.6 : 0, borderTopColor: LINEA }]}>
-        <Marco src={l.imagen!} lado={200} />
-        <View style={{ flex: 1, justifyContent: 'center' }}>
-          <Text style={{ fontFamily: 'Garamond', fontSize: 18, lineHeight: 1.2, color: e.colorPrimario }}>{l.nombre}</Text>
-          <View style={{ width: 34, height: 2.5, backgroundColor: e.colorAcento, marginVertical: 8 }} />
-          {l.detalle ? <Text style={{ fontSize: 9.4, lineHeight: 1.5 }}>{l.detalle}</Text> : null}
-          <Text style={{ fontSize: 12.5, fontWeight: 700, marginTop: 10, lineHeight: 1.2 }}>{pesos(l.precio)}</Text>
-          <Text style={s.etiqueta}>por {l.unidad.toLowerCase()}{l.iva === 'EXC' ? '' : `, más IVA del ${l.iva}%`}</Text>
-        </View>
-      </View>)}
+  if (!lineas.length) return null
+  const ficha = (l: Linea, i: number) => <View key={l.id} wrap={(l.detalle?.length ?? 0) > 1500} style={[s.fila, { gap: 24, paddingVertical: 16, borderTopWidth: i ? 0.6 : 0, borderTopColor: LINEA }]}>
+    <Marco src={l.imagen!} lado={200} />
+    <View style={{ flex: 1, justifyContent: 'center' }}>
+      <Text style={{ fontFamily: 'Garamond', fontSize: 18, lineHeight: 1.2, color: e.colorPrimario }}>{l.nombre}</Text>
+      <View style={{ width: 34, height: 2.5, backgroundColor: e.colorAcento, marginVertical: 8 }} />
+      {l.detalle ? <Text style={{ fontSize: 9.4, lineHeight: 1.5 }}>{l.detalle}</Text> : null}
+      <Text style={{ fontSize: 12.5, fontWeight: 700, marginTop: 10, lineHeight: 1.2 }}>{pesos(l.precio)}</Text>
+      <Text style={s.etiqueta}>por {l.unidad.toLowerCase()}{l.iva === 'EXC' ? '' : `, más IVA del ${l.iva}%`}</Text>
     </View>
-    <Pie e={e} />
-  </Page>
+  </View>
+  // Sigue en la misma hoja si hay espacio; el título siempre acompaña a la primera ficha.
+  return <>
+    <View wrap={(lineas[0].detalle?.length ?? 0) > 1500}>
+      <Text style={{ fontFamily: 'Garamond', fontSize: 25, color: e.colorPrimario, lineHeight: 1.1, marginTop: 24, marginBottom: 8 }}>Conoce tus productos</Text>
+      {ficha(lineas[0], 0)}
+    </View>
+    {lineas.slice(1).map((l, i) => ficha(l, i + 1))}
+  </>
 }
 
 const RECIBE: Partial<Record<TipoComercial, string>> = { cotizacion: 'Acepta el cliente (nombre, documento y fecha)', remision: 'Recibí conforme (nombre, documento y fecha)', orden_compra: 'Acepta el proveedor', recibo: 'Entregó', egreso: 'Recibí (nombre y documento)', factura: 'Recibido (nombre, documento y fecha)' }
@@ -119,7 +153,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
       <View style={[s.fila, { gap: 18, marginBottom: 14 }]}>
         <Ficha titulo="Emitido por" i={e} color={c} />
         <Ficha titulo={aNombre} i={t} color={c} />
-        <View style={{ width: 172, backgroundColor: tinte(c, 0.07), padding: 10, alignSelf: 'flex-start' }}>
+        <View style={{ width: 184, backgroundColor: tinte(c, 0.07), padding: 10, alignSelf: 'flex-start' }}>
           <Dato k="Fecha" v={fechaLarga(d.fecha)} />
           {fiscal && d.hora ? <Dato k="Hora" v={d.hora} /> : null}
           <Dato k={tipo === 'cotizacion' ? 'Válida hasta' : tipo === 'orden_compra' ? 'Entregar antes de' : 'Vence'} v={fechaLarga(d.vence)} />
@@ -146,7 +180,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
       {!valor && !sinPrecios ? <View wrap={false} style={[s.fila, { gap: 24, marginBottom: 6 }]}>
         <View style={{ flex: 1 }}>
           <Nota t="Valor en letras" x={enLetras(T.total)} c={c} />
-          {tipo !== 'orden_compra' && tipo !== 'nota_credito' ? <Nota t="Datos para el pago" x={e.banco} c={c} /> : null}
+          {tipo !== 'orden_compra' && tipo !== 'nota_credito' ? <Nota t="Datos para el pago" x={e.cuentas?.length ? undefined : e.banco} c={c} /> : null}
           {alLado ? <Nota t="Condiciones" x={d.condiciones} c={c} /> : null}
         </View>
         <View style={{ width: 236 }}>
@@ -154,7 +188,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
           {T.descuento ? <Suma k="Descuentos" v={'- ' + pesos(T.descuento)} /> : null}
           {T.porTarifa.filter((p) => p.tarifa !== 'EXC').map((p) => <Suma key={String(p.tarifa)} k={`IVA ${p.tarifa}% sobre ${pesos(p.base)}`} v={pesos(p.iva)} />)}
           <View style={[s.fila, { backgroundColor: c, color: '#fff', paddingVertical: 8, paddingHorizontal: 10, justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }]}><Text style={{ fontSize: 10, fontWeight: 600 }}>Total COP</Text><Text style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.1 }}>{pesos(T.total)}</Text></View>
-          {e.responsableIva === 'no' && tipo !== 'orden_compra' ? <Text style={[s.etiqueta, { textAlign: 'right', marginTop: 4 }]}>Emisor no responsable de IVA.</Text> : null}
+          {e.responsableIva === 'no' && tipo !== 'orden_compra' && !fiscal ? <Text style={[s.etiqueta, { textAlign: 'right', marginTop: 4 }]}>Emisor no responsable de IVA.</Text> : null}
           {T.retenciones.length ? <View style={{ marginTop: 4 }}>{T.retenciones.map((q) => <Suma key={q.tipo} k={`${{ fuente: 'Retención en la fuente', iva: 'ReteIVA', ica: 'ReteICA' }[q.tipo]} ${numero(q.tarifa)}${q.tipo === 'ica' ? ' por mil' : '%'}`} v={'- ' + pesos(q.valor)} />)}
             <View style={[s.fila, { justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 3 }]}><Text style={s.negrita}>Neto a pagar</Text><Text style={s.negrita}>{pesos(T.neto)}</Text></View></View> : null}
         </View>
@@ -167,10 +201,9 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
         {x.qr ? <Image src={x.qr} style={{ width: 74, height: 74 }} /> : null}
         <View style={{ flex: 1, fontSize: 7.4, gap: 2 }}>
           <Text style={{ fontWeight: 600, fontSize: 8, color: '#A2461A' }}>Documento sin validación previa de la DIAN: no es una factura electrónica de venta ni sirve como soporte fiscal.</Text>
-          {tipo === 'factura' && r?.numero ? <Text>Autorización de numeración DIAN N.º {r.numero} del {fechaLarga(r.fecha)}. Rango {r.prefijo}{r.desde} a {r.prefijo}{r.hasta}. Vigencia hasta el {fechaLarga(r.vigenciaHasta)}.</Text> : <Text>{tipo === 'factura' ? 'Numeración interna, sin resolución de la DIAN registrada.' : null}</Text>}
-          <Text>{e.responsableIva === 'si' ? 'Responsable de IVA' : 'No responsable de IVA'}{e.responsabilidades.includes('O-13') ? ' · Gran contribuyente' : ''}{e.responsabilidades.includes('O-15') ? ' · Autorretenedor' : ''}{e.responsabilidades.includes('O-23') ? ' · Agente de retención de IVA' : ''}{e.responsabilidades.includes('O-47') ? ' · Régimen simple de tributación' : ''}</Text>
+          {tipo === 'factura' && r?.numero ? <Text>Autorización de numeración DIAN N.º {r.numero} del {fechaLarga(r.fecha)}. Rango {r.prefijo}{r.desde} a {r.prefijo}{r.hasta}. Vigencia hasta el {fechaLarga(r.vigenciaHasta)}.</Text> : tipo === 'factura' ? <Text>Numeración interna, sin resolución de la DIAN registrada.</Text> : null}
+          <Text>{e.responsableIva === 'si' ? 'Responsable de IVA' : 'No responsable de IVA'}{e.responsabilidades.includes('O-13') ? ' · Gran contribuyente' : ''}{e.responsabilidades.includes('O-15') ? ' · Autorretenedor' : ''}{e.responsabilidades.includes('O-23') ? ' · Agente de retención de IVA' : ''}{e.responsabilidades.includes('O-47') ? ' · Régimen simple de tributación' : ''} · Generado con BIOfactura.</Text>
           {x.codigo ? <Text>{tipo === 'factura' ? 'CUFE' : 'CUDE'} preliminar: {x.codigo.match(/.{1,48}/g)!.join('\n')}</Text> : null}
-          <Text>Generado con BIOfactura.</Text>
         </View>
       </View> : null}
 
@@ -179,9 +212,10 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
         {RECIBE[tipo] ? <Firma rol={RECIBE[tipo]!} /> : <View style={{ flex: 1 }} />}
       </View>
       </View>
+      {pideCobro(tipo) && !d.ocultarPago && e.cuentas?.length ? <Pago e={e} qr={x.qrSoporte} /> : null}
+      {tipo === 'cotizacion' && d.fichas ? <Fichas d={d} e={e} /> : null}
       </View>
       <Pie e={e} />
     </Page>
-    {tipo === 'cotizacion' && d.fichas ? <Fichas d={d} e={e} /> : null}
   </Document>
 }

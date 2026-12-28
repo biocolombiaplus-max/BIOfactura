@@ -67,7 +67,7 @@ function Inicio({ crear }: { crear: () => void }) {
   const nc = documentos.filter((d) => d.tipo === 'nota_credito' && d.estado === 'emitido' && d.fecha.startsWith(mes))
   const porCobrar = fact.map((d) => ({ d, s: saldo(d, documentos) })).filter((x) => x.s > 0).sort((a, b) => (a.d.vence ?? '').localeCompare(b.d.vence ?? ''))
   const vencido = porCobrar.filter((x) => x.d.vence && x.d.vence < f), abiertas = documentos.filter((d) => d.tipo === 'cotizacion' && d.estado === 'emitido')
-  const pasos: [boolean, string, string][] = [[!!e!.logo, 'Sube tu logo', 'ajustes'], [!!e!.banco, 'Agrega tus datos bancarios', 'ajustes'], [productos.length > 0, 'Registra tu primer producto o servicio', 'productos'], [terceros.length > 0, 'Registra tu primer cliente', 'contactos']]
+  const pasos: [boolean, string, string][] = [[!!e!.logo, 'Sube tu logo', 'ajustes'], [!!e!.banco || !!e!.cuentas?.length, 'Agrega tus datos bancarios', 'ajustes'], [productos.length > 0, 'Registra tu primer producto o servicio', 'productos'], [terceros.length > 0, 'Registra tu primer cliente', 'contactos']]
   const faltan = pasos.filter((p) => !p[0]), resp = localStorage.getItem('respaldo'), sinResp = documentos.length > 4 && (!resp || Date.now() - Date.parse(resp) > 7 * 864e5)
   return <div className="pagina inicio">
     <header className="saludo"><h1>{nombreVisible(e!)}</h1><Boton v="primario" onClick={crear}><Plus size={18} />Crear documento</Boton></header>

@@ -49,13 +49,22 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const errores = () => {
     if (esElectronico(d)) return validarFiscal(d, actual!, t)
     const m: string[] = []
-    if (!t) m.push(meta?.tercero === 'proveedor' ? 'Elige el proveedor.' : 'Elige el cliente o la otra parte.')
+    if (!t) m.push(meta?.tercero === 'proveedor' ? 'Elige el proveedor: escribe su nombre para buscarlo o crearlo.' : 'Elige el cliente o la otra parte: escribe su nombre para buscarlo o crearlo.')
     if (usaValor(d) ? !(d.valor && d.valor > 0) : d.tipo !== 'legal' && !d.lineas.length) m.push(usaValor(d) ? 'Escribe el valor.' : 'Agrega al menos un ítem.')
     if (d.lineas.some((l) => !l.nombre.trim() || !(l.cantidad > 0))) m.push('Cada ítem necesita nombre y cantidad.')
     return m
   }
-  const [fallas, setFallas] = useState<string[]>([])
-  const pedirEmision = () => { const f = errores(); setFallas(f); if (f.length) { setPanel('form'); return } esElectronico(d) && d.estado === 'borrador' ? setConfirmar('emitir') : void finalizar() }
+  // Tras el primer intento, la lista de faltantes se actualiza sola mientras se corrige.
+  const [revisado, setRevisado] = useState(false), fallas = revisado && !fijo ? errores() : [], alerta = useRef<HTMLDivElement>(null)
+  const pedirEmision = () => {
+    const f = errores(); setRevisado(f.length > 0)
+    if (f.length) {
+      setPanel('form'); aviso(f.length > 1 ? `Faltan ${f.length} datos para terminar. Te los mostramos arriba.` : f[0], true)
+      // La alerta está al inicio del formulario: se lleva a la vista aunque el usuario haya bajado.
+      return void setTimeout(() => alerta.current?.scrollIntoView({ block: 'start' }), 60)
+    }
+    esElectronico(d) && d.estado === 'borrador' ? setConfirmar('emitir') : void finalizar()
+  }
   const finalizar = async () => {
     setConfirmar(undefined); setOcupado(true)
     try { const era = d.estado; pend.current = undefined; const x = await emitir(vista); setD(era === 'aceptado' ? guardar('documentos', { ...x, estado: era }) : x); setEditando(false); setPanel('pdf'); aviso(`${nombre} ${x.numero} lista para enviar`.replace('lista', meta && !meta.femenino ? 'listo' : 'lista')) }
@@ -83,7 +92,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
       {fijo ? <Boton v="primario" onClick={bajar}><Download size={17} />Descargar PDF</Boton> : <Boton v="primario" disabled={ocupado} onClick={pedirEmision}>{d.numero ? 'Guardar cambios' : 'Terminar y numerar'}</Boton>}
     </div>
     <div className="lado">
-      {fallas.length && !fijo ? <div className="alerta" role="alert"><b>Falta un detalle</b><ul>{fallas.map((f) => <li key={f}>{f}</li>)}</ul></div> : null}
+      {fallas.length ? <div ref={alerta} className="alerta falta" role="alert"><b>Para terminar falta</b><ul>{fallas.map((f) => <li key={f}>{f}</li>)}</ul></div> : null}
       {fijo ? <div className="acciones">
         <div className="grupo-bot">
           <Boton v="normal" onClick={whatsapp}><MessageCircle size={17} />WhatsApp</Boton><Boton onClick={correo}><Mail size={17} />Correo</Boton><Boton onClick={compartir}><Share2 size={17} />Compartir</Boton>

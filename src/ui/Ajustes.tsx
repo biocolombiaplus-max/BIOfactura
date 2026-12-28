@@ -60,10 +60,12 @@ export function FormEmpresa({ nueva }: { nueva?: boolean }) {
   </div>
 }
 
+export const Restaurar = () => <label className="btn btn-normal"><Upload size={17} />Restaurar respaldo<input type="file" accept=".json,application/json" className="oculto" onChange={async (x) => { const f = x.target.files?.[0]; x.target.value = ''; if (f) try { await importar(await f.text()); aviso('Respaldo restaurado') } catch (er) { aviso((er as Error).message, true) } }} /></label>
+
 export function Respaldo() {
   return <section className="bloque"><h2>Copia de seguridad</h2><p>Tus datos viven solo en este navegador. Si lo limpias o cambias de equipo, los recuperas con este archivo. Contiene datos de tus clientes: guárdalo en un lugar privado.</p>
     <div className="grupo-bot"><Boton v="primario" onClick={respaldar}><Download size={17} />Descargar respaldo</Boton>
-      <label className="btn btn-normal"><Upload size={17} />Restaurar respaldo<input type="file" accept=".json,application/json" className="oculto" onChange={async (x) => { const f = x.target.files?.[0]; x.target.value = ''; if (f) try { await importar(await f.text()); aviso('Respaldo restaurado') } catch (er) { aviso((er as Error).message, true) } }} /></label></div></section>
+      <Restaurar /></div></section>
 }
 
 const RES: Resolucion = { numero: '', fecha: '', prefijo: '', desde: 1, hasta: 1, vigenciaDesde: '', vigenciaHasta: '', claveTecnica: '' }

@@ -38,3 +38,7 @@ npm run logo            # regenera los SVG del logo en public/marca/
 - Al emitir se guarda una copia de los datos del emisor y del cliente.
 - Una empresa no responsable de IVA no puede facturar con IVA.
 - Con resolución registrada, la factura respeta su prefijo, rango y vigencia.
+
+## Publicar en Vercel
+
+Importa el repositorio en Vercel y pulsa Deploy: detecta Vite solo y no necesita variables. El sitio sale sin datos de ninguna empresa; se cargan con **Restaurar respaldo** en la pantalla de bienvenida. Los datos quedan en cada navegador, no en el servidor.

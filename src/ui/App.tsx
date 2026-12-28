@@ -7,7 +7,7 @@ import { fechaCorta, hoy, idTexto, municipio, nombreVisible, pesos } from '../do
 import { legalDesde, PLANTILLAS } from '../domain/plantillas'
 import { abrirDemo, borrar, cargar, cerrarError, elegirEmpresa, useDatos } from '../data/store'
 import emblema from '../assets/emblema.svg?raw'
-import { Dian, FormEmpresa, Respaldo } from './Ajustes'
+import { Dian, FormEmpresa, Respaldo, Restaurar } from './Ajustes'
 import { abrirNuevo, Editor, Estado } from './Editor'
 import { FichaProducto, FichaTercero, productoNuevo, terceroNuevo } from './fichas'
 import { Avisos, Boton, ir, Modal, Petalo, useRuta } from './kit'
@@ -21,7 +21,7 @@ export function App() {
   useEffect(() => { setCrear(false); setMenu(false) }, [ruta.join('/')])
   if (!m.listo) return <p className="tenue centro">Abriendo…</p>
   const error = m.error ? <div className="alerta" role="alert">{m.error} <button className="enlace" onClick={cerrarError}>Cerrar</button></div> : null
-  if (!m.empresa) return <main className="bienvenida"><Emblema t={64} /><h1>Bienvenido a BIOfactura</h1><p>Registra tu empresa con los datos del RUT y empieza a cotizar.</p><Boton onClick={() => void abrirDemo()}>Prefiero ver un ejemplo primero</Boton>{error}<FormEmpresa nueva /><Avisos /></main>
+  if (!m.empresa) return <main className="bienvenida"><Emblema t={64} /><h1>Bienvenido a BIOfactura</h1><p>Registra tu empresa con los datos del RUT y empieza a cotizar. Si ya usabas BIOfactura, carga tu respaldo y aparece todo.</p><div className="grupo-bot"><Restaurar /><Boton onClick={() => void abrirDemo()}>Prefiero ver un ejemplo primero</Boton></div>{error}<FormEmpresa nueva /><Avisos /></main>
   const [a, b] = ruta
   return <div className="app">
     <nav className={'lateral' + (menu ? ' abierto' : '')} aria-label="Principal">

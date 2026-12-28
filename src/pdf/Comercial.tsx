@@ -140,19 +140,21 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
         </View>
         : <TablaItems lineas={d.lineas} e={e} imagenes={d.mostrarImagenes} sinPrecios={sinPrecios} />}
 
+      {/* El total y la firma viajan juntos: la firma nunca queda sola en una hoja. Solo se separan si los textos son muy largos. */}
+      <View wrap={(d.notas ?? '').length + (d.condiciones ?? '').length > 1400}>
       {/* Las condiciones cortas van junto al total para aprovechar la hoja. */}
-      {!valor && !sinPrecios ? <View wrap={false} style={[s.fila, { gap: 24, marginBottom: 14 }]}>
+      {!valor && !sinPrecios ? <View wrap={false} style={[s.fila, { gap: 24, marginBottom: 6 }]}>
         <View style={{ flex: 1 }}>
           <Nota t="Valor en letras" x={enLetras(T.total)} c={c} />
           {tipo !== 'orden_compra' && tipo !== 'nota_credito' ? <Nota t="Datos para el pago" x={e.banco} c={c} /> : null}
           {alLado ? <Nota t="Condiciones" x={d.condiciones} c={c} /> : null}
-          {e.responsableIva === 'no' && tipo !== 'orden_compra' ? <Text style={s.etiqueta}>Emisor no responsable de IVA.</Text> : null}
         </View>
         <View style={{ width: 236 }}>
           <Suma k="Subtotal" v={pesos(T.bruto)} />
           {T.descuento ? <Suma k="Descuentos" v={'- ' + pesos(T.descuento)} /> : null}
           {T.porTarifa.filter((p) => p.tarifa !== 'EXC').map((p) => <Suma key={String(p.tarifa)} k={`IVA ${p.tarifa}% sobre ${pesos(p.base)}`} v={pesos(p.iva)} />)}
           <View style={[s.fila, { backgroundColor: c, color: '#fff', paddingVertical: 8, paddingHorizontal: 10, justifyContent: 'space-between', alignItems: 'center', marginTop: 4 }]}><Text style={{ fontSize: 10, fontWeight: 600 }}>Total COP</Text><Text style={{ fontSize: 14.5, fontWeight: 700, lineHeight: 1.1 }}>{pesos(T.total)}</Text></View>
+          {e.responsableIva === 'no' && tipo !== 'orden_compra' ? <Text style={[s.etiqueta, { textAlign: 'right', marginTop: 4 }]}>Emisor no responsable de IVA.</Text> : null}
           {T.retenciones.length ? <View style={{ marginTop: 4 }}>{T.retenciones.map((q) => <Suma key={q.tipo} k={`${{ fuente: 'Retención en la fuente', iva: 'ReteIVA', ica: 'ReteICA' }[q.tipo]} ${numero(q.tarifa)}${q.tipo === 'ica' ? ' por mil' : '%'}`} v={'- ' + pesos(q.valor)} />)}
             <View style={[s.fila, { justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 3 }]}><Text style={s.negrita}>Neto a pagar</Text><Text style={s.negrita}>{pesos(T.neto)}</Text></View></View> : null}
         </View>
@@ -172,9 +174,10 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
         </View>
       </View> : null}
 
-      <View wrap={false} style={[s.fila, { gap: 40, marginTop: 14 }]}>
+      <View wrap={false} style={[s.fila, { gap: 40, marginTop: 6 }]}>
         <Firma nombre={e.representante || nombreVisible(e)} linea2={nombreVisible(e)} rol={{ recibo: 'Recibió', remision: 'Entregó', egreso: 'Autorizó' }[tipo as string] ?? 'Elaborado por'} imagen={e.firma} />
         {RECIBE[tipo] ? <Firma rol={RECIBE[tipo]!} /> : <View style={{ flex: 1 }} />}
+      </View>
       </View>
       </View>
       <Pie e={e} />

@@ -1,19 +1,20 @@
+import { Fragment, type ReactNode } from 'react'
 import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import type { Documento, Empresa, Linea, Tercero } from '../domain/types'
 import { totales, totalLinea, usaValor } from '../domain/calculo'
 import { filasEntrega } from '../domain/entrega'
 import { META, pideCobro, telefonoTexto } from '../domain/documentos'
 import { CONCEPTOS, esElectronico, MEDIOS_PAGO } from '../domain/dian'
-import { enLetras, fechaLarga, idTexto, nombreVisible, numero, pesos } from '../domain/formato'
+import { enParrafos, enLetras, fechaLarga, idTexto, nombreVisible, numero, pesos } from '../domain/formato'
 import type { TipoComercial } from '../domain/types'
 import { Encabezado, Ficha, Firma, GRIS, LINEA, Marca, Petalos, Pie, s, tinte } from './base'
 
-export interface Extras { qr?: string; qrSoporte?: string; codigo?: string; origen?: Documento }
+export interface Extras { compacto?: boolean; qr?: string; qrSoporte?: string; codigo?: string; origen?: Documento }
 const nombreIva = (t: Linea['iva']) => (t === 'EXC' ? 'Excl.' : `${t}%`)
 
 const Marco = ({ src, lado }: { src: string; lado: number }) => <View style={{ width: lado, height: lado, borderWidth: 0.8, borderColor: LINEA, borderRadius: 5, padding: 5, backgroundColor: '#fff' }}><Image src={src} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /></View>
 
-export function TablaItems({ lineas, e, imagenes, sinPrecios, serif }: { lineas: Linea[]; e: Empresa; imagenes?: boolean; sinPrecios?: boolean; serif?: boolean }) {
+export function TablaItems({ lineas, e, imagenes, sinPrecios, serif, compacto }: { compacto?: boolean; lineas: Linea[]; e: Empresa; imagenes?: boolean; sinPrecios?: boolean; serif?: boolean }) {
   const conIva = lineas.some((l) => l.iva !== 'EXC') && !sinPrecios, conDesc = lineas.some((l) => l.descuento > 0) && !sinPrecios
   const W = { n: 20, cant: 58, precio: 76, desc: 36, iva: 34, total: 82 }
   const conFotos = !!imagenes && lineas.some((l) => l.imagen)
@@ -25,7 +26,7 @@ export function TablaItems({ lineas, e, imagenes, sinPrecios, serif }: { lineas:
         <Text style={[s.negrita, { width: W.total, textAlign: 'right' }]}>{pesos(totalLinea(l).base)}</Text></>}
   </>
   const th = { color: '#fff', fontWeight: 600 as const, fontSize: 7.8 }
-  return <View style={{ marginBottom: 12, fontFamily: 'Franklin', fontSize: 8.6, lineHeight: 1.4, marginTop: serif ? 6 : 0 }}>
+  return <View style={{ marginBottom: compacto ? 6 : 12, fontFamily: 'Franklin', fontSize: 8.6, lineHeight: compacto ? 1.27 : 1.4, marginTop: serif ? 6 : 0 }}>
     <View fixed style={[s.fila, { backgroundColor: e.colorPrimario, paddingVertical: 6, paddingHorizontal: 8, gap: 6 }]}>
       {!conFotos && <Text style={[th, { width: W.n }]}>N.º</Text>}<Text style={[th, { flex: 1 }]}>Descripción</Text>
       <Text style={[th, { width: W.cant, textAlign: 'right' }]}>Cantidad</Text>
@@ -40,7 +41,7 @@ export function TablaItems({ lineas, e, imagenes, sinPrecios, serif }: { lineas:
         <View style={{ flex: 1 }}>
           <Text style={s.negrita}>{l.nombre}</Text>
           {l.codigo ? <Text style={s.etiqueta}>Ref. {l.codigo}</Text> : null}
-          {l.detalle ? <Text style={{ color: GRIS, fontSize: 7.8, lineHeight: 1.35 }}>{l.detalle}</Text> : null}
+          {l.detalle ? <Text style={{ color: GRIS, fontSize: compacto ? 7.5 : 7.8, lineHeight: compacto ? 1.25 : 1.35 }}>{l.detalle}</Text> : null}
         </View>
       </View>
       {cifras(l)}
@@ -114,15 +115,16 @@ function Pago({ e, qr }: { e: Empresa; qr?: string }) {
   </View>
 }
 
+interface Pieza { titulo?: string; largo: number; nodo: ReactNode }
+const Seccion = ({ t, c }: { t: string; c: string }) => <View minPresenceAhead={40} style={[s.fila, { alignItems: 'center', gap: 10, marginTop: 6, marginBottom: 6 }]}>
+  <Text style={{ fontFamily: 'Garamond', fontSize: 15, color: c, lineHeight: 1.1 }}>{t}</Text><View style={{ flex: 1, height: 0.8, backgroundColor: LINEA }} />
+</View>
+const Vineta = ({ t, color }: { t: string; color: string }) => <View style={[s.fila, { marginBottom: 3.5 }]}><Text style={{ width: 12, color, fontWeight: 700 }}>•</Text><Text style={{ flex: 1 }}>{t.charAt(0).toUpperCase() + t.slice(1)}</Text></View>
+
 /** Condiciones de entrega e instalación, de a dos por fila. */
-function FilaEntrega({ f, c, titulo }: { f: { label: string; texto: string }[]; c: string; titulo?: boolean }) {
-  return <View wrap={f.some((x) => x.texto.length > 900)} style={{ marginBottom: 5 }}>
-    {titulo ? <View style={[s.fila, { alignItems: 'center', gap: 10, marginTop: 4, marginBottom: 6 }]}>
-      <Text style={{ fontFamily: 'Garamond', fontSize: 15, color: c, lineHeight: 1.1 }}>Entrega e instalación</Text><View style={{ flex: 1, height: 0.8, backgroundColor: LINEA }} />
-    </View> : null}
-    <View style={[s.fila, { gap: 20 }]}>{f.map((x) => <View key={x.label} style={{ flex: 1 }}><Text style={{ fontWeight: 600, fontSize: 8, color: c }}>{x.label}</Text><Text style={{ fontSize: 8.4 }}>{x.texto}</Text></View>)}</View>
-  </View>
-}
+const FilaEntrega = ({ f, c }: { f: { label: string; texto: string }[]; c: string }) => <View wrap={f.some((x) => x.texto.length > 900)} style={[s.fila, { gap: 20, marginBottom: 5 }]}>
+  {f.map((x) => <View key={x.label} style={{ flex: 1 }}><Text style={{ fontWeight: 600, fontSize: 8, color: c }}>{x.label}</Text><Text style={{ fontSize: 8.4 }}>{x.texto}</Text></View>)}
+</View>
 
 /** Fichas de producto: foto grande y descripción completa, para que el cliente vea lo que va a recibir. */
 function Fichas({ d, e }: { d: Documento; e: Empresa }) {
@@ -156,10 +158,18 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
   const total = valor ? d.valor ?? 0 : T.total
   // Con un plazo definido, la frase de fábrica "por confirmar" lo contradiría.
   const condiciones = d.entrega?.plazo?.trim() ? d.condiciones?.replace(/^Tiempo de entrega: por confirmar según disponibilidad\.?\n?/m, '') : d.condiciones
-  const alLado = !valor && !sinPrecios && (d.condiciones ?? '').length < 700
+  const alLado = !valor && !sinPrecios && (condiciones ?? '').length < 330 && (condiciones ?? '').split('\n').length < 7
   const firma = d.sinFirma ? undefined : e.firma, altoFirma = firma ? 41 : 32
   const aNombre = tipo === 'orden_compra' || tipo === 'egreso' ? 'Proveedor' : 'Cliente'
-  const filas = filasEntrega(d), entrega = Array.from({ length: Math.ceil(filas.length / 2) }, (_, i) => filas.slice(i * 2, i * 2 + 2))
+  const filas = filasEntrega(d)
+  const parrafos = (t: string, x?: string): Pieza[] => enParrafos(x).map((texto, i, l) => ({ titulo: i ? undefined : t, largo: texto.length, nodo: l.length > 1 ? <Vineta t={texto} color={e.colorAcento} /> : <Text style={{ marginBottom: 4 }}>{texto}</Text> }))
+  // Todo lo que va entre el total y la firma, en piezas que pasan de una hoja a otra sin dejar huecos.
+  const piezas: Pieza[] = [
+    ...(alLado ? [] : parrafos('Condiciones', condiciones)),
+    ...Array.from({ length: Math.ceil(filas.length / 2) }, (_, i): Pieza => { const f = filas.slice(i * 2, i * 2 + 2); return { titulo: i ? undefined : 'Entrega e instalación', largo: Math.max(...f.map((x) => x.texto.length)) * 2, nodo: <FilaEntrega f={f} c={c} /> } }),
+    ...parrafos('Observaciones', d.notas),
+  ], ultima = piezas.at(-1)
+  const pintar = (z: Pieza, i: number) => <Fragment key={i}>{z.titulo ? <Seccion t={z.titulo} c={c} /> : null}{z.nodo}</Fragment>
   const bloqueTotal = <>
       {/* Las condiciones cortas van junto al total para aprovechar la hoja. */}
       {!valor && !sinPrecios ? <View wrap={false} style={[s.fila, { gap: 24, marginBottom: 6 }]}>
@@ -179,8 +189,6 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
         </View>
       </View> : null}
 
-      {!alLado ? <Nota t="Condiciones" x={condiciones} c={c} /> : null}
-      <Nota t="Observaciones" x={d.notas} c={c} />
   </>
   const cierre = <>
       {fiscal ? <View wrap={false} style={[s.fila, { gap: 12, borderWidth: 0.8, borderColor: LINEA, padding: 10, marginTop: 4 }]}>
@@ -200,9 +208,9 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
   </>
   return <Document title={`${m.titulo} ${d.numero ?? ''}`} author={nombreVisible(e)} language="es-CO">
     {tipo === 'cotizacion' && d.portada ? <Portada d={d} e={e} t={t} /> : null}
-    <Page size="LETTER" style={s.pagina}>
-      <View style={s.cuerpo}>
-      <Encabezado e={e} titulo={m.titulo} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : fiscal ? 'Pendiente de validación DIAN' : undefined} />
+    <Page size="LETTER" style={[s.pagina, x.compacto ? { paddingTop: 22, paddingBottom: 50 } : {}]}>
+      <View style={[s.cuerpo, x.compacto ? { lineHeight: 1.27 } : {}]}>
+      <Encabezado compacto={x.compacto} e={e} titulo={m.titulo} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : fiscal ? 'Pendiente de validación DIAN' : undefined} />
       <View style={[s.fila, { gap: 12, marginBottom: 13 }]}>
         <Ficha titulo="Emitido por" i={e} color={c} />
         <Ficha titulo={aNombre} i={t} color={c} />
@@ -225,12 +233,10 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
           <View style={{ backgroundColor: c, color: '#fff', padding: 16, flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center' }}><Text style={{ fontSize: 11 }}>{tipo === 'recibo' ? 'Recibimos la suma de' : 'Pagamos la suma de'}</Text><Text style={{ fontSize: 22, fontWeight: 700, lineHeight: 1.1 }}>{pesos(total)}</Text></View>
           <View style={{ padding: 16, gap: 6 }}><Text><Text style={{ color: GRIS }}>En letras: </Text>{enLetras(total)}</Text><Text><Text style={{ color: GRIS }}>Por concepto de: </Text>{d.asunto || '—'}</Text></View>
         </View>
-        : <TablaItems lineas={d.lineas} e={e} imagenes={d.mostrarImagenes} sinPrecios={sinPrecios} />}
+        : <TablaItems lineas={d.lineas} e={e} imagenes={d.mostrarImagenes} sinPrecios={sinPrecios} compacto={x.compacto} />}
 
-      {/* El total y la firma viajan juntos: la firma nunca queda sola en una hoja. Con condiciones de entrega, la acompaña la última fila. */}
-      {entrega.length
-        ? <>{bloqueTotal}{entrega.slice(0, -1).map((f, i) => <FilaEntrega key={i} f={f} c={c} titulo={!i} />)}<View wrap={false}><FilaEntrega f={entrega.at(-1)!} c={c} titulo={entrega.length === 1} />{cierre}</View></>
-        : <View wrap={(d.notas ?? '').length + (d.condiciones ?? '').length > 1400}>{bloqueTotal}{cierre}</View>}
+      {/* La firma nunca queda sola en una hoja: la acompaña el total o el último texto. */}
+      {ultima ? <>{bloqueTotal}{piezas.slice(0, -1).map(pintar)}<View wrap={ultima.largo > 2400}>{pintar(ultima, -1)}{cierre}</View></> : <View wrap={false}>{bloqueTotal}{cierre}</View>}
       {pideCobro(tipo) && !d.ocultarPago && e.cuentas?.length ? <Pago e={e} qr={x.qrSoporte} /> : null}
       {tipo === 'cotizacion' && d.fichas ? <Fichas d={d} e={e} /> : null}
       </View>

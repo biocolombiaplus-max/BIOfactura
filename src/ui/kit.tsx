@@ -18,7 +18,7 @@ export function Campo({ label, ayuda, children, ancho }: { label: string; ayuda?
 type I = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>
 export const Texto = ({ valor, alCambiar, ...p }: { valor?: string; alCambiar: (s: string) => void } & I) => <input value={valor ?? ''} onChange={(e) => alCambiar(e.target.value)} {...p} />
 export function Area({ valor, alCambiar, filas = 3, placeholder }: { valor?: string; alCambiar: (s: string) => void; filas?: number; placeholder?: string }) {
-  return <textarea rows={filas} value={valor ?? ''} placeholder={placeholder} onChange={(e) => alCambiar(e.target.value)} />
+  return <textarea rows={filas} style={{ minHeight: `${filas * 1.5 + 1.2}em` }} value={valor ?? ''} placeholder={placeholder} onChange={(e) => alCambiar(e.target.value)} />
 }
 /** Número con separador de miles; acepta coma decimal. */
 export function Numero({ valor, alCambiar, prefijo, ...p }: { valor?: number; alCambiar: (n: number) => void; prefijo?: string } & I) {

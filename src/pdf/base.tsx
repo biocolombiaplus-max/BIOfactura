@@ -32,10 +32,10 @@ export const Marca = ({ e, alto = 60 }: { e: Empresa; alto?: number }) => e.logo
   ? <Image src={e.logo} style={{ height: alto, maxWidth: alto * 3.4, objectFit: 'contain', objectPosition: 'left' }} />
   : <Text style={{ fontFamily: 'Garamond', fontWeight: 600, fontSize: alto * 0.36, color: e.colorPrimario, maxWidth: 260, lineHeight: 1.1 }}>{e.nombreComercial || e.nombre}</Text>
 
-export function Encabezado({ e, titulo, numero, nota }: { e: Empresa; titulo: string; numero?: string; nota?: string }) {
+export function Encabezado({ e, titulo, numero, nota, compacto }: { e: Empresa; titulo: string; numero?: string; nota?: string; compacto?: boolean }) {
   return <>
-    <View style={[s.fila, { justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }]}>
-      <Marca e={e} />
+    <View style={[s.fila, { justifyContent: 'space-between', alignItems: 'center', marginBottom: compacto ? 9 : 16 }]}>
+      <Marca e={e} alto={compacto ? 52 : 60} />
       <View style={{ alignItems: 'flex-end', maxWidth: 300 }}>
         <Text style={{ fontFamily: 'Garamond', fontSize: titulo.length > 24 ? 20 : 27, color: e.colorPrimario, lineHeight: 1.1, textAlign: 'right' }}>{titulo}</Text>
         <Text style={{ fontSize: 11.5, fontWeight: 600, marginTop: 3 }}>{numero ? `N.º ${numero}` : 'Borrador'}</Text>

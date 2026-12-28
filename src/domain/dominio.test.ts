@@ -3,7 +3,7 @@ import { saldo, totales } from './calculo'
 import { cufe, generarXml, validarFiscal } from './dian'
 import { combinarEmpresa, convertir, enlaceWhatsapp, nuevoDocumento, pagoTexto, siguienteNumero } from './documentos'
 import { conEntrega, entregaInicial } from './entrega'
-import { dv, enLetras, MUNICIPIOS, paraPdf, sumarDias } from './formato'
+import { dv, enLetras, enParrafos, MUNICIPIOS, paraPdf, sumarDias } from './formato'
 import { componer, legalDesde, pendientes, PLANTILLAS, variables } from './plantillas'
 import { empresaDemo, tercerosDemo } from '../data/demo'
 import { ponerImagenes, refsDe, sacarImagenes } from '../data/archivos'
@@ -26,6 +26,7 @@ describe('formato', () => {
   })
   it('trae los municipios del DANE', () => { expect(MUNICIPIOS).toHaveLength(1122); expect(MUNICIPIOS.find((m) => m.codigo === '54001')?.nombre).toBe('Cúcuta') })
   it('adapta símbolos médicos al PDF', () => expect(paraPdf('SpO₂ ≥ 95% a 25 °C, 10 μL, nin\u0303o ✅')).toBe('SpO2 >= 95% a 25 °C, 10 µL, niño '))
+  it('separa condiciones en párrafos', () => expect(enParrafos('- Uno\n• Dos que sigue\nen otro renglón\n\nTres.\nincluye cuatro')).toEqual(['Uno', 'Dos que sigue en otro renglón', 'Tres.', 'incluye cuatro']))
   it('suma días entre años', () => expect(sumarDias('2026-12-28', 15)).toBe('2027-01-12'))
 })
 

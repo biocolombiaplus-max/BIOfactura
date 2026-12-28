@@ -68,3 +68,4 @@ dialog{border:0;border-radius:12px;padding:0;width:min(680px,calc(100vw - 24px))
 .primera{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;border-top:1px solid var(--linea);padding-top:18px}
 @media(max-width:480px){.ingreso{padding:28px 20px 24px}}
 .nube{display:flex;align-items:center;gap:8px;font-size:13px;color:#D9D1E8;margin:-8px 0 0;padding:0 2px}
+textarea{field-sizing:content;max-height:460px}

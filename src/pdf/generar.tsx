@@ -17,7 +17,13 @@ export async function generarPdf(d: Documento, e: Empresa, t: Tercero | undefine
   const qr = codigo ? await QR.toDataURL(urlQr(codigo, e), { margin: 0, width: 300 }) : undefined
   const qrSoporte = pideCobro(d.tipo) && !d.ocultarPago && e.cuentas?.length && e.whatsapp
     ? await QR.toDataURL(enlaceWhatsapp(e.whatsapp, `Hola, envío el soporte de pago de ${nombreDoc(d).toLowerCase()} ${d.numero ?? ''}`.trim()), { margin: 0, width: 300, errorCorrectionLevel: 'L' }) : undefined
-  return pdf(<Comercial d={d} e={e} t={tt} x={{ codigo, qr, qrSoporte, origen }} />).toBlob()
+  const crear = (compacto: boolean) => pdf(<Comercial d={d} e={e} t={tt} x={{ codigo, qr, qrSoporte, origen, compacto }} />).toBlob()
+  const normal = await crear(false), hojas = await contarHojas(normal)
+  if (hojas < 2) return normal
+  // Si compactando un poco se ahorra una hoja, se evita terminar con una casi vacía.
+  const compacto = await crear(true)
+  return (await contarHojas(compacto)) < hojas ? compacto : normal
 }
+const contarHojas = async (b: Blob) => (new TextDecoder('latin1').decode(await b.arrayBuffer()).match(/\/Type \/Page\b(?!s)/g) ?? []).length
 export const nombreArchivo = (d: Documento, t?: Tercero) =>
   [nombreDoc(d), d.numero ?? 'borrador', t?.nombre].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+$/, '') + '.pdf'

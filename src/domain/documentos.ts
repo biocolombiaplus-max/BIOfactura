@@ -38,7 +38,8 @@ export function nuevoDocumento(e: Empresa, tipo: TipoDocumento): Documento {
   const f = hoy(), ahora = new Date().toISOString()
   return {
     id: crypto.randomUUID(), empresaId: e.id, creado: ahora, actualizado: ahora, tipo, estado: 'borrador', fecha: f, lineas: [], retenciones: [],
-    ...(tipo === 'cotizacion' ? { vence: sumarDias(f, 15), condiciones: e.condicionesCotizacion, mostrarImagenes: true } : {}),
+    ...(tipo === 'cotizacion' ? { vence: sumarDias(f, 15), condiciones: e.condicionesCotizacion, mostrarImagenes: true, ...(e.entregaBase?.venta ? { entrega: e.entregaBase.venta } : {}) } : {}),
+    ...(tipo === 'orden_compra' ? { mostrarImagenes: true, ...(e.entregaBase?.compra ? { entrega: e.entregaBase.compra } : {}) } : {}),
     ...(tipo === 'factura' ? { vence: f, formaPago: 'contado' as const, medioPago: '47', notas: e.notaFactura } : {}),
     ...(tipo === 'recibo' || tipo === 'egreso' ? { medioPago: '47' } : {}),
     ...(tipo === 'nota_credito' ? { concepto: '2' } : tipo === 'nota_debito' ? { concepto: '3' } : {}),
@@ -59,6 +60,8 @@ export function convertir(d: Documento, tipo: TipoComercial, e: Empresa, saldoAc
   return { ...n, origenId: d.id, terceroId: compra ? undefined : d.terceroId,
     lineas: valor ? [] : d.lineas.map((l) => ({ ...l, id: crypto.randomUUID(), ...(compra ? { precio: 0, descuento: 0 } : {}) })),
     retenciones: tipo === 'factura' || tipo.startsWith('nota') ? d.retenciones : [],
+    // Lo pactado con el cliente no obliga al proveedor: la orden de compra usa sus propias condiciones.
+    ...(!compra && !valor && d.entrega ? { entrega: d.entrega } : {}),
     asunto: valor ? `Pago de ${nombreDoc(d).toLowerCase()} ${d.numero ?? ''}`.trim() : d.asunto,
     ...(valor ? { valor: saldoActual } : {}) }
 }

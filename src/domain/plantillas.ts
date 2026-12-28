@@ -489,5 +489,9 @@ export function legalDesde(p: Plantilla, base: Documento, origen?: Documento, t?
     if ('factura' in campos) campos.factura = origen.numero ?? ''
   }
   if ('lugar' in campos && t?.direccion) campos.lugar = [t.direccion, municipio(t.municipio)?.nombre].filter(Boolean).join(', ')
-  return { ...base, plantilla: p.id, titulo: p.nombre, campos, cuerpo: p.cuerpo, origenId: origen?.id, terceroId: t?.id, lineas: origen ? origen.lineas.map((l) => ({ ...l })) : [] }
+  const en = origen?.tipo === 'orden_compra' ? undefined : origen?.entrega
+  if (en?.lugar && 'lugar' in campos) campos.lugar = en.lugar
+  // El contrato ya dice desde cuándo se cuenta el plazo: solo se toma la duración.
+  if (en?.plazo && p.campos.some((c) => c.k === 'entrega' && c.tipo !== 'fecha')) campos.entrega = en.plazo.split(/,?\s+(?:contad|desde|a partir|después)/i)[0]
+  return { ...base, ...(en ? { entrega: en } : {}), plantilla: p.id, titulo: p.nombre, campos, cuerpo: p.cuerpo, origenId: origen?.id, terceroId: t?.id, lineas: origen ? origen.lineas.map((l) => ({ ...l })) : [] }
 }

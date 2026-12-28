@@ -3,6 +3,7 @@ import { Ban, Copy, Download, FileCode2, Mail, MessageCircle, Pencil, Plus, Tras
 import type { Documento, Linea, Producto, Retencion, Tercero, TipoComercial } from '../domain/types'
 import { r2, saldo, totales, totalLinea, usaValor, valorDoc } from '../domain/calculo'
 import { bloqueado, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nombreDoc, nuevoDocumento, pagoTexto, pideCobro } from '../domain/documentos'
+import { admiteEntrega, camposEntrega, entregaInicial, filasEntrega, ladoEntrega } from '../domain/entrega'
 import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
 import { idTexto, nombreVisible, pesos } from '../domain/formato'
 import { legalDesde, plantilla, PLANTILLAS, pendientes, variables } from '../domain/plantillas'
@@ -26,7 +27,7 @@ export function Editor({ id }: { id: string }) {
 type Poner = (p: Partial<Documento> | ((d: Documento) => Partial<Documento>)) => void
 function Hoja({ inicial }: { inicial: Documento }) {
   const { empresa: actual, terceros, documentos, productos } = useDatos()
-  const [d, setD] = useState(inicial), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' ? 'form' : 'pdf')
+  const [d, setD] = useState<Documento>(() => (inicial.tipo === 'orden_compra' && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' ? 'form' : 'pdf')
   const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'borrar' | 'anular' | 'emitir'>(), [ocupado, setOcupado] = useState(false)
   const pend = useRef<Documento>(undefined)
   const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
@@ -149,6 +150,7 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
       {['cotizacion', 'factura', 'orden_compra', 'cuenta_cobro'].includes(d.tipo) ? <Campo label={d.tipo === 'cotizacion' ? 'Válida hasta' : d.tipo === 'orden_compra' ? 'Entregar antes de' : 'Vence'}><Texto type="date" valor={d.vence} alCambiar={(vence) => set({ vence })} /></Campo> : null}
       {d.tipo === 'factura' ? <><Campo label="Forma de pago"><Elegir valor={d.formaPago} alCambiar={(v) => set({ formaPago: v as 'contado' })} opciones={[['contado', 'Contado'], ['credito', 'Crédito']]} /></Campo><Campo label="Medio de pago"><Elegir valor={d.medioPago} alCambiar={(medioPago) => set({ medioPago })} opciones={Object.entries(MEDIOS_PAGO)} /></Campo></> : null}</section>
     {!valor && !legal ? <section><Campo label="Condiciones"><Area valor={d.condiciones} alCambiar={(condiciones) => set({ condiciones })} /></Campo></section> : null}
+    {admiteEntrega(d) ? <CondicionesEntrega d={d} set={set} t={t} /> : null}
     {!legal ? <section><Campo label="Observaciones"><Area valor={d.notas} alCambiar={(notas) => set({ notas })} filas={2} /></Campo></section> : null}
     {empresa!.firma && p?.firmas !== 'tercero' ? <section><Interruptor texto="Incluir mi firma" valor={!d.sinFirma} set={(v) => set({ sinFirma: !v })} /></section> : null}
     {!valor ? <details open={d.tipo === 'cotizacion'}><summary>{legal ? 'Editar el texto completo' : 'Más opciones'}</summary><div>
@@ -162,6 +164,21 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
     </div></details> : null}
   </div>
 }
+function CondicionesEntrega({ d, set, t }: { d: Documento; set: Poner; t?: Tercero }) {
+  const { empresa } = useDatos(), e = empresa!, lado = ladoEntrega(d), hay = filasEntrega(d).length > 0, [abierta, setAbierta] = useState(hay)
+  const guardarBase = () => {
+    // El lugar cambia con cada cliente; las demás condiciones se repiten.
+    const { lugar: _, ...base } = d.entrega ?? {}
+    guardar('empresas', { ...e, entregaBase: { ...e.entregaBase, [lado]: { ...e.entregaBase?.[lado], ...base } } }); aviso('Guardadas. Las próximas ' + (lado === 'compra' ? 'órdenes de compra' : 'cotizaciones') + ' las traerán listas.')
+  }
+  return <section><h2>Entrega e instalación</h2>
+    {!abierta && !hay ? <div className="grupo-bot"><Boton onClick={() => { set({ entrega: entregaInicial(d, e, t) }); setAbierta(true) }}><Plus size={17} />Agregar condiciones</Boton></div> : <>
+      <p className="tenue">Ajusta el texto a lo que acordaste. Lo que dejes vacío no sale en el documento.</p>
+      <div className="rejilla">{camposEntrega(d).map((c) => <Campo key={c.k} label={c.label} ancho={c.largo}>{c.largo ? <Area valor={d.entrega?.[c.k]} alCambiar={(v) => set((x) => ({ entrega: { ...x.entrega, [c.k]: v } }))} filas={2} /> : <Texto valor={d.entrega?.[c.k]} alCambiar={(v) => set((x) => ({ entrega: { ...x.entrega, [c.k]: v } }))} placeholder={c.k === 'plazo' ? '30 días calendario desde el anticipo' : 'Dirección y ciudad'} />}</Campo>)}</div>
+      <div className="grupo-bot">{hay ? <Boton onClick={guardarBase}>Usar siempre estas condiciones</Boton> : null}<Boton v="peligro" onClick={() => { set({ entrega: {} }); setAbierta(false) }}>Quitar</Boton></div></>}
+  </section>
+}
+
 const Interruptor = ({ texto, valor, set }: { texto: string; valor?: boolean; set: (b: boolean) => void }) => <label className="check"><input type="checkbox" checked={!!valor} onChange={(x) => set(x.target.checked)} />{texto}</label>
 
 function Lineas({ d, set }: { d: Documento; set: Poner }) {

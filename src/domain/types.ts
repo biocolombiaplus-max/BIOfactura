@@ -32,6 +32,9 @@ export interface Numeracion { prefijo: string; siguiente: number }
 /** Cuenta para recibir pagos. `llave` es la llave Bre-B asociada. */
 export interface Cuenta { id: string; banco: string; tipo: string; numero: string; titular: string; llave?: string; color: string }
 
+/** Condiciones de entrega e instalación. */
+export interface Entrega { lugar?: string; plazo?: string; transporte?: string; instalacion?: string; requisitos?: string; capacitacion?: string; recepcion?: string; otras?: string }
+
 export interface Empresa extends Identidad {
   id: string; creado: string; actualizado: string
   representante: string
@@ -49,6 +52,7 @@ export interface Empresa extends Identidad {
   notaPago?: string
   condicionesCotizacion: string
   notaFactura: string
+  entregaBase?: { venta?: Entrega; compra?: Entrega }
   numeracion: Record<TipoDocumento, Numeracion>
   dian: ConfigDian
   demo?: boolean
@@ -106,6 +110,7 @@ export interface Documento extends Base {
   fichas?: boolean
   ocultarPago?: boolean
   sinFirma?: boolean
+  entrega?: Entrega
   plantilla?: string
   titulo?: string
   campos?: Record<string, string>

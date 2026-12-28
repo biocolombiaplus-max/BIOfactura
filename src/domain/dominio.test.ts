@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { saldo, totales } from './calculo'
 import { cufe, generarXml, validarFiscal } from './dian'
 import { combinarEmpresa, convertir, enlaceWhatsapp, nuevoDocumento, pagoTexto, siguienteNumero } from './documentos'
+import { conEntrega, entregaInicial } from './entrega'
 import { dv, enLetras, MUNICIPIOS, paraPdf, sumarDias } from './formato'
 import { componer, legalDesde, pendientes, PLANTILLAS, variables } from './plantillas'
 import { empresaDemo, tercerosDemo } from '../data/demo'
@@ -110,5 +111,21 @@ describe('nube', () => {
     const vigente = { ...e, web: 'otro-equipo', numeracion: { ...e.numeracion, factura: { prefijo: 'FV', siguiente: 30 } } }
     const r = combinarEmpresa(e, { ...e, lema: 'nuevo', logo: undefined, numeracion: { ...e.numeracion, recibo: { prefijo: 'RC', siguiente: 50 } } }, vigente)
     expect(r.web).toBe('otro-equipo'); expect(r.lema).toBe('nuevo'); expect(r.numeracion.factura.siguiente).toBe(30); expect(r.numeracion.recibo.siguiente).toBe(50)
+  })
+})
+
+describe('entrega e instalación', () => {
+  const con = { lugar: 'Calle 1', plazo: '45 días hábiles desde el anticipo', instalacion: 'Incluida' }
+  const cot = { ...nuevoDocumento(e, 'cotizacion'), entrega: con }, p = PLANTILLAS.find((x) => x.id === 'compraventa')!
+  it('pasa a la factura pero no a la orden de compra', () => { expect(convertir(cot, 'factura', e).entrega).toEqual(con); expect(convertir(cot, 'orden_compra', e).entrega).toBeUndefined(); expect(nuevoDocumento(e, 'orden_compra').mostrarImagenes).toBe(true) })
+  it('entra al contrato como cláusula sin repetir lugar ni plazo', () => {
+    const c = legalDesde(p, nuevoDocumento(e, 'legal'), cot, t), base = componer(c.cuerpo!, variables(c, e, t)), b = conEntrega(base, c)
+    expect(c.campos).toMatchObject({ entrega: '45 días hábiles', lugar: 'Calle 1' })
+    expect(b).toHaveLength(base.length + 2); expect(b.filter((x) => x.tipo === 'titulo').at(-2)?.texto).toContain('adicionales'); expect(b.map((x) => x.texto).join()).not.toContain('**Plazo')
+  })
+  it('usa las condiciones guardadas y la dirección de quien recibe', () => {
+    const e2 = { ...e, entregaBase: { compra: { transporte: 'Propio' } } }
+    expect(nuevoDocumento(e2, 'orden_compra').entrega).toEqual({ transporte: 'Propio' })
+    expect(entregaInicial({ tipo: 'orden_compra' }, e2, t).lugar).toContain(e.direccion!); expect(entregaInicial({ tipo: 'cotizacion' }, e2, t).lugar).toContain(t.direccion!)
   })
 })

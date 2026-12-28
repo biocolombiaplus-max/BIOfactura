@@ -14,11 +14,14 @@ export const aIva = (s: string): TarifaIva => (s === 'EXC' ? 'EXC' : (Number(s) 
 const UNIDADES = ['Unidad', 'Caja', 'Paquete', 'Kit', 'Par', 'Litro', 'Galón', 'Kilogramo', 'Metro', 'Hora', 'Día', 'Mes', 'Proyecto', 'Servicio']
 
 export function CamposIdentidad<T extends Identidad>({ x, set }: { x: T; set: (p: Partial<Identidad>) => void }) {
+  // Error común: escribir el dígito de verificación pegado al número.
+  const n = x.numeroId, pegado = x.tipoId === '31' && n.length >= (x.tipoPersona === 'natural' ? 8 : 10) && n.slice(-1) === dv(n.slice(0, -1))
   return <>
     <Campo label="Tipo de persona"><Elegir valor={x.tipoPersona} alCambiar={(v) => set({ tipoPersona: v as T['tipoPersona'], tipoId: v === 'juridica' ? '31' : x.tipoId })} opciones={[['juridica', 'Empresa (jurídica)'], ['natural', 'Persona natural']]} /></Campo>
     <Campo label="Tipo de documento"><Elegir valor={x.tipoId} alCambiar={(v) => set({ tipoId: v as TipoId })} opciones={Object.entries(TIPOS_ID).sort((a, b) => (a[0] === '31' ? -1 : b[0] === '31' ? 1 : +a[0] - +b[0]))} /></Campo>
     <Campo label="Número" ayuda={x.tipoId === '31' ? (x.numeroId ? `Dígito de verificación: ${dv(x.numeroId)}` : 'Sin dígito de verificación') : undefined}>
       <Texto valor={x.numeroId} alCambiar={(v) => set({ numeroId: ['31', '13'].includes(x.tipoId) ? v.split('-')[0].replace(/\D/g, '') : v.trim() })} inputMode={['31', '13'].includes(x.tipoId) ? 'numeric' : 'text'} /></Campo>
+    {pegado ? <p className="alerta ancho" role="alert">¿Escribiste también el dígito de verificación? Si tu NIT es <b>{n.slice(0, -1)}-{n.slice(-1)}</b>, el número va sin el último dígito. <button type="button" className="enlace" onClick={() => set({ numeroId: n.slice(0, -1) })}>Corregir a {n.slice(0, -1)}-{n.slice(-1)}</button></p> : null}
     <Campo label="Teléfono o WhatsApp"><Texto type="tel" valor={x.telefono} alCambiar={(v) => set({ telefono: v })} /></Campo>
     <Campo label="Correo"><Texto type="email" valor={x.correo} alCambiar={(v) => set({ correo: v.trim() })} /></Campo>
     <Campo label="Municipio"><Municipio valor={x.municipio} alCambiar={(v) => set({ municipio: v })} /></Campo>

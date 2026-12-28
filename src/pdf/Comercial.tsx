@@ -144,13 +144,14 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
   const fiscal = esElectronico(d), valor = usaValor(d), sinPrecios = tipo === 'remision', r = e.dian.resolucion
   const total = valor ? d.valor ?? 0 : T.total
   const alLado = !valor && !sinPrecios && (d.condiciones ?? '').length < 700
+  const firma = d.sinFirma ? undefined : e.firma, altoFirma = firma ? 41 : 32
   const aNombre = tipo === 'orden_compra' || tipo === 'egreso' ? 'Proveedor' : 'Cliente'
   return <Document title={`${m.titulo} ${d.numero ?? ''}`} author={nombreVisible(e)} language="es-CO">
     {tipo === 'cotizacion' && d.portada ? <Portada d={d} e={e} t={t} /> : null}
     <Page size="LETTER" style={s.pagina}>
       <View style={s.cuerpo}>
       <Encabezado e={e} titulo={m.titulo} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : fiscal ? 'Pendiente de validación DIAN' : undefined} />
-      <View style={[s.fila, { gap: 18, marginBottom: 14 }]}>
+      <View style={[s.fila, { gap: 12, marginBottom: 13 }]}>
         <Ficha titulo="Emitido por" i={e} color={c} />
         <Ficha titulo={aNombre} i={t} color={c} />
         <View style={{ width: 184, backgroundColor: tinte(c, 0.07), padding: 10, alignSelf: 'flex-start' }}>
@@ -208,8 +209,8 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
       </View> : null}
 
       <View wrap={false} style={[s.fila, { gap: 40, marginTop: 6 }]}>
-        <Firma nombre={e.representante || nombreVisible(e)} linea2={nombreVisible(e)} rol={{ recibo: 'Recibió', remision: 'Entregó', egreso: 'Autorizó' }[tipo as string] ?? 'Elaborado por'} imagen={e.firma} />
-        {RECIBE[tipo] ? <Firma rol={RECIBE[tipo]!} /> : <View style={{ flex: 1 }} />}
+        <Firma nombre={e.representante || nombreVisible(e)} linea2={nombreVisible(e)} rol={{ recibo: 'Recibió', remision: 'Entregó', egreso: 'Autorizó' }[tipo as string] ?? 'Elaborado por'} imagen={firma} alto={altoFirma} />
+        {RECIBE[tipo] ? <Firma rol={RECIBE[tipo]!} alto={altoFirma} /> : <View style={{ flex: 1 }} />}
       </View>
       </View>
       {pideCobro(tipo) && !d.ocultarPago && e.cuentas?.length ? <Pago e={e} qr={x.qrSoporte} /> : null}

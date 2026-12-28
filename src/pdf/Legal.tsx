@@ -31,8 +31,8 @@ export function Legal({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
       <View wrap={false}>
         <View style={GAR}>{bloques.slice(corte).map((b, i) => pintar(b, i + corte))}</View>
       <View style={[s.fila, { gap: 40, marginTop: 26 }]}>
-        {p?.firmas !== 'tercero' ? <Firma nombre={e.representante || e.nombre} linea2={e.cedulaRepresentante ? 'C.C. ' + idTexto({ tipoId: '13', numeroId: e.cedulaRepresentante }, false) : undefined} linea3={nombreVisible(e)} rol={p?.partes?.[0] ?? (e.tipoPersona === 'natural' ? 'Propietario' : 'Representante legal')} imagen={e.firma} /> : null}
-        {p?.firmas !== 'empresa' ? <Firma nombre={v.firmante} linea2={v.firmante_id ? `Documento: ${v.firmante_id}` : undefined} linea3={natural ? undefined : t.nombre} rol={p?.partes?.[1] ?? 'Titular o representante'} /> : <View style={{ flex: 1 }} />}
+        {p?.firmas !== 'tercero' ? <Firma nombre={e.representante || e.nombre} linea2={e.cedulaRepresentante ? 'C.C. ' + idTexto({ tipoId: '13', numeroId: e.cedulaRepresentante }, false) : undefined} linea3={nombreVisible(e)} rol={p?.partes?.[0] ?? (e.tipoPersona === 'natural' ? 'Propietario' : 'Representante legal')} imagen={d.sinFirma ? undefined : e.firma} alto={46} /> : null}
+        {p?.firmas !== 'empresa' ? <Firma nombre={v.firmante} linea2={v.firmante_id ? `Documento: ${v.firmante_id}` : undefined} linea3={natural ? undefined : t.nombre} rol={p?.partes?.[1] ?? 'Titular o representante'} alto={46} /> : <View style={{ flex: 1 }} />}
       </View>
       </View>
       </View>

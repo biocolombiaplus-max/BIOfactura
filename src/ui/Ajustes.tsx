@@ -35,7 +35,7 @@ export function FormEmpresa({ nueva }: { nueva?: boolean }) {
     </div></section>
     <section><h2>Imagen</h2><div className="rejilla">
       <div className="campo ancho"><span>Logo</span><SubirImagen valor={e.logo} texto="Subir logo" max={1200} alCambiar={(logo) => set({ logo })} /></div>
-      <div className="campo ancho"><span>Firma escaneada, con fondo blanco o transparente</span><SubirImagen valor={e.firma} texto="Subir firma" alCambiar={(firma) => set({ firma })} /></div>
+      <div className="campo ancho"><span>Firma escaneada, con fondo blanco o transparente</span><SubirImagen valor={e.firma ?? undefined} texto="Subir firma" alCambiar={(firma) => set({ firma: firma ?? null })} /></div>
       <Campo label="Color principal"><input type="color" value={e.colorPrimario} onChange={(x) => set({ colorPrimario: x.target.value })} /></Campo>
       <Campo label="Color de acento"><input type="color" value={e.colorAcento} onChange={(x) => set({ colorAcento: x.target.value })} /></Campo>
     </div></section>

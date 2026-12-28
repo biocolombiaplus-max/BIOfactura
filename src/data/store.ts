@@ -39,9 +39,14 @@ export async function cargar() {
     const [empresas, terceros, productos, documentos] = await Promise.all(TABLAS.map((t) => new Promise<unknown[]>((ok, mal) => { const r = x.objectStore(t).getAll(); r.onsuccess = () => ok(r.result); r.onerror = () => mal(r.error) }))) as [Empresa[], Tercero[], Producto[], Documento[]]
     const local = empresaLocal()
     if (!empresas.length && local) { empresas.push(local); await tx((s) => s('empresas').put(local)) }
-    // Una empresa ya guardada recibe las cuentas del archivo local solo si nunca las ha configurado.
-    const vieja = local?.cuentas && empresas.find((e) => e.id === local.id && e.cuentas === undefined)
-    if (vieja) { Object.assign(vieja, { cuentas: local.cuentas, notaPago: local.notaPago }); await tx((s) => s('empresas').put(vieja)) }
+    // Una empresa ya guardada recibe del archivo local solo lo que nunca ha configurado. `null` = lo quitó el usuario.
+    const vieja = local && empresas.find((e) => e.id === local.id)
+    if (vieja) {
+      const nuevo: Partial<Empresa> = {}
+      if (local.cuentas && vieja.cuentas === undefined) { nuevo.cuentas = local.cuentas; nuevo.notaPago = local.notaPago }
+      if (local.firma && vieja.firma === undefined) nuevo.firma = local.firma
+      if (Object.keys(nuevo).length) { Object.assign(vieja, nuevo); await tx((s) => s('empresas').put(vieja)) }
+    }
     const guardada = mem.empresaId || localStorage.getItem('empresaId')
     publicar({ empresas, terceros, productos, documentos, listo: true, empresaId: empresas.find((e) => e.id === guardada)?.id ?? empresas[0]?.id ?? '' })
     void navigator.storage?.persist?.()

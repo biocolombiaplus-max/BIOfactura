@@ -35,8 +35,8 @@ function Hoja({ inicial }: { inicial: Documento }) {
 
   const fijo = d.estado !== 'borrador' && !editando
   const base = (fijo ? d.empresaSnap : undefined) ?? actual!
-  // Los documentos emitidos antes de registrar cuentas bancarias muestran las actuales.
-  const e = useMemo(() => (base.cuentas?.length ? base : { ...base, cuentas: actual!.cuentas, notaPago: actual!.notaPago }), [base, actual])
+  // Los documentos emitidos antes de registrar las cuentas o la firma muestran las actuales.
+  const e = useMemo(() => ({ ...base, ...(base.cuentas?.length ? {} : { cuentas: actual!.cuentas, notaPago: actual!.notaPago }), ...(base.firma ? {} : { firma: actual!.firma }) }), [base, actual])
   const t = (fijo ? d.terceroSnap : undefined) ?? terceros.find((x) => x.id === d.terceroId)
   const origen = documentos.find((x) => x.id === d.origenId)
   // En un borrador, los ítems sin foto propia toman la que tenga hoy el catálogo.
@@ -149,6 +149,7 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: (p: Partial<
       {d.tipo === 'factura' ? <><Campo label="Forma de pago"><Elegir valor={d.formaPago} alCambiar={(v) => set({ formaPago: v as 'contado' })} opciones={[['contado', 'Contado'], ['credito', 'Crédito']]} /></Campo><Campo label="Medio de pago"><Elegir valor={d.medioPago} alCambiar={(medioPago) => set({ medioPago })} opciones={Object.entries(MEDIOS_PAGO)} /></Campo></> : null}</section>
     {!valor && !legal ? <section><Campo label="Condiciones"><Area valor={d.condiciones} alCambiar={(condiciones) => set({ condiciones })} /></Campo></section> : null}
     {!legal ? <section><Campo label="Observaciones"><Area valor={d.notas} alCambiar={(notas) => set({ notas })} filas={2} /></Campo></section> : null}
+    {empresa!.firma && p?.firmas !== 'tercero' ? <section><Interruptor texto="Incluir mi firma" valor={!d.sinFirma} set={(v) => set({ sinFirma: !v })} /></section> : null}
     {!valor ? <details open={d.tipo === 'cotizacion'}><summary>{legal ? 'Editar el texto completo' : 'Más opciones'}</summary><div>
       {legal ? <><Campo label="Título"><Texto valor={d.titulo} alCambiar={(titulo) => set({ titulo })} /></Campo><Campo label="Texto" ayuda="“## ” inicia una cláusula y “- ” una viñeta. Lo que está entre {{llaves}} se reemplaza por los datos."><Area filas={22} valor={d.cuerpo} alCambiar={(cuerpo) => set({ cuerpo })} /></Campo></> : null}
       {d.tipo === 'cotizacion' ? <Interruptor texto="Portada premium" valor={d.portada} set={(portada) => set({ portada })} /> : null}

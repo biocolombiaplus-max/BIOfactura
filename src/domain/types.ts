@@ -40,7 +40,7 @@ export interface Empresa extends Identidad {
   web?: string
   lema?: string
   logo?: string
-  firma?: string
+  firma?: string | null
   colorPrimario: string
   colorAcento: string
   /** Texto libre de versiones anteriores; se usa solo si no hay cuentas. */
@@ -105,6 +105,7 @@ export interface Documento extends Base {
   /** Agrega páginas con la foto grande y la descripción de cada producto. */
   fichas?: boolean
   ocultarPago?: boolean
+  sinFirma?: boolean
   plantilla?: string
   titulo?: string
   campos?: Record<string, string>

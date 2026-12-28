@@ -1,4 +1,4 @@
-import type { Documento, Empresa, Numeracion, TipoComercial, TipoDocumento } from './types'
+import type { Documento, Empresa, Numeracion, TipoComercial, TipoDocumento, Tercero } from './types'
 import { hoy, sumarDias } from './formato'
 
 export interface MetaDoc { nombre: string; plural: string; titulo: string; prefijo: string; color: string; tercero: 'cliente' | 'proveedor'; ayuda: string; femenino: boolean }
@@ -82,3 +82,6 @@ export function combinarEmpresa(inicio: Empresa, form: Empresa, vigente?: Empres
   const { numeracion: _, ...cambios } = distintos(inicio, form)
   return { ...vigente, ...cambios, numeracion: { ...vigente.numeracion, ...distintos(inicio.numeracion, form.numeracion) } }
 }
+
+/** En la orden de compra el proveedor es opcional y se puede ocultar a quien reciba el PDF. */
+export const sinTercero = (d: Documento, t?: Tercero) => d.tipo === 'orden_compra' && (!!d.ocultarTercero || !t?.nombre)

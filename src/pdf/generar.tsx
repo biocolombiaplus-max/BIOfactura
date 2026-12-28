@@ -3,7 +3,7 @@ import QR from 'qrcode'
 import type { Documento, Empresa, Tercero } from '../domain/types'
 import { codigoUnico, urlQr } from '../domain/dian'
 import { limpiarPdf } from '../domain/formato'
-import { enlaceWhatsapp, nombreDoc, pideCobro } from '../domain/documentos'
+import { enlaceWhatsapp, nombreDoc, pideCobro, sinTercero } from '../domain/documentos'
 import { Comercial } from './Comercial'
 import { Legal } from './Legal'
 
@@ -26,4 +26,4 @@ export async function generarPdf(d: Documento, e: Empresa, t: Tercero | undefine
 }
 const contarHojas = async (b: Blob) => (new TextDecoder('latin1').decode(await b.arrayBuffer()).match(/\/Type \/Page\b(?!s)/g) ?? []).length
 export const nombreArchivo = (d: Documento, t?: Tercero) =>
-  [nombreDoc(d), d.numero ?? 'borrador', t?.nombre].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+$/, '') + '.pdf'
+  [nombreDoc(d), d.numero ?? 'borrador', sinTercero(d, t) ? '' : t?.nombre].filter(Boolean).join(' ').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^\w-]+/g, '-').replace(/-+$/, '') + '.pdf'

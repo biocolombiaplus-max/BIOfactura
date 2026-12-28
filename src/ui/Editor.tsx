@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Ban, Copy, Download, FileCode2, Mail, MessageCircle, Pencil, Plus, Trash2, Share2 } from 'lucide-react'
 import type { Documento, Linea, Producto, Retencion, Tercero, TipoComercial } from '../domain/types'
 import { r2, saldo, totales, totalLinea, usaValor, valorDoc } from '../domain/calculo'
-import { bloqueado, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nombreDoc, nuevoDocumento, pagoTexto, pideCobro } from '../domain/documentos'
+import { bloqueado, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nombreDoc, nuevoDocumento, pagoTexto, pideCobro, sinTercero } from '../domain/documentos'
 import { admiteEntrega, camposEntrega, entregaInicial, filasEntrega, ladoEntrega } from '../domain/entrega'
 import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
 import { idTexto, nombreVisible, pesos } from '../domain/formato'
@@ -49,7 +49,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const errores = () => {
     if (esElectronico(d)) return validarFiscal(d, actual!, t)
     const m: string[] = []
-    if (!t) m.push(meta?.tercero === 'proveedor' ? 'Elige el proveedor: escribe su nombre para buscarlo o crearlo.' : 'Elige el cliente o la otra parte: escribe su nombre para buscarlo o crearlo.')
+    if (!t && d.tipo !== 'orden_compra') m.push(meta?.tercero === 'proveedor' ? 'Elige el proveedor: escribe su nombre para buscarlo o crearlo.' : 'Elige el cliente o la otra parte: escribe su nombre para buscarlo o crearlo.')
     if (usaValor(d) ? !(d.valor && d.valor > 0) : d.tipo !== 'legal' && !d.lineas.length) m.push(usaValor(d) ? 'Escribe el valor.' : 'Agrega al menos un ítem.')
     if (d.lineas.some((l) => !l.nombre.trim() || !(l.cantidad > 0))) m.push('Cada ítem necesita nombre y cantidad.')
     return m
@@ -71,15 +71,17 @@ function Hoja({ inicial }: { inicial: Documento }) {
     catch (er) { aviso('No se pudo guardar: ' + (er as Error).message, true) } finally { setOcupado(false) }
   }
   const bajar = async () => { try { descargar(await hacer(), nombreArchivo(d, t)) } catch (er) { aviso('No se pudo crear el PDF: ' + (er as Error).message, true) } }
-  const mensaje = `Hola${t ? ' ' + (t.contacto || t.nombre) : ''}. Te comparto ${meta?.femenino === false ? 'el' : d.tipo === 'legal' ? 'el documento' : 'la'} ${nombre.toLowerCase()} ${d.numero ?? ''}${d.tipo === 'legal' ? '' : ` por ${pesos(valorDoc(d))}`}. Quedo atento a tus comentarios.\n${nombreVisible(e)}`
+  // Con el proveedor oculto, el envío es para otra persona: ni su nombre ni sus datos de contacto salen.
+  const para = sinTercero(d, t) ? undefined : t
+  const mensaje = `Hola${para ? ' ' + (para.contacto || para.nombre) : ''}. Te comparto ${meta?.femenino === false ? 'el' : d.tipo === 'legal' ? 'el documento' : 'la'} ${nombre.toLowerCase()} ${d.numero ?? ''}${d.tipo === 'legal' ? '' : ` por ${pesos(valorDoc(d))}`}. Quedo atento a tus comentarios.\n${nombreVisible(e)}`
   const compartir = async () => {
     const f = new File([await hacer()], nombreArchivo(d, t), { type: 'application/pdf' })
     if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text: mensaje }) } catch { /* cancelado */ } } else { descargar(f, f.name); aviso('PDF descargado. Adjúntalo donde quieras.') }
   }
   const whatsapp = async () => {
-    window.open(enlaceWhatsapp(t?.telefono, mensaje), '_blank', 'noopener'); await bajar(); aviso('PDF descargado: adjúntalo en el chat de WhatsApp.')
+    window.open(enlaceWhatsapp(para?.telefono, mensaje), '_blank', 'noopener'); await bajar(); aviso('PDF descargado: adjúntalo en el chat de WhatsApp.')
   }
-  const correo = async () => { await bajar(); location.href = `mailto:${t?.correo ?? ''}?subject=${encodeURIComponent(`${nombre} ${d.numero ?? ''}`)}&body=${encodeURIComponent(mensaje)}` }
+  const correo = async () => { await bajar(); location.href = `mailto:${para?.correo ?? ''}?subject=${encodeURIComponent(`${nombre} ${d.numero ?? ''}`)}&body=${encodeURIComponent(mensaje)}` }
   const xml = async () => { if (t) descargar(new Blob([await generarXml(d, e, t, origen)], { type: 'application/xml' }), nombreArchivo(d, t).replace(/pdf$/, 'xml')) }
   const pendiente = d.tipo === 'factura' ? saldo(d, documentos) : 0
   const pasarA = (tipo: TipoComercial) => abrirNuevo(convertir(d, tipo, actual!, tipo === 'recibo' ? pendiente : r2(valorDoc(d))))
@@ -141,9 +143,10 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
   const faltan = legal ? pendientes(d.cuerpo ?? '', variables(d, e, t)) : []
   const RET: [Retencion['tipo'], string][] = [['fuente', 'Retefuente %'], ['iva', 'ReteIVA %'], ['ica', 'ReteICA por mil']]
   return <div className="form">
-    <section><h2>{rol === 'proveedor' ? 'Proveedor' : legal ? 'Otra parte' : 'Cliente'}</h2>
+    <section><h2>{d.tipo === 'orden_compra' ? 'Proveedor (opcional)' : rol === 'proveedor' ? 'Proveedor' : legal ? 'Otra parte' : 'Cliente'}</h2>
       <Buscador etiqueta="Contacto" placeholder="Buscar o crear" valor={t?.nombre} opciones={opciones} alElegir={(id) => set({ terceroId: id })} crear={(q) => abrirFicha(terceroNuevo(e.id, rol ?? 'cliente', q))} />
-      {t ? <p className="tenue">{[idTexto(t) || 'Sin identificación', t.correo, t.telefono].filter(Boolean).join(' · ')} <button type="button" className="enlace" onClick={() => abrirFicha(t)}>Completar datos</button></p> : null}
+      {t ? <p className="tenue">{[idTexto(t) || 'Sin identificación', t.correo, t.telefono].filter(Boolean).join(' · ')} <button type="button" className="enlace" onClick={() => abrirFicha(t)}>Completar datos</button>{d.tipo === 'orden_compra' ? <> <button type="button" className="enlace" onClick={() => set({ terceroId: undefined })}>Quitar</button></> : null}</p> : d.tipo === 'orden_compra' ? <p className="tenue">Sin proveedor, ese dato no aparece en el documento.</p> : null}
+      {d.tipo === 'orden_compra' && t ? <Interruptor texto="Ocultar el proveedor en el PDF" valor={d.ocultarTercero} set={(ocultarTercero) => set({ ocultarTercero })} /> : null}
     </section>
     {nota || d.tipo === 'recibo' ? <section><Campo label={nota ? 'Factura que corrige' : 'Factura que paga (opcional)'}><Elegir valor={d.origenId} alCambiar={(id) => {
       const f = facturas.find((x) => x.id === id)

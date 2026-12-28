@@ -3,7 +3,7 @@ import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import type { Documento, Empresa, Linea, Tercero } from '../domain/types'
 import { totales, totalLinea, usaValor } from '../domain/calculo'
 import { filasEntrega } from '../domain/entrega'
-import { META, pideCobro, telefonoTexto } from '../domain/documentos'
+import { META, pideCobro, telefonoTexto, sinTercero } from '../domain/documentos'
 import { CONCEPTOS, esElectronico, MEDIOS_PAGO } from '../domain/dian'
 import { enParrafos, enLetras, fechaLarga, idTexto, nombreVisible, numero, pesos } from '../domain/formato'
 import type { TipoComercial } from '../domain/types'
@@ -203,7 +203,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
 
       <View wrap={false} style={[s.fila, { gap: 40, marginTop: 6 }]}>
         <Firma nombre={e.representante || nombreVisible(e)} linea2={nombreVisible(e)} rol={{ recibo: 'Recibió', remision: 'Entregó', egreso: 'Autorizó' }[tipo as string] ?? 'Elaborado por'} imagen={firma} alto={altoFirma} />
-        {RECIBE[tipo] ? <Firma rol={RECIBE[tipo]!} alto={altoFirma} /> : <View style={{ flex: 1 }} />}
+        {RECIBE[tipo] && !sinTercero(d, t) ? <Firma rol={RECIBE[tipo]!} alto={altoFirma} /> : <View style={{ flex: 1 }} />}
       </View>
   </>
   return <Document title={`${m.titulo} ${d.numero ?? ''}`} author={nombreVisible(e)} language="es-CO">
@@ -213,7 +213,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
       <Encabezado compacto={x.compacto} e={e} titulo={m.titulo} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : fiscal ? 'Pendiente de validación DIAN' : undefined} />
       <View style={[s.fila, { gap: 12, marginBottom: 13 }]}>
         <Ficha titulo="Emitido por" i={e} color={c} />
-        <Ficha titulo={aNombre} i={t} color={c} />
+        {sinTercero(d, t) ? <View style={{ flex: 1 }} /> : <Ficha titulo={aNombre} i={t} color={c} />}
         <View style={{ width: 184, backgroundColor: tinte(c, 0.07), padding: 10, alignSelf: 'flex-start' }}>
           <Dato k="Fecha" v={fechaLarga(d.fecha)} />
           {fiscal && d.hora ? <Dato k="Hora" v={d.hora} /> : null}

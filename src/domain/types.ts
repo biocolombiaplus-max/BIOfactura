@@ -106,6 +106,8 @@ export interface Documento extends Base {
   valor?: number
   portada?: boolean
   mostrarImagenes?: boolean
+  /** Orden de compra: el proveedor queda registrado, pero no sale en el PDF ni en el nombre del archivo. */
+  ocultarTercero?: boolean
   /** Agrega páginas con la foto grande y la descripción de cada producto. */
   fichas?: boolean
   ocultarPago?: boolean

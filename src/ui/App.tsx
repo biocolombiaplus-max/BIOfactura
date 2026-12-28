@@ -59,7 +59,7 @@ function Crear({ cerrar }: { cerrar: () => void }) {
 function Filas({ docs, porSaldo }: { docs: Documento[]; porSaldo?: boolean }) {
   const { documentos, terceros } = useDatos()
   return <ul className="filas">{docs.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}><Petalo color={colorDoc(d.tipo)} />
-    <span className="f-prin"><b>{(d.terceroSnap ?? terceros.find((t) => t.id === d.terceroId))?.nombre ?? 'Sin contacto'}</b><small>{nombreDoc(d)} {d.numero ?? ''} · {fechaCorta(d.fecha)}</small></span>
+    <span className="f-prin"><b>{(d.terceroSnap ?? terceros.find((t) => t.id === d.terceroId))?.nombre ?? (d.tipo === 'orden_compra' ? 'Sin proveedor' : 'Sin contacto')}</b><small>{nombreDoc(d)} {d.numero ?? ''} · {fechaCorta(d.fecha)}</small></span>
     <span className="f-val">{d.tipo !== 'legal' && d.tipo !== 'remision' ? <b>{pesos(porSaldo ? saldo(d, documentos) : valorDoc(d))}</b> : null}<Estado d={d} documentos={documentos} /></span></a></li>)}</ul>
 }
 const recientes = (l: Documento[]) => [...l].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado))

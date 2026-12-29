@@ -1,11 +1,11 @@
 /** La central y la portada de cada negocio. Lo de equipos biomédicos y lo de las apps nunca se mezcla en una misma lista. */
 import type { ReactNode } from 'react'
-import { AppWindow, ArrowRight, Bell, Check, ChevronRight, ClipboardList, FileText, Handshake, HandCoins, Home, LayoutGrid, Link2, MessageCircle, Microscope, Package, PenLine, Plus, ScrollText, Settings, ShieldCheck, Target, Users, UsersRound } from 'lucide-react'
+import { AppWindow, ArrowRight, Bell, CalendarDays, Check, ChevronRight, ClipboardList, FileText, Handshake, HandCoins, Home, LayoutGrid, Link2, MessageCircle, Microscope, Package, PenLine, Plus, ScrollText, Settings, ShieldCheck, Target, Users, UsersRound } from 'lucide-react'
 import type { Documento, TipoComercial } from '../domain/types'
 import { r2, saldo, valorDoc } from '../domain/calculo'
 import { colorDoc, META, nombreDoc, nuevoDocumento } from '../domain/documentos'
 import { APP, espacioDoc, type Espacio } from '../domain/espacios'
-import { fechaCorta, fechaLarga, hoy, pesos } from '../domain/formato'
+import { fechaCorta, fechaLarga, hoy, pesos, sumarDias } from '../domain/formato'
 import { esFutbol } from '../domain/futbol'
 import { metricas } from '../domain/ventas'
 import { abrirFutbol, useFutbol } from '../data/futbol'
@@ -21,7 +21,7 @@ import { Boton, ir, Petalo } from './kit'
 type Negocio = Exclude<Espacio, 'inicio'>
 export const ESPACIOS: Record<Negocio, { nombre: string; lema: string; icono: typeof Home; nav: Nav }> = {
   bio: { nombre: 'BIO Colombia', lema: 'Equipos biomédicos', icono: Microscope, nav: [['bio', 'Resumen', LayoutGrid], ['documentos', 'Documentos', FileText], ['contratos', 'Contratos', ScrollText], ['contactos', 'Contactos', Users], ['productos', 'Productos', Package], ['dian', 'DIAN', ShieldCheck]] },
-  apps: { nombre: 'Apps', lema: 'Software por suscripción', icono: AppWindow, nav: [['suscripciones', 'Resumen', LayoutGrid], ['ventas', 'Ventas', Target], ['cartera', 'Cobros', HandCoins], ['clientes', 'Clientes', Handshake], ['documentos-apps', 'Documentos', FileText], ['apps', 'Apps y precios', AppWindow]] },
+  apps: { nombre: 'Apps', lema: 'Software por suscripción', icono: AppWindow, nav: [['suscripciones', 'Resumen', LayoutGrid], ['ventas', 'Ventas', Target], ['cartera', 'Cobros', HandCoins], ['clientes', 'Clientes', Handshake], ['contenido', 'Redes', CalendarDays], ['documentos-apps', 'Documentos', FileText], ['apps', 'Apps y precios', AppWindow]] },
   empresa: { nombre: 'Administración', lema: 'Tu equipo y los datos de la empresa', icono: UsersRound, nav: [['equipo', 'Mi equipo', UsersRound], ['ajustes', 'Mi empresa', Settings]] },
 }
 export const nuevoDe = (e: Parameters<typeof nuevoDocumento>[0], t: TipoComercial) => abrirNuevo(nuevoDocumento(e, t))
@@ -61,6 +61,7 @@ function TarjetaNegocio({ de, ruta, datos, children }: { de: Negocio; ruta: stri
 export function InicioCentral() {
   const { empresa, apps, personas, actividades, documentos } = useDatos(), bio = useBio(), m = useApps(), fut = useFutbol(), r = fut.estado === 'conectado' ? fut.resumen : undefined, h = new Date().getHours()
   const publicar = actividades.filter((a) => a.encargado && a.estado === 'revision').length, firmar = documentos.filter((d) => d.encargado && !d.firmado && d.estado === 'emitido' && (d.emisor || d.tipo === 'legal')).length
+  const f = hoy(), sinContenido = apps.filter((a) => a.redes?.activa && !actividades.some((x) => x.clase === 'publicacion' && x.appId === a.id && x.fecha >= f && x.fecha <= sumarDias(f, 6)))
   const l: Pendiente[] = []
   if (bio.vencido.length) l.push(['bio', Bell, cuantos(bio.vencido.length, 'factura vencida', 'facturas vencidas'), () => ir('bio')])
   if (bio.abiertas.length) l.push(['bio', FileText, cuantos(bio.abiertas.length, 'cotización por responder', 'cotizaciones por responder'), () => ir('documentos/cotizacion')])
@@ -70,6 +71,7 @@ export function InicioCentral() {
   if (m.sinValor) l.push(['apps', PenLine, cuantos(m.sinValor, 'cliente sin mensualidad', 'clientes sin mensualidad'), () => ir('clientes')])
   if (r?.porEscribir) l.push(['apps', MessageCircle, cuantos(r.porEscribir, 'mensaje de venta por enviar', 'mensajes de venta por enviar'), () => abrirFutbol('embudo.html')])
   if (r?.vencidos) l.push(['apps', Bell, cuantos(r.vencidos, 'club con el pago vencido', 'clubes con el pago vencido'), () => abrirFutbol('crm-cobros.html')])
+  if (sinContenido.length) l.push(['apps', CalendarDays, sinContenido.length === 1 ? `${sinContenido[0].nombre} sin contenido esta semana` : `${sinContenido.length} apps sin contenido esta semana`, () => ir('contenido')])
   if (firmar) l.push(['empresa', ScrollText, cuantos(firmar, 'documento por firmar o pagar', 'documentos por firmar o pagar'), () => ir('equipo')])
   if (publicar) l.push(['empresa', ClipboardList, cuantos(publicar, 'publicación por aprobar', 'publicaciones por aprobar'), () => ir('equipo')])
   return <div className="pagina central"><header className="hola"><p>{fechaLarga(hoy())}</p><h1>{h < 12 ? 'Buenos días' : h < 19 ? 'Buenas tardes' : 'Buenas noches'}</h1></header><EnEquipo />

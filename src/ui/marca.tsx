@@ -16,9 +16,9 @@ export const useApp = (id?: string) => useDatos().apps.find((a) => a.id === id)
 export const NombreApp = ({ a }: { a?: AppPropia }) => (a ? <span className="nombre-app" style={colorApp(a)}>{a.nombre}</span> : null)
 
 /** Elegir la app viendo su logo: evita cotizar la que no es. */
-export function ElegirApp({ valor, alCambiar, titulo = '¿De cuál app?' }: { valor?: string; alCambiar: (id: string) => void; titulo?: string }) {
+export function ElegirApp({ valor, varios, alCambiar, titulo = '¿De cuál app?' }: { valor?: string; varios?: string[]; alCambiar: (id: string) => void; titulo?: string }) {
   const { apps } = useDatos()
-  return <fieldset className="elegir-app"><legend>{titulo}</legend>{apps.map((a) => <button type="button" key={a.id} aria-pressed={valor === a.id} style={colorApp(a)} onClick={() => alCambiar(a.id)}><LogoApp a={a} t={40} /><span><b>{a.nombre}</b><small>{marcaDe(a) && (a.publico ?? '')}</small></span></button>)}</fieldset>
+  return <fieldset className="elegir-app"><legend>{titulo}</legend>{apps.map((a) => <button type="button" key={a.id} aria-pressed={varios ? varios.includes(a.id) : valor === a.id} style={colorApp(a)} onClick={() => alCambiar(a.id)}><LogoApp a={a} t={40} /><span><b>{a.nombre}</b><small>{marcaDe(a) && (a.publico ?? '')}</small></span></button>)}</fieldset>
 }
 /** Filtro por app, con su logo. */
 export function FiltroApps({ valor, alCambiar, children }: { valor: string; alCambiar: (id: string) => void; children?: ReactNode }) {

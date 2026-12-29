@@ -1,6 +1,6 @@
 /** Módulo de la persona del equipo: su día, sus comisiones, su cuenta de cobro, sus apps y su perfil. */
 import { useState } from 'react'
-import { AppWindow, CalendarDays, Check, ChevronDown, ChevronRight, Clapperboard, ExternalLink, FileText, HandCoins, Home, Plus, Receipt, Target, Trophy, UserRound, Users, Video } from 'lucide-react'
+import { AppWindow, CalendarDays, Check, ChevronDown, ChevronRight, Clapperboard, ExternalLink, FileText, HandCoins, Home, Palette, Plus, Receipt, Target, Trophy, UserRound, Users, Video } from 'lucide-react'
 import type { Actividad, AppPropia, Persona } from '../domain/types'
 import { totales } from '../domain/calculo'
 import { basicoDe, cuentaDeCobro, informe, periodos, porCobrar, resumen, type Periodo } from '../domain/equipo'
@@ -21,7 +21,7 @@ import { abrirNuevo } from './Editor'
 import { aviso, Boton, Campo, Elegir, ir, Municipio, SubirImagen, Texto } from './kit'
 
 export type Nav = readonly (readonly [ruta: string, texto: string, icono: typeof Home, grupo?: string])[]
-export const NAV_EQUIPO: Nav = [['', 'Mi día', Home], ['ventas', 'Ventas', Target, 'Clientes'], ['cartera', 'Cobros a clientes', HandCoins], ['clientes', 'Todos los clientes', Users], ['reuniones', 'Reuniones', Video], ['contenido', 'Calendario de redes', CalendarDays, 'Redes sociales'], ['guiones', 'Guiones', Clapperboard], ['comisiones', 'Metas y comisiones', Trophy, 'Mis ingresos'], ['cobro', 'Mi cuenta de cobro', Receipt], ['documentos', 'Documentos', FileText, 'Herramientas'], ['apps', 'Apps y precios', AppWindow], ['perfil', 'Mi perfil', UserRound]]
+export const NAV_EQUIPO: Nav = [['', 'Mi día', Home], ['ventas', 'Ventas', Target, 'Clientes'], ['cartera', 'Cobros a clientes', HandCoins], ['clientes', 'Todos los clientes', Users], ['reuniones', 'Reuniones', Video], ['contenido', 'Calendario de redes', CalendarDays, 'Redes sociales'], ['guiones', 'Guiones', Clapperboard], ['marcas', 'Marcas y prompts', Palette], ['comisiones', 'Metas y comisiones', Trophy, 'Mis ingresos'], ['cobro', 'Mi cuenta de cobro', Receipt], ['documentos', 'Documentos', FileText, 'Herramientas'], ['apps', 'Apps y precios', AppWindow], ['perfil', 'Mi perfil', UserRound]]
 const actual = (p: Persona) => { const l = periodos(p, hoy()); return l.findLast((x) => x.desde <= hoy()) ?? l[0] }
 const rango = (x: { desde: string; hasta: string }) => `${fechaCorta(x.desde)} a ${fechaCorta(x.hasta)}`
 

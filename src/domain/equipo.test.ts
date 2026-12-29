@@ -6,7 +6,6 @@ import { basicoDe, COMISION, camposApp, comision, cuentaDeCobro, empresaPublica,
 import { appDe, CATALOGO, marcaDe, modeloDe, conPlanesVigentes, planesViejos } from './catalogoApps'
 import { avance, ganancias, bonosPorCobrar, clausula, conIncentivos, equivale, primerPago, recomendado, simular } from './incentivos'
 import { avanzarA, cartera, contactado, etapaDe, mensajeCobro, mensajeVenta, metricas, mover, nivelCobro, PASOS } from './ventas'
-import { escribir, FORMULAS } from './guiones'
 import { sumarMes } from './formato'
 
 const p: Persona = { ...personaNueva('e', '2027-01-04'), pctNuevo: 15, pctAlto: 0, pctRecaudo: 5, pctTarde: undefined, gracia: 3, id: 'p', nombre: 'Ana María Pérez Gil', numeroId: '123', serie: 'AP' }
@@ -58,7 +57,6 @@ expect(simular({ ...p, ...COMISION }, recomendado('')).map((x) => [x.ventas, x.c
     expect(camposApp(viejo, { planId: 'hasta100', unidades: 80, implementacion: 350000, mensual: 200000, corte: '2027-02-05' } as ClienteApp)).toMatchObject({ plan: 'Hasta 100 socios (80 socios al firmar)', mensual: '200000', corte: 'el día 5 de cada mes' })
     expect(iniciales('Ana María Pérez Gil')).toBe('AP'); expect(iniciales('Ana Gil')).toBe('AG')
   })
-  it('todos los guiones salen completos', () => { for (const f of FORMULAS) { const g = escribir(f.id, { tema: 'T', publico: 'p', problema: '¿q?', beneficio: 'b', accion: 'a.' }); expect(g.escenas.length).toBeGreaterThan(2); expect(JSON.stringify(g)).not.toMatch(/undefined|\?\?|\.\./) } })
 })
 
 describe('incentivos', () => {

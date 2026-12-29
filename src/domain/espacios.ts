@@ -8,7 +8,7 @@ export const APP = 'BIO Colombia Plus'
 /** A cuál negocio pertenece un documento. */
 export const espacioDoc = (d: Pick<Documento, 'marca' | 'emisor' | 'plantilla'>): Espacio => (d.emisor || d.plantilla === 'ops' ? 'empresa' : d.marca ? 'apps' : 'bio')
 
-const DE: Record<string, Espacio> = { bio: 'bio', documentos: 'bio', contratos: 'bio', contactos: 'bio', productos: 'bio', dian: 'bio', suscripciones: 'apps', ventas: 'apps', cartera: 'apps', clientes: 'apps', 'documentos-apps': 'apps', apps: 'apps', equipo: 'empresa', ajustes: 'empresa', 'empresa-nueva': 'empresa' }
+const DE: Record<string, Espacio> = { bio: 'bio', documentos: 'bio', contratos: 'bio', contactos: 'bio', productos: 'bio', dian: 'bio', suscripciones: 'apps', ventas: 'apps', cartera: 'apps', clientes: 'apps', contenido: 'apps', guiones: 'apps', marcas: 'apps', 'documentos-apps': 'apps', apps: 'apps', equipo: 'empresa', ajustes: 'empresa', 'empresa-nueva': 'empresa' }
 export const espacioDe = (ruta: string | undefined, d?: Documento): Espacio => (ruta === 'documento' ? (d ? espacioDoc(d) : 'bio') : DE[ruta ?? ''] ?? 'inicio')
 
 /** Los contactos que nacen de un club o de una persona del equipo no van con los clientes de equipos, salvo que también tengan documentos allí. */

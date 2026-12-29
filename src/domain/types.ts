@@ -179,6 +179,14 @@ export interface AppPropia extends Base {
   /** Marca del catálogo; el logo propio, si lo hay, la reemplaza. */
   marca?: string; logo?: string; color?: string; color2?: string
   enlaces: { t: string; url: string }[]; planes: PlanApp[]
+  redes?: Marketing
+}
+/** Guía de redes de una app: cuándo publica, cómo habla y los prompts con los que trabaja el equipo. */
+export interface Marketing {
+  activa?: boolean; dias?: number[]; hora?: string; redes?: Red[]
+  tono?: string; publico?: string; evitar?: string; cta?: string; hashtags?: string; temas?: string
+  cuentas?: Partial<Record<Red, string>>; carpeta?: string
+  prompts?: { guion?: string; imagen?: string; video?: string }
 }
 export type Etapa = 'nuevo' | 'contactado' | 'demo' | 'propuesta' | 'cierre'
 export interface ClienteApp extends Base {
@@ -201,7 +209,7 @@ export interface ClienteApp extends Base {
 }
 export interface PagoApp extends Base { enlazado?: string; original?: { valor: number; moneda: string }; encargado?: string; clienteId: string; cliente: string; app: string; clase: 'nuevo' | 'mensualidad'; valor: number; fecha: string; corte: string; confirmado: boolean }
 export type Red = 'facebook' | 'instagram' | 'tiktok'
-export interface Escena { id: string; visual: string; voz: string }
+export interface Escena { id: string; visual: string; voz: string; toma?: string; pantalla?: string; segundos?: number }
 export interface Actividad extends Base {
   encargado?: string; clase: 'publicacion' | 'reunion' | 'guion'
   titulo: string; fecha: string; hora?: string; estado: string
@@ -210,4 +218,9 @@ export interface Actividad extends Base {
   alcance?: number; interacciones?: number
   duracion?: number
   escenas?: Escena[]; guionId?: string
+  /** Tema y estilo con los que se armó, para no repetirlos. */
+  tema?: string; estilo?: string; orden?: number; ia?: boolean
+  promptImagen?: string; promptVideo?: string
+  /** Pasos marcados de la producción y enlace del video o diseño para revisarlo. */
+  hechos?: string[]; material?: string
 }

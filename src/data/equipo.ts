@@ -9,7 +9,7 @@ const poner = (id: string | undefined, empresaId: string, datos: Partial<Tercero
   return guardar('terceros', { ...(x ?? { id: crypto.randomUUID(), empresaId, creado: new Date().toISOString(), actualizado: '', nombre: '', rol: 'cliente', tipoPersona: 'juridica', tipoId: '31', numeroId: '', responsableIva: 'sin_definir', responsabilidades: ['R-99-PN'] }), ...limpio } as Tercero).id
 }
 export function terceroDePersona(p: Persona): string {
-  const id = poner(p.terceroId, p.empresaId, { nombre: p.nombre, numeroId: p.numeroId, tipoPersona: 'natural', tipoId: '13', rol: 'proveedor', municipio: p.municipio, direccion: p.direccion, correo: p.correo, telefono: p.telefono, responsableIva: 'no' })
+  const id = poner(p.terceroId, p.empresaId, { nombre: p.nombre, numeroId: p.numeroId, tipoPersona: 'natural', tipoId: '13', rol: 'proveedor', municipio: p.municipio, direccion: p.direccion, correo: p.correo || p.correoAcceso, telefono: p.telefono, responsableIva: 'no' })
   if (id !== p.terceroId) guardar('personas', { ...p, terceroId: id })
   return id
 }

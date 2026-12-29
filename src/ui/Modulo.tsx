@@ -7,6 +7,7 @@ import { basicoDe, cuentaDeCobro, informe, periodos, porCobrar, resumen, type Pe
 import { bonosPorCobrar, ganancias } from '../domain/incentivos'
 import { fechaCorta, fechaLarga, hoy, idTexto, pesos, sumarDias } from '../domain/formato'
 import { metricas, nivelCobro, type NivelCobro } from '../domain/ventas'
+import { esFirmable } from '../domain/firmas'
 import { esFutbol } from '../domain/futbol'
 import { abrirFutbol, useFutbol } from '../data/futbol'
 import { guardar, hayNube, nube, useDatos } from '../data/store'
@@ -16,6 +17,7 @@ import { colorApp, LogoApp } from './marca'
 import { FilaCobro, FilaSeguimiento, seguimientosDeHoy, useCliente } from './Ventas'
 import { AbrirApp, ConexionFutbol, MisApps } from './Futbol'
 import { actividadNueva, FilaActividad, useFicha } from './Contenido'
+import { DibujarFirma } from './Firmas'
 import { Salir } from './Cuenta'
 import { abrirNuevo } from './Editor'
 import { aviso, Boton, Campo, Elegir, ir, Municipio, SubirImagen, Texto } from './kit'
@@ -26,13 +28,14 @@ const actual = (p: Persona) => { const l = periodos(p, hoy()); return l.findLast
 const rango = (x: { desde: string; hasta: string }) => `${fechaCorta(x.desde)} a ${fechaCorta(x.hasta)}`
 
 export function InicioEquipo({ crear }: { crear: () => void }) {
-  const { empresa, yo, actividades, clientesApp, apps } = useDatos(), p = yo!, f = hoy(), { abrir, ficha } = useFicha(), per = actual(p)
+  const { empresa, yo, actividades, clientesApp, apps, documentos } = useDatos(), p = yo!, f = hoy(), { abrir, ficha } = useFicha(), per = actual(p)
   const pend = actividades.filter((a) => (a.clase === 'publicacion' && !['publicada', 'programada'].includes(a.estado) && a.fecha <= sumarDias(f, 2)) || (a.clase === 'publicacion' && a.estado === 'programada' && a.fecha < f) || (a.clase === 'reunion' && a.estado === 'agendada' && a.fecha <= sumarDias(f, 7))).sort((a, b) => (a.fecha + (a.hora ?? '')).localeCompare(b.fecha + (b.hora ?? '')))
   const seguir = seguimientosDeHoy(clientesApp), { ver, ficha: fichaCliente } = useCliente()
   const cobrar = clientesApp.map((c) => ({ c, n: nivelCobro(c, f, p.gracia) })).filter((x): x is { c: typeof x.c; n: NivelCobro } => !!x.n && x.n !== 'dia').sort((a, b) => a.c.corte!.localeCompare(b.c.corte!))
   const f2 = useFutbol(), fut = apps.find(esFutbol), escribir = fut && f2.estado === 'conectado' ? f2.resumen?.porEscribir ?? 0 : 0
   const n = (clase: Actividad['clase'], x: Partial<Actividad> = {}) => abrir(actividadNueva(empresa!.id, clase, x))
   return <div className="pagina inicio"><header className="saludo"><div><h1>Hola, {p.nombre.split(' ')[0]}</h1><p className="tenue sin">{fechaLarga(f)}</p></div><Boton v="primario" onClick={crear}><Plus size={18} />Crear documento</Boton></header>
+    {documentos.filter((d) => esFirmable(d) && d.estado === 'emitido' && !d.firmas?.colaborador).map((d) => <section className="bloque contrato-hoy" key={d.id}><h2>Tu contrato está listo para firmar</h2><p>Léelo con calma y fírmalo con el dedo desde aquí.</p><div><Boton v="primario" onClick={() => ir('documento/' + d.id)}>Leer y firmar</Boton></div></section>)}
     {seguir.length || escribir ? <section><h2>Contactar hoy ({seguir.length + escribir})</h2><ul className="filas">{escribir && fut ? <li><button onClick={() => abrirFutbol('embudo.html')}><LogoApp a={fut} t={40} /><span className="f-prin libre"><b>{escribir} {escribir === 1 ? 'mensaje' : 'mensajes'} de venta por enviar</b><small>Interesados de BioFutbol, en su embudo</small></span><ChevronRight size={18} className="tenue" /></button></li> : null}{seguir.slice(0, 4).map((c) => <FilaSeguimiento key={c.id} c={c} ver={ver} />)}</ul>{seguir.length > 4 ? <p className="arriba"><a href="#/ventas">Ver todos</a></p> : null}</section> : null}
     {cobrar.length ? <section><h2>Cobrar ({cobrar.length})</h2><ul className="filas">{cobrar.slice(0, 4).map((x) => <FilaCobro key={x.c.id} c={x.c} n={x.n} ver={ver} />)}</ul>{cobrar.length > 4 ? <p className="arriba"><a href="#/cartera">Ver todos</a></p> : null}</section> : null}
     {pend.length ? <section><h2>Publicaciones y reuniones ({pend.length})</h2><ul className="filas">{pend.slice(0, 5).map((a) => <FilaActividad key={a.id} a={a} abrir={abrir} />)}</ul>{pend.length > 5 ? <p className="arriba"><a href="#/contenido">Ver el calendario</a></p> : null}</section> : null}
@@ -85,7 +88,7 @@ export function PaginaPerfil() {
   const clave = async () => { try { await (await nube()).recuperar(usuario!); aviso('Te enviamos un correo para cambiar la clave.') } catch (e) { aviso((e as Error).message, true) } }
   return <div className="pagina"><h1>Mi perfil</h1><div className="form ancho-form"><section><h2>Mis datos</h2><p className="tenue">{p.nombre}, {idTexto({ tipoId: '13', numeroId: p.numeroId }) || 'sin cédula registrada'}. Si hay un error en el nombre o la cédula, pide que lo corrija el administrador.</p><div className="rejilla"><Campo label="WhatsApp"><Texto type="tel" valor={p.telefono} alCambiar={(telefono) => set({ telefono })} /></Campo><Campo label="Ciudad"><Municipio valor={p.municipio} alCambiar={(municipio) => set({ municipio })} /></Campo><Campo label="Dirección" ancho><Texto valor={p.direccion} alCambiar={(direccion) => set({ direccion })} /></Campo></div></section>
     <section><h2>Dónde recibo mis pagos</h2><div className="rejilla"><Campo label="Banco"><Texto valor={b.banco} alCambiar={(banco) => set({ banco: { ...b, banco } })} /></Campo><Campo label="Tipo"><Elegir valor={b.tipo} alCambiar={(tipo) => set({ banco: { ...b, tipo } })} opciones={[['Ahorros', 'Ahorros'], ['Corriente', 'Corriente'], ['Billetera', 'Nequi, Daviplata u otra']]} /></Campo><Campo label="Número"><Texto inputMode="numeric" valor={b.numero} alCambiar={(numero) => set({ banco: { ...b, numero } })} /></Campo><Campo label="Llave Bre-B (opcional)"><Texto valor={b.llave} alCambiar={(llave) => set({ banco: { ...b, llave } })} /></Campo></div></section>
-    <section><h2>Mi firma</h2><p className="tenue">Sale solo en tus cuentas de cobro.</p><SubirImagen valor={p.firma ?? undefined} texto="Subir firma" alCambiar={(firma) => set({ firma: firma ?? null })} /></section>
+    <section><h2>Mi firma</h2><p className="tenue">Sale solo en tus cuentas de cobro.</p><SubirImagen valor={p.firma ?? undefined} texto="Subir firma" alCambiar={(firma) => set({ firma: firma ?? null })} /><div><DibujarFirma alFirmar={(firma) => set({ firma })} /></div></section>
     <div className="fijo-abajo"><Boton v="primario" onClick={ok}>Guardar mis datos</Boton></div></div>
     <ConexionFutbol />{hayNube ? <section className="bloque"><h2>Mi cuenta</h2><p>Ingresaste como <b>{usuario}</b>.</p><div className="grupo-bot"><Boton onClick={clave}>Cambiar mi clave</Boton><Salir /></div></section> : null}</div>
 }

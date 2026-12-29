@@ -14,7 +14,9 @@ import reglas from '../../firestore.rules?raw'
 import { configNube } from '../data/nube.config'
 import { PagosPorConfirmar } from './Clientes'
 import { Calendario, FilaActividad, useFicha } from './Contenido'
-import { abrirNuevo } from './Editor'
+import { contratosDe, porFirmar } from '../domain/firmas'
+import { enLista } from './Firmas'
+import { abrirNuevo, Estado } from './Editor'
 import { cambiarAccesoFutbol, crearAccesoFutbol, useFutbol } from '../data/futbol'
 import { AccesoFutbol } from './Futbol'
 import { Filas, recientes } from './Inicio'
@@ -95,9 +97,9 @@ function FichaPersona({ inicial, cerrar }: { inicial: Persona; cerrar: () => voi
 const LETRAS: Record<number, string> = { 0.5: 'cero coma cinco', 1: 'uno', 5: 'cinco', 10: 'diez', 15: 'quince', 20: 'veinte' }
 const conLetra = (n: number) => (LETRAS[n] ?? enLetras(n).replace(/ pesos.*$/i, '').toLowerCase())
 export function crearContratoOps(p: Persona) {
-  const m = leer(), e = m.empresas.find((x) => x.id === p.empresaId)!, terceroId = terceroDePersona(p), t = leer().terceros.find((x) => x.id === terceroId)
+  const m = leer(), e = m.empresas.find((x) => x.id === p.empresaId)!, terceroId = terceroDePersona(p), t = leer().terceros.find((x) => x.id === terceroId), marcas = m.apps.filter((a) => a.empresaId === e.id).map((a) => a.nombre)
   const d = legalDesde(plantilla('ops')!, nuevoDocumento(e, 'legal'), undefined, t)
-  abrirNuevo({ ...d, campos: { ...d.campos, inicio: p.inicio, etapa: `${conLetra(p.diasEtapa)} (${p.diasEtapa}) días calendario`, honorarios: String(p.basico), pct_nuevo: `${conLetra(p.pctNuevo)} por ciento (${p.pctNuevo}%)`, pct_alto: clausulaAlta(p, conLetra), pct_recaudo: `${conLetra(p.pctRecaudo)} por ciento (${numero(p.pctRecaudo)}%)`, pct_tarde: `${conLetra(p.pctTarde ?? p.pctRecaudo)} por ciento (${numero(p.pctTarde ?? p.pctRecaudo)}%)`, gracia: `${conLetra(p.gracia)} (${p.gracia}) días calendario`, incentivos: clausula(p.incentivos?.at(-1)?.activo ? p.incentivos.at(-1) : undefined, p.gracia) } })
+  abrirNuevo({ ...d, campos: { ...d.campos, ...(marcas.length ? { marcas: enLista(marcas) } : {}), inicio: p.inicio, etapa: `${conLetra(p.diasEtapa)} (${p.diasEtapa}) días calendario`, honorarios: String(p.basico), pct_nuevo: `${conLetra(p.pctNuevo)} por ciento (${p.pctNuevo}%)`, pct_alto: clausulaAlta(p, conLetra), pct_recaudo: `${conLetra(p.pctRecaudo)} por ciento (${numero(p.pctRecaudo)}%)`, pct_tarde: `${conLetra(p.pctTarde ?? p.pctRecaudo)} por ciento (${numero(p.pctTarde ?? p.pctRecaudo)}%)`, gracia: `${conLetra(p.gracia)} (${p.gracia}) días calendario`, incentivos: clausula(p.incentivos?.at(-1)?.activo ? p.incentivos.at(-1) : undefined, p.gracia) } })
 }
 
 const claveNueva = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(12)); return [...r].map((x, i) => (i && i % 4 === 0 ? '-' : '') + a[x % a.length]).join('') }
@@ -137,10 +139,11 @@ export function PaginaEquipo() {
 export function PaginaPersona({ id }: { id: string }) {
   const { personas, actividades, documentos } = useDatos(), p = personas.find((x) => x.id === id), [editar, setEditar] = useState(false), { abrir, ficha } = useFicha()
   if (!p) return <div className="pagina"><h1>Esta persona no existe</h1><Boton onClick={() => ir('equipo')}>Volver</Boton></div>
-  const revisar = actividades.filter((a) => a.encargado === p.id && a.estado === 'revision').sort((a, b) => a.fecha.localeCompare(b.fecha)), firmar = documentos.filter((d) => d.encargado === p.id && d.tipo === 'legal' && d.estado === 'emitido' && !d.firmado)
+  const revisar = actividades.filter((a) => a.encargado === p.id && a.estado === 'revision').sort((a, b) => a.fecha.localeCompare(b.fecha)), firmar = documentos.filter((d) => d.encargado === p.id && d.plantilla !== 'ops' && !d.emisor && porFirmar(d)), suyos = recientes(contratosDe(documentos, p))
   return <div className="pagina ancha"><header className="saludo"><div><h1>{p.nombre}</h1><p className="tenue sin">{[p.cargo, idTexto({ tipoId: '13', numeroId: p.numeroId }), p.telefono].filter(Boolean).join(' · ')}</p></div></header><AvisoReglas />
     <div className="grupo-bot"><Boton v="primario" onClick={() => crearContratoOps(p)}><ScrollText size={17} />Crear contrato</Boton><Boton onClick={() => { mirarComo(p.id); ir('') }}><Eye size={17} />Ver su módulo</Boton><Boton onClick={() => setEditar(true)}><Pencil size={17} />Editar datos y condiciones</Boton></div>
     <Acceso p={p} /><AccesoFutbol key={p.uid} p={p} /><PagosPorConfirmar de={p.id} />
+    {suyos.length ? <section><h2>Su contrato</h2><ul className="filas">{suyos.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}><span className="f-prin"><b>{d.numero ?? 'Borrador'}</b><small>{d.titulo}</small></span><Estado d={d} /></a></li>)}</ul></section> : null}
     {firmar.length ? <section><h2>Contratos por firmar</h2><ul className="filas">{firmar.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}><span className="f-prin"><b>{d.titulo}</b><small>{d.numero}, {d.terceroSnap?.nombre}</small></span></a></li>)}</ul></section> : null}
     {revisar.length ? <section><h2>Publicaciones por aprobar</h2><ul className="filas">{revisar.map((a) => <FilaActividad key={a.id} a={a} abrir={abrir} />)}</ul></section> : null}
     <ProgramaBonos p={p} /><section><h2>Comisiones</h2><Comisiones p={p} /></section><section><h2>Cuentas de cobro</h2><CuentasDeCobro p={p} /></section><section><h2>Calendario de redes</h2><Calendario de={p.id} /></section>

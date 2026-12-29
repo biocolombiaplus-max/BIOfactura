@@ -1,10 +1,11 @@
 import { Document, Page, Text, View } from '@react-pdf/renderer'
-import type { Documento, Empresa, Tercero } from '../domain/types'
+import type { Documento, Empresa, FirmaTrazo, Tercero } from '../domain/types'
 import { type Bloque, componer, esClausulado, ordinal, plantilla, preciosOcultos, variables } from '../domain/plantillas'
 import { conEntrega } from '../domain/entrega'
 import { conEstado } from '../domain/estado'
 import { fechaLarga, idTexto, nombreVisible } from '../domain/formato'
-import { Encabezado, Firma, GRIS, Pie, s } from './base'
+import { codigoCorto, cuandoTexto, firmasValidas } from '../domain/firmas'
+import { Encabezado, Firma, GRIS, LINEA, Pie, s } from './base'
 import { TablaItems } from './Comercial'
 
 // La puntuación viaja con la negrita: separada, el PDF la parte con un guion al final del renglón.
@@ -12,7 +13,17 @@ const Rico = ({ t }: { t: string }) => <>{t.split(/(\*\*[^*]+\*\*[,.;:]?)/).filt
 
 const GAR = { fontFamily: 'Garamond', fontSize: 11.6, lineHeight: 1.36 }
 
-export function Legal({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
+/** Quién firmó, cuándo y sobre cuál texto. */
+function Constancia({ l, huella, color }: { l: FirmaTrazo[]; huella: string; color: string }) {
+  return <View wrap={false} style={{ marginTop: 18, borderWidth: 0.8, borderColor: LINEA, borderRadius: 4, paddingVertical: 9, paddingHorizontal: 12 }}>
+    <Text style={{ fontWeight: 600, fontSize: 9.4, color, marginBottom: 5 }}>Constancia de firma electrónica</Text>
+    {l.map((x) => <View key={x.nombre + x.cuando} style={{ marginBottom: 5 }}><Text><Text style={{ fontWeight: 600 }}>{x.nombre}</Text>, {x.documento}. Firmó el {cuandoTexto(x.cuando)} (hora de Colombia), {x.medio === 'cuenta' ? `desde su cuenta ${x.cuenta ?? ''}`.trim() : 'en pantalla, de manera presencial'}.</Text><Text style={{ color: GRIS }}>Declaró: {x.acepta.join(' ')}</Text></View>)}
+    <Text style={{ color: GRIS }}>Código del texto firmado: {codigoCorto(huella)}. Si el texto cambia, el código cambia y las firmas dejan de aparecer.</Text>
+  </View>
+}
+
+export function Legal({ d, e, t, huella }: { d: Documento; e: Empresa; t: Tercero; huella?: string }) {
+  const fir = huella ? firmasValidas(d, huella) : undefined, hechas = fir ? [fir.empresa, fir.colaborador].filter((x) => !!x) : []
   const p = plantilla(d.plantilla), v = variables(d, e, t), bloques = conEntrega(conEstado(componer(d.cuerpo ?? '', v), d), d), claus = esClausulado(d.plantilla)
   const num = new Map<number, number>()
   bloques.forEach((b, i) => { if (b.tipo === 'titulo') num.set(i, num.size) })
@@ -40,10 +51,11 @@ export function Legal({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
       <View wrap={false}>
         <View style={GAR}>{bloques.slice(corte).map((b, i) => pintar(b, i + corte))}</View>
       <View style={[s.fila, { gap: 40, marginTop: d.marca ? 12 : 26 }]}>
-        {p?.firmas !== 'tercero' ? <Firma nombre={e.representante || e.nombre} linea2={e.cedulaRepresentante ? 'C.C. ' + idTexto({ tipoId: '13', numeroId: e.cedulaRepresentante }, false) : undefined} linea3={nombreVisible(e)} rol={p?.partes?.[0] ?? (e.tipoPersona === 'natural' ? 'Propietario' : 'Representante legal')} imagen={d.sinFirma ? undefined : e.firma} alto={46} /> : null}
-        {p?.firmas !== 'empresa' ? <Firma nombre={v.firmante} linea2={v.firmante_id ? `Documento: ${v.firmante_id}` : undefined} linea3={natural ? undefined : t.nombre} rol={p?.partes?.[1] ?? 'Titular o representante'} alto={46} /> : <View style={{ flex: 1 }} />}
+        {p?.firmas !== 'tercero' ? <Firma nombre={e.representante || e.nombre} linea2={e.cedulaRepresentante ? 'C.C. ' + idTexto({ tipoId: '13', numeroId: e.cedulaRepresentante }, false) : undefined} linea3={nombreVisible(e)} rol={p?.partes?.[0] ?? (e.tipoPersona === 'natural' ? 'Propietario' : 'Representante legal')} imagen={fir ? fir.empresa?.trazo : d.sinFirma ? undefined : e.firma} alto={46} /> : null}
+        {p?.firmas !== 'empresa' ? <Firma nombre={v.firmante} linea2={v.firmante_id ? `Documento: ${v.firmante_id}` : undefined} linea3={natural ? undefined : t.nombre} rol={p?.partes?.[1] ?? 'Titular o representante'} imagen={fir?.colaborador?.trazo} alto={46} /> : <View style={{ flex: 1 }} />}
       </View>
       </View>
+      {hechas.length ? <Constancia l={hechas} huella={huella!} color={e.colorPrimario} /> : null}
       </View>
       <Pie e={e} />
     </Page>

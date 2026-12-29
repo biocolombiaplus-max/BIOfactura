@@ -95,6 +95,8 @@ export interface Documento extends Base {
   marca?: { nombre: string; publico?: string; logo?: string; color: string; color2: string }
   /** Documento de una persona del equipo que el dueño ya firmó o pagó: ella no lo puede cambiar. */
   firmado?: boolean
+  /** Firmas hechas con el dedo en el contrato de una persona del equipo. La de la empresa va al final y lo cierra. */
+  firmas?: { colaborador?: FirmaTrazo; empresa?: FirmaTrazo }
   /** Cuenta de cobro que una persona del equipo le hace a la empresa, y el periodo que cobra (fecha de inicio). */
   emisor?: string
   periodo?: string
@@ -139,6 +141,9 @@ export interface Documento extends Base {
 }
 
 /** Persona del equipo por prestación de servicios. */
+/** Trazo y su constancia. `huella` es el código del texto que se firmó: si el texto cambia, la firma deja de valer. */
+export interface FirmaTrazo { nombre: string; documento: string; trazo: string; cuando: string; huella: string; medio: 'cuenta' | 'presencial'; cuenta?: string; acepta: string[] }
+
 export interface Persona extends Base {
   nombre: string; numeroId: string; municipio?: string; direccion?: string; correo?: string; telefono?: string
   cargo: string
@@ -163,6 +168,8 @@ export interface Persona extends Base {
   futbolPase?: boolean
   /** Periodos ya pagados (fecha de inicio). */
   pagados?: string[]
+  /** Contrato que el dueño le envió a firmar y el código de su texto. Ella no puede cambiar este dato. */
+  contrato?: { id: string; huella: string }
   /** Bonos por meta. Cada cambio agrega una versión desde un periodo; los periodos cerrados conservan la suya. */
   incentivos?: Incentivos[]
 }

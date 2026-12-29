@@ -1,3 +1,4 @@
+import { DibujarFirma } from './Firmas'
 import { useEffect, useRef, useState } from 'react'
 import { Check, Circle, Download, Upload } from 'lucide-react'
 import type { Cuenta, Empresa, Resolucion } from '../domain/types'
@@ -34,7 +35,7 @@ export function FormEmpresa({ nueva }: { nueva?: boolean }) {
     </div></section>
     <section><h2>Imagen</h2><div className="rejilla">
       <div className="campo ancho"><span>Logo</span><SubirImagen valor={e.logo} texto="Subir logo" max={1200} alCambiar={(logo) => set({ logo })} /></div>
-      <div className="campo ancho"><span>Firma escaneada, con fondo blanco o transparente</span><SubirImagen valor={e.firma ?? undefined} texto="Subir firma" alCambiar={(firma) => set({ firma: firma ?? null })} /></div>
+      <div className="campo ancho"><span>Firma escaneada, con fondo blanco o transparente</span><SubirImagen valor={e.firma ?? undefined} texto="Subir firma" alCambiar={(firma) => set({ firma: firma ?? null })} /><div><DibujarFirma alFirmar={(firma) => set({ firma })} /></div></div>
       <Campo label="Color principal"><input type="color" value={e.colorPrimario} onChange={(x) => set({ colorPrimario: x.target.value })} /></Campo>
       <Campo label="Color de acento"><input type="color" value={e.colorAcento} onChange={(x) => set({ colorAcento: x.target.value })} /></Campo>
     </div></section>

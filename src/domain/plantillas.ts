@@ -219,7 +219,10 @@ ${terminacion}
 ${cierre}` },
 
   { id: 'ops', nombre: 'Contrato de prestación de servicios (OPS)', grupo: 'Contratos', ayuda: 'Para tu equipo, con comisiones y sin vínculo laboral', firmas: 'ambas', partes: ['EL CONTRATANTE', 'EL CONTRATISTA'],
-    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de cada mes', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'diez por ciento (10%)'), L('pct_alto', 'Comisión en meses de más ventas', 'no se pacta un porcentaje mayor.'), f('pct_recaudo', 'Comisión por recaudo puntual', 'uno por ciento (1%)'), f('pct_tarde', 'Comisión por recaudo después del corte', 'cero coma cinco por ciento (0,5%)'), f('gracia', 'Días de gracia después del corte', 'ocho (8) días calendario'), L('incentivos', 'Bonos por cumplimiento', 'No se pactan bonos adicionales.'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf, ciu],
+    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de cada mes', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'diez por ciento (10%)'), L('pct_alto', 'Comisión en meses de más ventas', 'no se pacta un porcentaje mayor.'), f('pct_recaudo', 'Comisión por recaudo puntual', 'uno por ciento (1%)'), f('pct_tarde', 'Comisión por recaudo después del corte', 'cero coma cinco por ciento (0,5%)'), f('gracia', 'Días de gracia después del corte', 'ocho (8) días calendario'), L('incentivos', 'Bonos por cumplimiento', 'No se pactan bonos adicionales.'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf,
+      L('marcas', 'Marcas en las que puede salir su imagen', 'BioFutbol, BioSOS, BIOadjudica, Biosoft, BIOAuditoría, BioAgente, BioDentis, BIOfinanzas, BioRX, BiOptica, Bio Contador y BIOMarketing'),
+      L('vigencia_imagen', 'Cuánto tiempo se puede usar su imagen', 'durante todo el tiempo en que EL CONTRATANTE conserve, use o promueva esas marcas, productos o servicios, sin límite de número de publicaciones y sin exceder el término máximo de protección legal de las piezas'),
+      f('sancion', 'Cláusula penal por divulgar información', 'tres (3) veces los honorarios mensuales'), ciu],
     cuerpo: `${comparecen('EL CONTRATANTE', 'EL CONTRATISTA')}
 ## Objeto
 EL CONTRATISTA prestará a EL CONTRATANTE, de forma independiente y con autonomía técnica y administrativa, los siguientes servicios: {{objeto}}.
@@ -227,10 +230,11 @@ EL CONTRATISTA prestará a EL CONTRATANTE, de forma independiente y con autonom�
 - Atender interesados, presentar las aplicaciones y elaborar cotizaciones, contratos y convenios con los modelos aprobados.
 - Hacer seguimiento a los clientes a su cargo, recordar sus fechas de pago y reportar los pagos recibidos.
 - Proponer y ejecutar el calendario de contenidos de Facebook, Instagram y TikTok, con sus guiones y piezas.
+- Crear, grabar y editar contenido para redes, con su imagen y su voz, en los términos de este contrato.
 - Coordinar reuniones de presentación y capacitación con los clientes.
 - Registrar los resultados en la plataforma de EL CONTRATANTE.
 ## Autonomía
-EL CONTRATISTA define cómo, cuándo y dónde presta el servicio. No cumple horario, no está sujeto a subordinación y puede prestar servicios a otras personas, siempre que respete la confidencialidad y no use la información de EL CONTRATANTE para competir con sus aplicaciones. Las fechas de entrega acordadas y las reuniones con clientes son compromisos de resultado, no un horario de trabajo.
+EL CONTRATISTA define cómo, cuándo y dónde presta el servicio. No cumple horario, no está sujeto a subordinación y puede prestar servicios a otras personas, siempre que respete la confidencialidad y no use la información de EL CONTRATANTE para competir con sus aplicaciones. Las fechas de entrega acordadas y las reuniones con clientes son compromisos de resultado, no un horario de trabajo. Los guiones, prompts, calendarios y manuales de marca son insumos y criterios de calidad de las piezas; no fijan el horario, el lugar ni el modo de trabajo.
 ## Duración y etapa inicial
 El contrato inicia el {{inicio}} y dura {{plazo}}. Los primeros {{etapa}} son una etapa inicial de evaluación comercial de los resultados. Durante esa etapa cualquiera de las partes puede terminar el contrato con aviso escrito, sin indemnización, y se pagará lo ejecutado. Esta etapa no es un periodo de prueba laboral.
 ## Honorarios mensuales
@@ -248,19 +252,70 @@ Terminada la etapa inicial, EL CONTRATISTA recibe estas comisiones, además de l
 ## Forma de pago
 EL CONTRATISTA presentará una cuenta de cobro por cada periodo, con el informe de actividades que genera la plataforma y los soportes que exija la ley. EL CONTRATANTE la pagará dentro de {{pago}} después de aprobarla, previas las retenciones que correspondan.
 ## Naturaleza del contrato
-Este contrato es civil. No existe relación laboral entre las partes, por lo que no se causan salarios, prestaciones sociales, vacaciones ni indemnizaciones laborales. EL CONTRATISTA asume los gastos y medios propios de su actividad.
+Este contrato es civil. No existe relación laboral entre las partes, por lo que no se causan salarios, prestaciones sociales, vacaciones ni indemnizaciones laborales. EL CONTRATISTA asume los gastos y medios propios de su actividad. Las partes se obligan a ejecutar el contrato con la autonomía aquí pactada.
 ## Seguridad social y tributos
 EL CONTRATISTA se afilia y paga su seguridad social como trabajador independiente, sobre la base que ordene la ley, y entrega el soporte cuando la norma lo exija. También responde por sus obligaciones tributarias.
 ## Accesos y seguridad
 EL CONTRATANTE entregará usuarios personales. EL CONTRATISTA no compartirá sus claves, no descargará bases de datos sin autorización y avisará de inmediato cualquier incidente. Al terminar el contrato se retiran los accesos y EL CONTRATISTA devuelve la información, las cuentas y el material.
-${confid}
-${datos}
-EL CONTRATISTA actuará como encargado del tratamiento y seguirá las instrucciones de EL CONTRATANTE. Los datos y las imágenes de niñas, niños y adolescentes tienen protección especial: solo se usarán con autorización escrita de su representante legal, para la finalidad autorizada y nunca en publicidad sin esa autorización.
+## Creación de contenido
+EL CONTRATISTA creará piezas en formato de creador de contenido (UGC): videos, fotografías, locuciones, textos y transmisiones. Sobre cada pieza garantiza que:
+- Es original, o usa música, imágenes y material de terceros con licencia para uso comercial.
+- Toda otra persona identificable que aparezca firmó antes su autorización escrita.
+- No muestra pacientes, historias clínicas, resultados, documentos, claves ni pantallas con datos reales de clientes.
+- Si se apoya en inteligencia artificial, fue revisada y no presenta como real algo que no lo es.
+## Autorización de uso de imagen y voz
+EL CONTRATISTA declara ser mayor de edad y, de manera **previa, libre, expresa e informada**, autoriza a EL CONTRATANTE a grabar, fijar, editar, reproducir, publicar, distribuir y comunicar al público su nombre, imagen, voz e interpretación, contenidos en las fotografías, videos y audios hechos en desarrollo de este contrato, así:
+- **Finalidad:** publicidad, promoción, venta, capacitación y comunicación institucional de {{empresa}} y de sus marcas {{marcas}}, y de las que las reemplacen o amplíen dentro de sus líneas de salud, deporte, software, gestión empresarial y mercadeo.
+- **Medios:** Facebook, Instagram, TikTok, YouTube, WhatsApp, LinkedIn, X y las demás redes sociales; anuncios pagados; sitios web, aplicaciones y tiendas de aplicaciones; correo, presentaciones, material impreso, eventos, radio y televisión.
+- **Territorio:** Colombia y los demás países, por el alcance mundial de internet.
+- **Ediciones:** se pueden recortar, subtitular, traducir, musicalizar, combinar y adaptar las piezas, sin cambiar el sentido de lo dicho.
+- **Límites:** no se autoriza el uso en contenido sexual, político, religioso, ilícito o que afecte su dignidad, ni la venta de su imagen para promover marcas de terceros. Crear una copia digital de su rostro o de su voz con inteligencia artificial exige otra autorización escrita.
+## Duración de la autorización
+La autorización rige desde la firma, durante el contrato y después de su terminación por cualquier causa, {{vigencia_imagen}}. La terminación del contrato no obliga a EL CONTRATANTE a retirar, borrar ni dejar de publicar las piezas ya hechas.
+## Sin regalías ni pagos adicionales
+Los honorarios, comisiones y bonos pactados remuneran de forma completa la creación de las piezas, la cesión de derechos y la autorización de imagen y voz. En consecuencia, no se causan regalías, licencias, renovaciones, participación por vistas, seguidores, ventas o monetización, ni pagos por repetir, pautar o seguir usando las piezas durante el contrato o después de él. Se exceptúan únicamente los derechos de remuneración que la ley declare irrenunciables.
+## Derechos sobre la propia imagen
+Esta autorización no es una renuncia al derecho fundamental a la propia imagen. Mientras el uso se mantenga dentro de lo autorizado, el cambio de opinión o el fin del contrato no obligan a retirar las piezas. EL CONTRATISTA podrá pedir por escrito el retiro de una pieza determinada si su uso excede lo autorizado o si demuestra una afectación real a su dignidad, honra, intimidad o seguridad. EL CONTRATANTE responderá dentro de los diez (10) días hábiles siguientes y, si procede, la retirará de sus canales dentro de los treinta (30) días calendario siguientes. El retiro rige hacia el futuro, no causa pagos ni devoluciones y no cubre lo que terceros hayan copiado o compartido.
 ## Propiedad intelectual
-EL CONTRATISTA cede a EL CONTRATANTE los derechos patrimoniales sobre los guiones, textos, imágenes, videos y demás piezas que cree en ejecución de este contrato, para cualquier medio y territorio y por el término máximo de protección legal. El pago de los honorarios y comisiones incluye esta cesión. EL CONTRATISTA conserva sus derechos morales. Las cuentas de redes sociales y las bases de clientes son de EL CONTRATANTE.
+Conforme a los artículos 20 y 183 de la Ley 23 de 1982 y a la Decisión Andina 351 de 1993, EL CONTRATISTA **cede de forma total y exclusiva** a EL CONTRATANTE los derechos patrimoniales de autor y conexos sobre los guiones, textos, diseños, fotografías, audios, videos y demás piezas creadas en ejecución de este contrato, incluidos sus archivos editables.
+- **Modalidades:** reproducción, comunicación pública, puesta a disposición en internet, distribución, transformación, traducción, sincronización y uso publicitario, en los medios señalados en la autorización de imagen.
+- **Tiempo y territorio:** por el término máximo de protección legal y para todo el mundo.
+- **Derechos morales:** los conserva EL CONTRATISTA, quien acepta que las piezas se publiquen sin mencionar su nombre, como es usual en publicidad.
+Las cuentas de redes sociales, los seguidores, las bases de clientes, los prompts y los manuales de marca son de EL CONTRATANTE. EL CONTRATISTA entrega las cuentas y los archivos al terminar el contrato.
+## Publicidad responsable
+EL CONTRATISTA no hará afirmaciones engañosas ni que no se puedan comprobar, no inventará cifras o testimonios y no prometerá resultados de salud, conforme a la Ley 1480 de 2011. Si publica sobre las marcas en sus cuentas personales, indicará de forma visible que existe una relación comercial, por ejemplo con la etiqueta #publicidad.
+## Confidencialidad
+Es confidencial toda información comercial, técnica, financiera o personal de EL CONTRATANTE, de sus clientes y de los usuarios de sus aplicaciones, sin importar cómo se conozca. Incluye listas y datos de clientes, precios, costos, contratos, cartera, estrategias, campañas, guiones, prompts, claves, código y funciones no publicadas. EL CONTRATISTA se obliga a:
+- Usarla solo para prestar el servicio.
+- No divulgarla, venderla, copiarla, fotografiarla ni compartirla con terceros, por ningún medio y para ningún otro fin.
+- No usarla en beneficio propio ni de otra persona o empresa.
+- No ingresarla con datos personales en herramientas de inteligencia artificial o servicios no autorizados.
+- Devolverla y borrarla de sus equipos dentro de los cinco (5) días hábiles siguientes a la terminación.
+La reserva rige durante el contrato y {{confidencialidad}} más. Para los secretos empresariales se mantiene mientras conserven ese carácter, y para los datos personales, sin límite de tiempo. No cubre la información pública, ni impide responder a una autoridad, denunciar un delito o reclamar un derecho propio.
+## Datos personales de clientes y usuarios
+EL CONTRATISTA tratará esos datos por cuenta de EL CONTRATANTE, solo según sus instrucciones y conforme a la Ley 1581 de 2012 y al Decreto 1074 de 2015.
+- Avisará cualquier pérdida, acceso indebido o filtración dentro de las veinticuatro (24) horas siguientes a conocerla.
+- Los datos de salud son sensibles: no se consultan, comparten ni publican sin autorización expresa del titular.
+- Los datos y las imágenes de niñas, niños y adolescentes solo se usan con autorización escrita de su representante legal, para la finalidad autorizada y respetando su interés superior.
+## Datos personales de EL CONTRATISTA
+EL CONTRATISTA autoriza a EL CONTRATANTE a tratar sus datos de identificación, contacto, pago, imagen, voz y firma para celebrar y ejecutar este contrato, pagar, cumplir obligaciones legales y realizar los usos de imagen autorizados. Se le informó que no está obligado a autorizar el tratamiento de datos sensibles. Puede conocer, actualizar, rectificar y pedir prueba de esta autorización, solicitar la supresión o revocarla cuando no exista un deber legal o contractual de conservar los datos, y acudir a la Superintendencia de Industria y Comercio. El canal de atención es {{empresa_correo}}.
+## Incumplimiento de la confidencialidad y sanciones
+Si hay indicios de divulgación o uso indebido de información, EL CONTRATANTE podrá suspender los accesos de inmediato y comunicará por escrito los hechos y las pruebas a EL CONTRATISTA, quien tendrá tres (3) días hábiles para responder. **Si el incumplimiento se comprueba:**
+- El contrato termina de inmediato, con justa causa, sin preaviso ni indemnización a favor de EL CONTRATISTA.
+- EL CONTRATISTA pagará, a título de cláusula penal, {{sancion}}, sin perjuicio del cumplimiento de sus obligaciones y de la indemnización de los perjuicios mayores que se demuestren.
+- EL CONTRATANTE podrá iniciar las acciones civiles, administrativas y penales que correspondan, entre ellas las previstas en la Ley 1581 de 2012, la Ley 256 de 1996 sobre competencia desleal, la Decisión Andina 486 de 2000 sobre secretos empresariales y los artículos 269A, 269F y 308 del Código Penal, según los hechos.
+Los honorarios y las comisiones ya causados se pagan en todo caso. La cláusula penal se cobra por separado.
 ## Terminación
-El contrato termina por vencimiento del plazo, por mutuo acuerdo, por aviso escrito de cualquiera de las partes con {{preaviso}} de anticipación, o de inmediato por incumplimiento grave, violación de la confidencialidad o uso indebido de datos o dineros. En todos los casos se pagan los honorarios y las comisiones causados hasta esa fecha.
-${cierre}` },
+El contrato termina por vencimiento del plazo, por mutuo acuerdo, por aviso escrito de cualquiera de las partes con {{preaviso}} de anticipación, o de inmediato por incumplimiento grave o uso indebido de datos o dineros. Se pagan los honorarios y las comisiones causados hasta esa fecha. Después de la terminación siguen vigentes la cesión de derechos, la autorización de imagen y voz, la confidencialidad, la protección de datos y sus sanciones.
+## Solución de controversias
+Las diferencias se resolverán primero por arreglo directo, dentro de los quince (15) días hábiles siguientes al reclamo escrito. Si no hay acuerdo, las partes acudirán a conciliación ante un centro autorizado en {{ciudad}} y, agotada esta, a la justicia colombiana.
+## Notificaciones
+Las comunicaciones se enviarán a: **{{empresa}}**, {{empresa_correo}}, {{empresa_telefono}}; y **{{tercero}}**, {{tercero_correo}}, {{tercero_telefono}}.
+## Acuerdo completo
+Este documento reúne todo lo acordado y reemplaza los acuerdos anteriores sobre el mismo objeto. Solo se modifica por escrito firmado por las dos partes. Si una cláusula resulta inválida, las demás conservan su efecto.
+## Firma electrónica
+Conforme al artículo 7 de la Ley 527 de 1999 y al Decreto 2364 de 2012, compilado en el Decreto 1074 de 2015, las partes acuerdan como mecanismo de firma el trazo hecho con el dedo sobre la pantalla en la plataforma de EL CONTRATANTE, y le reconocen el mismo efecto de la firma manuscrita. La plataforma registra quién firmó, la fecha, la hora y un código que cambia si se altera el texto. Cada parte recibe copia. El contrato también puede firmarse a mano.
+EL CONTRATISTA declara que leyó el contrato completo, que pudo hacer preguntas y consultar a un abogado, y que firma de manera voluntaria. Se firma en {{ciudad}}, el {{fecha}}.` },
 
   { id: 'app', nombre: 'Contrato de uso de app por suscripción', grupo: 'Contratos', ayuda: 'Para clientes de BioFutbol y tus otras apps', firmas: 'ambas', partes: ['EL PROVEEDOR', 'EL CLIENTE'],
     campos: [f('app', 'App'), L('descripcion', 'Qué hace la app'), f('plan', 'Plan contratado'), f('valor', 'Implementación, pago único', '', 'valor'), f('mensual', 'Valor mensual', '', 'valor'), f('corte', 'Fecha de corte', 'el día cinco (5) de cada mes'), f('mora', 'Días de mora para suspender', 'cinco (5) días calendario'), f('plazo', 'Duración', 'un (1) año, prorrogable por periodos iguales'), f('soporte', 'Canal y horario de soporte', 'WhatsApp, de lunes a viernes en horario hábil'), f('preaviso', 'Preaviso para terminar', 'treinta (30) días calendario'), ...firm, ciu],
@@ -594,7 +649,7 @@ export function componer(cuerpo: string, v: Record<string, string>): Bloque[] {
 }
 export const pendientes = (cuerpo: string, v: Record<string, string>) => [...new Set([...cuerpo.matchAll(/\{\{(\w+)\}\}/g)].map((m) => m[1]).filter((k) => k !== 'tabla' && !v[k]?.trim()))]
 
-const ORD = ['Primera', 'Segunda', 'Tercera', 'Cuarta', 'Quinta', 'Sexta', 'Séptima', 'Octava', 'Novena', 'Décima', 'Undécima', 'Duodécima', 'Decimotercera', 'Decimocuarta', 'Decimoquinta', 'Decimosexta', 'Decimoséptima', 'Decimoctava', 'Decimonovena', 'Vigésima', 'Vigesimoprimera', 'Vigesimosegunda', 'Vigesimotercera', 'Vigesimocuarta', 'Vigesimoquinta']
+const ORD = ['Primera', 'Segunda', 'Tercera', 'Cuarta', 'Quinta', 'Sexta', 'Séptima', 'Octava', 'Novena', 'Décima', 'Undécima', 'Duodécima', 'Decimotercera', 'Decimocuarta', 'Decimoquinta', 'Decimosexta', 'Decimoséptima', 'Decimoctava', 'Decimonovena', 'Vigésima', 'Vigesimoprimera', 'Vigesimosegunda', 'Vigesimotercera', 'Vigesimocuarta', 'Vigesimoquinta', 'Vigesimosexta', 'Vigesimoséptima', 'Vigesimoctava', 'Vigesimonovena', 'Trigésima', 'Trigésima primera', 'Trigésima segunda', 'Trigésima tercera', 'Trigésima cuarta', 'Trigésima quinta']
 export const ordinal = (i: number) => ORD[i] ?? `Cláusula ${i + 1}`
 export const esClausulado = (id?: string) => ['Contratos', 'Convenios y acuerdos'].includes(plantilla(id)?.grupo ?? '')
 

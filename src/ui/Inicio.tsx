@@ -6,6 +6,7 @@ import { r2, saldo, valorDoc } from '../domain/calculo'
 import { colorDoc, META, nombreDoc, nuevoDocumento } from '../domain/documentos'
 import { APP, espacioDoc, type Espacio } from '../domain/espacios'
 import { fechaCorta, fechaLarga, hoy, pesos, sumarDias } from '../domain/formato'
+import { porFirmar } from '../domain/firmas'
 import { esFutbol } from '../domain/futbol'
 import { metricas } from '../domain/ventas'
 import { abrirFutbol, useFutbol } from '../data/futbol'
@@ -60,7 +61,7 @@ function TarjetaNegocio({ de, ruta, datos, children }: { de: Negocio; ruta: stri
 
 export function InicioCentral() {
   const { empresa, apps, personas, actividades, documentos } = useDatos(), bio = useBio(), m = useApps(), fut = useFutbol(), r = fut.estado === 'conectado' ? fut.resumen : undefined, h = new Date().getHours()
-  const publicar = actividades.filter((a) => a.encargado && a.estado === 'revision').length, firmar = documentos.filter((d) => d.encargado && !d.firmado && d.estado === 'emitido' && (d.emisor || d.tipo === 'legal')).length
+  const publicar = actividades.filter((a) => a.encargado && a.estado === 'revision').length, firmar = documentos.filter(porFirmar).length
   const f = hoy(), sinContenido = apps.filter((a) => a.redes?.activa && !actividades.some((x) => x.clase === 'publicacion' && x.appId === a.id && x.fecha >= f && x.fecha <= sumarDias(f, 6)))
   const l: Pendiente[] = []
   if (bio.vencido.length) l.push(['bio', Bell, cuantos(bio.vencido.length, 'factura vencida', 'facturas vencidas'), () => ir('bio')])

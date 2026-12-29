@@ -2,7 +2,10 @@ import { describe, expect, it } from 'vitest'
 import type { ClienteApp, Documento, Empresa, PagoApp, Persona } from './types'
 import { totales } from './calculo'
 import { nuevoDocumento, numeracionInicial } from './documentos'
-import { biofutbol, camposApp, comision, cuentaDeCobro, empresaPublica, finEtapa, iniciales, periodos, personaNueva, productoPublico, resumen, valorPlan } from './equipo'
+import { camposApp, comision, cuentaDeCobro, empresaPublica, finEtapa, iniciales, periodos, personaNueva, productoPublico, resumen, valorPlan } from './equipo'
+import { appDe, CATALOGO, marcaDe, modeloDe } from './catalogoApps'
+import { avance, bonosPorCobrar, clausula, conIncentivos, equivale, primerPago, recomendado, simular } from './incentivos'
+import { avanzarA, contactado, etapaDe, mensajeCobro, mensajeVenta, metricas, mover, nivelCobro, PASOS } from './ventas'
 import { escribir, FORMULAS } from './guiones'
 import { sumarMes } from './formato'
 
@@ -44,9 +47,72 @@ describe('equipo', () => {
     expect(nuevoDocumento(empresaPublica(e), 'cotizacion').tipo).toBe('cotizacion')
   })
   it('calcula el plan de BioFutbol y llena el contrato', () => {
-    const a = biofutbol('e'); expect(valorPlan(a, 'hasta100', 80)).toEqual({ implementacion: 350000, mensual: 200000 })
+    const a = appDe(CATALOGO[0], 'e'); expect(valorPlan(a, 'hasta100', 80)).toEqual({ implementacion: 350000, mensual: 200000 })
     expect(camposApp(a, { planId: 'hasta100', unidades: 80, implementacion: 350000, mensual: 200000, corte: '2027-02-05' } as ClienteApp)).toMatchObject({ plan: 'Hasta 100 socios (80 socios al firmar)', mensual: '200000', corte: 'el día 5 de cada mes' })
     expect(iniciales('Ana María Pérez Gil')).toBe('AP'); expect(iniciales('Ana Gil')).toBe('AG')
   })
   it('todos los guiones salen completos', () => { for (const f of FORMULAS) { const g = escribir(f.id, { tema: 'T', publico: 'p', problema: '¿q?', beneficio: 'b', accion: 'a.' }); expect(g.escenas.length).toBeGreaterThan(2); expect(JSON.stringify(g)).not.toMatch(/undefined|\?\?|\.\./) } })
+})
+
+describe('incentivos', () => {
+  const q: Persona = { ...p, incentivos: [recomendado('2027-02-03')] }, [ini, a, b] = periodos(q, '2027-03-20'), n = (valor: number, x: Partial<PagoApp> = {}) => pago({ clase: 'nuevo', valor, clienteId: crypto.randomUUID(), ...x })
+  const ver = (pagos: PagoApp[], clientesApp: ClienteApp[] = [], per = a, hoy = '2027-03-10') => avance(q, per, { pagos, clientesApp }, hoy)
+  it('paga solo la meta más alta, con dinero confirmado de clientes nuevos del periodo', () => {
+    expect(ver([n(1199999)])!.total).toBe(0); expect(ver([n(1200000)])!.total).toBe(60000); expect(ver([n(1200000), n(1300000)])!.total).toBe(150000); expect(ver([n(9000000)])!.total).toBe(280000)
+    const x = ver([n(1000000), n(500000, { confirmado: false }), n(5000000, { fecha: '2027-03-05' }), pago({ valor: 9000000 })])!; expect([x.ventas, x.espera, x.nivel, x.falta, x.total]).toEqual([1000000, 500000, -1, 200000, 0])
+  })
+  it('sin programa, en pausa o en la etapa inicial no hay bono', () => {
+    expect(avance(p, a, nada, '2027-03-10')).toBeUndefined(); expect(ver([n(5000000, { fecha: '2027-01-10' })], [], ini)).toBeUndefined()
+    expect(avance({ ...q, incentivos: conIncentivos(q, { ...recomendado('2027-03-03'), activo: false }) }, b, nada, '2027-03-10')).toBeUndefined()
+  })
+  it('la cartera al día exige el mínimo y cuenta a quien no pagó, aunque se retire', () => {
+    const l = Array.from({ length: 9 }, () => pago({ corte: '2027-02-10', fecha: '2027-02-12' })), debe = { id: 'x', encargado: 'p', corte: '2027-02-10', estado: 'retirado' } as ClienteApp
+    expect(ver(l.slice(0, 4))!.cartera.cumple).toBe(false); expect(ver(l, [debe])!.cartera).toEqual({ aTiempo: 9, total: 10, cumple: true }); expect(ver(l, [debe, debe])!.cartera.cumple).toBe(false)
+    expect(ver([...l.slice(0, 8), pago({ corte: '2027-02-10', fecha: '2027-02-14' })])!.cartera.cumple).toBe(false)
+  })
+  it('vender varias apps suma solo si se cumple la primera meta', () => {
+    const l = (v: number) => ['A', 'B', 'C'].map((app) => n(v, { app })); expect(ver(l(100000))!.total).toBe(0); expect(ver(l(400000))!.bonos.map((x) => x.valor)).toEqual([60000, 30000])
+  })
+  it('el bono entra a la cuenta al terminar el periodo, y un pago confirmado tarde paga solo la diferencia', () => {
+    const uno = n(1300000), dos = n(1300000, { confirmado: false }), o = { ...nada, pagos: [uno, dos] }
+    expect(bonosPorCobrar(q, a, o, '2027-02-20')).toEqual([]); const c = { ...cuentaDeCobro(q, e, a, o, '2027-03-03'), numero: 'CC-1', estado: 'emitido' as const }
+    expect(totales(c.lineas).total).toBe(195000 + 60000)
+    const tarde = { ...o, pagos: [uno, { ...dos, confirmado: true }], documentos: [c] }; expect(bonosPorCobrar(q, b, tarde, '2027-04-03').map((x) => x.valor)).toEqual([90000])
+    const c2 = { ...cuentaDeCobro(q, e, b, tarde, '2027-04-03'), numero: 'CC-2', estado: 'emitido' as const }, d = periodos(q, '2027-04-10')[3]
+    expect(bonosPorCobrar(q, d, { ...tarde, documentos: [c, c2] }, '2027-05-05')).toEqual([])
+  })
+  it('cambiar las metas no toca los periodos terminados', () => {
+    const alto = { ...recomendado('2027-03-03'), niveles: [{ nombre: 'X', ventas: 1, bono: 999 }] }, r: Persona = { ...q, incentivos: conIncentivos(q, alto) }
+    expect(avance(r, a, { ...nada, pagos: [n(1200000)] }, '2027-03-20')!.total).toBe(60000); expect(avance(r, b, { ...nada, pagos: [n(1200000, { fecha: '2027-03-05' })] }, '2027-03-20')!.total).toBe(999)
+  })
+  it('la propuesta recomendada nunca pasa del 7 % de lo que entra', () => {
+    for (const x of simular(p, recomendado(''))) expect(x.pct).toBeLessThanOrEqual(7); expect(clausula(recomendado(''))).toContain('Meta Oro'); expect(clausula(undefined)).toContain('No se pactan')
+    const fut = appDe(CATALOGO[0], 'e'); expect(primerPago(fut)).toBe(550000); expect(equivale(1200000, [fut])[0].n).toBe(3)
+  })
+})
+describe('apps, ventas y cobros', () => {
+  const app = appDe(CATALOGO[1], 'e'), c = { id: 'c', nombre: 'Ambulancias Uno', contacto: 'Ana Ruiz', estado: 'prospecto', mensual: 498000, implementacion: 0, encargado: 'p' } as ClienteApp
+  it('cada app tiene color propio y las creadas antes toman su marca por el nombre', () => {
+    expect(new Set(CATALOGO.map((m) => m.color)).size).toBe(CATALOGO.length); expect(modeloDe({ nombre: 'Biofutbol' })!.marca).toBe('biofutbol')
+    expect(marcaDe({ ...app, marca: undefined, color: undefined })).toMatchObject({ logo: 'biosos', color: '#D81E45' }); expect(marcaDe({ ...app, color: '#111111' }).color).toBe('#111111')
+    for (const m of CATALOGO) expect(new Set(appDe(m, 'e').planes.map((x) => x.id)).size).toBe(m.planes.length)
+  })
+  it('la venta avanza con fecha de próximo contacto y no retrocede sola', () => {
+    const d = contactado(c, '2027-02-01'); expect([etapaDe(c), d.etapa, d.seguimiento, d.historial!.length]).toEqual(['nuevo', 'contactado', '2027-02-03', 1])
+    expect(avanzarA(mover(d, 'cierre', '2027-02-01'), 'propuesta', '2027-02-02', 'x').etapa).toBe('cierre'); expect(avanzarA({ ...c, estado: 'activo' }, 'demo', '2027-02-02', 'x').estado).toBe('activo')
+    for (const x of PASOS) expect(mensajeVenta({ ...c, etapa: x.id }, app, { yo: 'Ana', empresa: 'Bio' })).toMatch(/^Hola Ana\. /)
+  })
+  it('clasifica los cobros según los días y la gracia', () => {
+    const z = (corte: string) => nivelCobro({ ...c, estado: 'activo', corte }, '2027-02-10', 3); expect(['2027-02-06', '2027-02-07', '2027-02-10', '2027-02-15', '2027-02-16'].map(z)).toEqual(['vencido', 'gracia', 'hoy', 'pronto', 'dia'])
+    expect(nivelCobro(c, '2027-02-10', 3)).toBeUndefined(); expect(mensajeCobro({ ...c, corte: '2027-02-06' }, 'BioSOS', 'vencido', '2027-02-10', 'Nequi 1')).toContain('hace 4 días')
+  })
+  it('las métricas suman solo lo confirmado', () => {
+    expect(metricas([{ ...c, estado: 'activo', corte: '2027-02-01' }, c], [pago({}), pago({ confirmado: false }), pago({ clase: 'nuevo', valor: 5 })], '2027-02-01', '2027-02-28', '2027-02-10')).toMatchObject({ activos: 1, interesados: 1, mensual: 498000, nuevos: 1, ventas: 5, recaudado: 200005, vencido: 498000, aTiempo: 100 })
+  })
+})
+describe('contrato de una app', () => {
+  it('no escribe valores en cero', async () => {
+    const { variables } = await import('./plantillas'), v = (valor: string, mensual: string) => variables({ plantilla: 'app', campos: { valor, mensual }, lineas: [], fecha: '2027-02-01' } as unknown as Documento, e).precio_app
+    expect(v('0', '130000')).toContain('no tiene costo'); expect(v('79000', '0')).toMatch(/^El servicio tiene un valor único/); expect(v('350000', '200000')).not.toContain('no tiene costo'); expect(v('', '')).not.toContain('no tiene costo')
+  })
 })

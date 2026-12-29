@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { Building2, FileText, Home, ImagePlus, Package, Plus, ScrollText, Settings, ShieldCheck, Users, Menu, Trash2, AppWindow, CalendarDays, Handshake, UsersRound } from 'lucide-react'
+import { Building2, FileText, Home, ImagePlus, Package, Plus, ScrollText, Settings, ShieldCheck, Users, Menu, Trash2, AppWindow, HandCoins, Handshake, Target, UsersRound } from 'lucide-react'
 import type { Documento, Producto, Tercero, TipoComercial } from '../domain/types'
 import { r2, saldo, usaValor, valorDoc } from '../domain/calculo'
 import { colorDoc, META, nombreDoc, nuevoDocumento, TIPOS_COMERCIALES } from '../domain/documentos'
@@ -14,11 +14,13 @@ import { FichaProducto, FichaTercero, productoNuevo, terceroNuevo } from './fich
 import { CrearParaApp, PaginaClientes } from './Clientes'
 import { PaginaContenido, PaginaLista } from './Contenido'
 import { AppsDueno, PaginaEquipo, PaginaPersona, PendientesEquipo } from './Equipo'
-import { InicioEquipo, NAV_EQUIPO, PaginaApps, PaginaCobro, PaginaComisiones, PaginaPerfil, Preparando } from './Modulo'
+import { PaginaCartera, PaginaVentas } from './Ventas'
+import { LogoMarca } from './marca'
+import { InicioEquipo, NAV_EQUIPO, type Nav, PaginaApps, PaginaCobro, PaginaComisiones, PaginaPerfil, Preparando } from './Modulo'
 import { Avisos, Boton, ir, Modal, Petalo, useRuta } from './kit'
 
 const Emblema = ({ t = 34 }: { t?: number }) => <span className="emblema" style={{ width: t, height: t }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: emblema }} />
-const NAV = [['', 'Inicio', Home], ['documentos', 'Documentos', FileText], ['contratos', 'Contratos y actas', ScrollText], ['contactos', 'Contactos', Users], ['productos', 'Productos', Package], ['equipo', 'Mi equipo', UsersRound], ['clientes', 'Clientes de apps', Handshake], ['apps', 'Mis apps', AppWindow], ['dian', 'DIAN', ShieldCheck], ['ajustes', 'Mi empresa', Settings]] as const
+const NAV: Nav = [['', 'Inicio', Home], ['documentos', 'Documentos', FileText], ['contratos', 'Contratos y actas', ScrollText], ['contactos', 'Contactos', Users], ['productos', 'Productos', Package], ['ventas', 'Ventas', Target, 'Apps por suscripción'], ['cartera', 'Cobros a clientes', HandCoins], ['clientes', 'Clientes de apps', Handshake], ['apps', 'Mis apps', AppWindow], ['equipo', 'Mi equipo', UsersRound], ['dian', 'DIAN', ShieldCheck, 'Empresa'], ['ajustes', 'Mi empresa', Settings]]
 
 export function App() {
   const m = useDatos(), ruta = useRuta(), [crear, setCrear] = useState(false), [menu, setMenu] = useState(false)
@@ -36,7 +38,7 @@ export function App() {
     <nav className={'lateral' + (menu ? ' abierto' : '')} aria-label="Principal">
       <button className="marca" onClick={() => ir('')}><Emblema /><span>BIOfactura</span></button>
       <Boton v="primario" onClick={() => setCrear(true)}><Plus size={18} />Crear</Boton>
-      <ul>{(eq ? NAV_EQUIPO : NAV).map(([r, t, I]) => <li key={r}><a href={'#/' + r} aria-current={(a ?? '') === r ? 'page' : undefined}><I size={18} />{t}</a></li>)}</ul>
+      <ul>{(eq ? NAV_EQUIPO : NAV).map(([r, t, I, g]) => <li key={r}>{g ? <span className="nav-grupo">{g}</span> : null}<a href={'#/' + r} aria-current={(a ?? '') === r ? 'page' : undefined}><I size={18} />{t}</a></li>)}</ul>
       {eq ? <p className="empresa-sel"><Building2 size={16} />{nombreVisible(m.empresa)}</p> : <label className="empresa-sel"><Building2 size={16} /><span className="oculto-visual">Empresa</span><select value={m.empresaId} onChange={(e) => { if (e.target.value === '+') ir('empresa-nueva'); else if (e.target.value === 'demo') void abrirDemo().then(() => ir('')); else { elegirEmpresa(e.target.value); ir('') } }}>
         {m.empresas.map((e) => <option key={e.id} value={e.id}>{nombreVisible(e)}{e.demo ? ' (ejemplo)' : ''}</option>)}
         {!hayNube && !m.empresas.some((e) => e.id === 'demo') ? <option value="demo">Ver empresa de ejemplo</option> : null}<option value="+">Agregar otra empresa…</option></select></label>}
@@ -44,14 +46,14 @@ export function App() {
     </nav>
     {menu ? <div className="telon" onClick={() => setMenu(false)} /> : null}
     <main key={m.empresaId + (m.yo?.id ?? '')}>{eq && !m.miembro ? <p className="viendo">Estás viendo el módulo de {m.yo!.nombre.split(' ')[0]}. <Boton onClick={() => { const id = m.yo!.id; mirarComo(); ir('equipo/' + id) }}>Volver a mi administración</Boton></p> : null}{error}{hayNube && !red ? <p className="alerta">Sin internet. Puedes seguir trabajando y se subirá al volver la conexión. Para numerar documentos necesitas estar conectado.</p> : null}
-      {a === 'documento' ? <Editor id={b} /> : a === 'documentos' ? <Documentos tipo={b as TipoComercial} crear={() => setCrear(true)} /> : a === 'clientes' ? <PaginaClientes />
+      {a === 'documento' ? <Editor id={b} /> : a === 'documentos' ? <Documentos tipo={b as TipoComercial} crear={() => setCrear(true)} /> : a === 'clientes' ? <PaginaClientes /> : a === 'ventas' ? <PaginaVentas /> : a === 'cartera' ? <PaginaCartera />
         : eq ? a === 'contenido' ? <PaginaContenido /> : a === 'guiones' ? <PaginaLista clase="guion" /> : a === 'reuniones' ? <PaginaLista clase="reunion" /> : a === 'comisiones' ? <PaginaComisiones /> : a === 'cobro' ? <PaginaCobro /> : a === 'perfil' ? <PaginaPerfil key={m.yo!.actualizado} /> : a === 'apps' ? <div className="pagina"><h1>Apps</h1><PaginaApps /></div> : a === 'contratos' ? <Contratos /> : <InicioEquipo crear={() => setCrear(true)} />
         : a === 'equipo' ? b ? <PaginaPersona key={b} id={b} /> : <PaginaEquipo /> : a === 'apps' ? <AppsDueno /> : a === 'contratos' ? <Contratos /> : a === 'contactos' ? <Contactos /> : a === 'productos' ? <Productos /> : a === 'dian' ? <Dian />
         : a === 'ajustes' ? <div className="pagina"><h1>Mi empresa</h1><FormEmpresa /><Cuenta /><Respaldo /></div> : a === 'empresa-nueva' ? <div className="pagina"><h1>Agregar empresa</h1><p className="tenue">Cada empresa tiene su logo, colores, contactos, productos y numeración.</p><FormEmpresa nueva /></div> : <Inicio crear={() => setCrear(true)} />}
     </main>
-    <nav className="inferior" aria-label="Accesos rápidos"><a href="#/" aria-current={!a ? 'page' : undefined}><Home size={21} />Inicio</a><a href="#/documentos" aria-current={a === 'documentos' ? 'page' : undefined}><FileText size={21} />Documentos</a>
+    <nav className="inferior" aria-label="Accesos rápidos"><a href="#/" aria-current={!a ? 'page' : undefined}><Home size={21} />Inicio</a>{eq ? <a href="#/ventas" aria-current={a === 'ventas' ? 'page' : undefined}><Target size={21} />Ventas</a> : <a href="#/documentos" aria-current={a === 'documentos' ? 'page' : undefined}><FileText size={21} />Documentos</a>}
       <button className="mas" aria-label="Crear documento" onClick={() => setCrear(true)}><Plus size={26} /></button>
-      {eq ? <a href="#/contenido" aria-current={a === 'contenido' ? 'page' : undefined}><CalendarDays size={21} />Redes</a> : <a href="#/contactos" aria-current={a === 'contactos' ? 'page' : undefined}><Users size={21} />Contactos</a>}<button onClick={() => setMenu(true)}><Menu size={21} />Más</button></nav>
+      {eq ? <a href="#/cartera" aria-current={a === 'cartera' ? 'page' : undefined}><HandCoins size={21} />Cobros</a> : <a href="#/contactos" aria-current={a === 'contactos' ? 'page' : undefined}><Users size={21} />Contactos</a>}<button onClick={() => setMenu(true)}><Menu size={21} />Más</button></nav>
     {crear ? <Modal titulo="¿Qué quieres crear?" cerrar={() => setCrear(false)}>{eq ? <CrearParaApp cerrar={() => setCrear(false)} /> : null}<Crear cerrar={() => setCrear(false)} /></Modal> : null}
     <Avisos />
   </div>
@@ -69,8 +71,8 @@ function Crear({ cerrar }: { cerrar: () => void }) {
 
 function Filas({ docs, porSaldo }: { docs: Documento[]; porSaldo?: boolean }) {
   const { documentos, terceros } = useDatos()
-  return <ul className="filas">{docs.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}><Petalo color={colorDoc(d.tipo)} />
-    <span className="f-prin"><b>{(d.terceroSnap ?? terceros.find((t) => t.id === d.terceroId))?.nombre ?? (d.tipo === 'orden_compra' ? 'Sin proveedor' : 'Sin contacto')}</b><small>{nombreDoc(d)} {d.numero ?? ''} · {fechaCorta(d.fecha)}</small></span>
+  return <ul className="filas">{docs.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}>{d.marca ? <LogoMarca m={d.marca} t={30} /> : <Petalo color={colorDoc(d.tipo)} />}
+    <span className="f-prin"><b>{(d.terceroSnap ?? terceros.find((t) => t.id === d.terceroId))?.nombre ?? (d.tipo === 'orden_compra' ? 'Sin proveedor' : 'Sin contacto')}</b><small>{d.marca ? d.marca.nombre + ' · ' : ''}{nombreDoc(d)} {d.numero ?? ''} · {fechaCorta(d.fecha)}</small></span>
     <span className="f-val">{d.tipo !== 'legal' && d.tipo !== 'remision' ? <b>{pesos(porSaldo ? saldo(d, documentos) : valorDoc(d))}</b> : null}<Estado d={d} documentos={documentos} /></span></a></li>)}</ul>
 }
 const recientes = (l: Documento[]) => [...l].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado))

@@ -219,7 +219,7 @@ ${terminacion}
 ${cierre}` },
 
   { id: 'ops', nombre: 'Contrato de prestación de servicios (OPS)', grupo: 'Contratos', ayuda: 'Para tu equipo, con comisiones y sin vínculo laboral', firmas: 'ambas', partes: ['EL CONTRATANTE', 'EL CONTRATISTA'],
-    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de la etapa inicial', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'quince por ciento (15%)'), f('pct_recaudo', 'Comisión por recaudo a tiempo', 'cinco por ciento (5%)'), f('gracia', 'Días de gracia después del corte', 'tres (3) días calendario'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf, ciu],
+    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de la etapa inicial', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'quince por ciento (15%)'), f('pct_recaudo', 'Comisión por recaudo a tiempo', 'cinco por ciento (5%)'), f('gracia', 'Días de gracia después del corte', 'tres (3) días calendario'), L('incentivos', 'Bonos por cumplimiento', 'No se pactan bonos adicionales.'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf, ciu],
     cuerpo: `${comparecen('EL CONTRATANTE', 'EL CONTRATISTA')}
 ## Objeto
 EL CONTRATISTA prestará a EL CONTRATANTE, de forma independiente y con autonomía técnica y administrativa, los siguientes servicios: {{objeto}}.
@@ -236,11 +236,13 @@ El contrato inicia el {{inicio}} y dura {{plazo}}. Los primeros {{etapa}} son un
 ## Honorarios de la etapa inicial
 Por los servicios de la etapa inicial EL CONTRATANTE pagará **{{honorarios}}** ({{honorarios_letras}}), una sola vez. En esta etapa no se causan comisiones.
 ## Comisiones desde el segundo periodo
-Terminada la etapa inicial, los honorarios de EL CONTRATISTA serán únicamente las comisiones que se causen, así:
+Terminada la etapa inicial, los honorarios de EL CONTRATISTA serán únicamente las comisiones y los bonos que se causen. Las comisiones son:
 - **Cliente nuevo:** {{pct_nuevo}} del primer pago que haga cada cliente conseguido por EL CONTRATISTA, incluida la implementación si se cobra.
 - **Recaudo a tiempo:** {{pct_recaudo}} de cada pago posterior de los clientes a su cargo, cuando el cliente pague a más tardar {{gracia}} después de su fecha de corte.
 - Las comisiones se calculan sobre el dinero efectivamente recibido por EL CONTRATANTE. Un mismo pago no genera las dos comisiones.
 - Si un pago se devuelve al cliente, la comisión correspondiente se descuenta del siguiente cobro.
+## Bonos por cumplimiento
+{{incentivos}}
 ## Forma de pago
 EL CONTRATISTA presentará una cuenta de cobro por cada periodo, con el informe de actividades que genera la plataforma y los soportes que exija la ley. EL CONTRATANTE la pagará dentro de {{pago}} después de aprobarla, previas las retenciones que correspondan.
 ## Naturaleza del contrato
@@ -269,7 +271,7 @@ EL PROVEEDOR otorga a EL CLIENTE el derecho de uso de la aplicación **{{app}}**
 - Configuración inicial y capacitación del equipo de EL CLIENTE.
 - Actualizaciones, copias de seguridad y soporte por {{soporte}}.
 ## Valor
-La implementación tiene un valor único de **{{valor}}** ({{valor_letras}}). La suscripción tiene un valor mensual de **{{mensual}}** ({{mensual_letras}}). Si cambia el número de usuarios, el valor mensual se ajusta al plan que corresponda. Los impuestos se liquidarán según la ley.
+{{precio_app}} Los impuestos se liquidarán según la ley.
 ## Forma de pago
 La suscripción se paga {{corte}}. Con más de {{mora}} de mora, EL PROVEEDOR podrá suspender el acceso, previo aviso, hasta recibir el pago. La información de EL CLIENTE se conserva durante la suspensión.
 ## Duración y terminación
@@ -556,6 +558,11 @@ export function variables(d: Documento, e: Empresa, t?: Tercero): Record<string,
     else v[c.k] = c.largo ? val : val.replace(/\.$/, '')
   }
   if (!v.ciudad) v.ciudad = v.empresa_ciudad
+  // Un valor en cero no se escribe: hay apps sin implementación y otras de pago único.
+  if (d.plantilla === 'app') {
+    const cero = (k: string) => d.campos?.[k]?.trim() !== undefined && d.campos[k].trim() !== '' && valorNumero(d.campos[k]) === 0, en = (k: string) => `**${v[k] || VACIO}** (${v[k + '_letras'] || VACIO})`
+    v.precio_app = cero('mensual') ? `El servicio tiene un valor único de ${en('valor')}.` : `${cero('valor') ? 'La implementación no tiene costo.' : `La implementación tiene un valor único de ${en('valor')}.`} La suscripción tiene un valor mensual de ${en('mensual')}. Si cambia el plan o la cantidad contratada, el valor mensual se ajusta.`
+  }
   // Con productos elegidos, la tabla ya dice cuáles son los bienes. El convenio sí necesita su propósito escrito.
   if ('objeto' in v && !v.objeto && d.lineas.length && d.plantilla !== 'convenio' && conTabla(d)) v.objeto = OMITIR
   if (!v.firmante && t?.tipoPersona === 'natural') { v.firmante = t.nombre; v.firmante_id = v.firmante_id || idTexto(t) }

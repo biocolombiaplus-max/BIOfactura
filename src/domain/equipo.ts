@@ -2,6 +2,7 @@
 import type { Actividad, AppPropia, ClienteApp, Documento, Empresa, Linea, PagoApp, Persona, Producto, Tercero } from './types'
 import { r2 } from './calculo'
 import { nuevoDocumento, numeracionInicial } from './documentos'
+import { bonosPorCobrar } from './incentivos'
 import { fechaCorta, fechaLarga, municipio, pesos, sumarDias, sumarMes } from './formato'
 
 export const personaNueva = (empresaId: string, hoy: string): Persona => ({ id: crypto.randomUUID(), empresaId, creado: new Date().toISOString(), actualizado: '', nombre: '', numeroId: '', cargo: 'Gestión comercial y redes sociales', serie: '', inicio: hoy, basico: 600000, diasEtapa: 30, pctNuevo: 15, pctRecaudo: 5, gracia: 3 })
@@ -77,7 +78,8 @@ export function cuentaDeCobro(p: Persona, e: Empresa, per: Periodo, o: Parameter
   return { ...base, fecha: hoy, encargado: p.id, emisor: p.id, periodo: per.desde, elaboradoPor: p.nombre, empresaSnap: empresaDePersona(p, e), terceroSnap: empresaComoTercero(e),
     asunto: `Servicios prestados del ${fechaLarga(per.desde)} al ${fechaLarga(per.hasta)}`,
     lineas: [...(per.inicial && p.basico ? [linea('Honorarios de la etapa inicial', p.cargo, p.basico)] : []),
-      ...porCobrar(p, per, o).map((c) => linea(`Comisión del ${c.pct} %: ${c.motivo.toLowerCase()}`, `${c.pago.cliente}, ${c.pago.app}. Pagó ${pesos(c.pago.valor)} el ${fechaCorta(c.pago.fecha)}${c.pago.clase === 'mensualidad' ? `, corte del ${fechaCorta(c.pago.corte)}` : ''}.`, c.valor, c.pago.id))],
+      ...porCobrar(p, per, o).map((c) => linea(`Comisión del ${c.pct} %: ${c.motivo.toLowerCase()}`, `${c.pago.cliente}, ${c.pago.app}. Pagó ${pesos(c.pago.valor)} el ${fechaCorta(c.pago.fecha)}${c.pago.clase === 'mensualidad' ? `, corte del ${fechaCorta(c.pago.corte)}` : ''}.`, c.valor, c.pago.id)),
+      ...bonosPorCobrar(p, per, o, hoy).map((b) => linea(b.nombre, b.detalle, b.valor, b.clave))],
     informe: informe(p, o, per.desde, per.hasta),
     notas: 'Servicios prestados de forma autónoma e independiente, según el contrato de prestación de servicios. Este cobro no corresponde a salario ni a prestaciones sociales.' }
 }
@@ -97,11 +99,3 @@ export const camposApp = (a: AppPropia, c?: ClienteApp): Record<string, string> 
   return { app: a.nombre, descripcion: a.descripcion ?? '', plan: p ? p.nombre + (p.porUnidad && c?.unidades ? ` (${c.unidades} ${p.porUnidad} al firmar)` : '') : '', ...(c ? { valor: String(Math.round(c.implementacion)), mensual: String(Math.round(c.mensual)), corte: c.corte ? `el día ${Number(c.corte.slice(8))} de cada mes` : '', firmante: c.contacto ?? '' } : p ? { valor: String(p.implementacion), mensual: String(p.mensual) } : {}) }
 }
 export const lugarDe = (p: Persona) => municipio(p.municipio)?.nombre ?? ''
-
-/** BioFutbol, con los planes publicados en su página. */
-export const biofutbol = (empresaId: string): AppPropia => {
-  const b = 'https://biocolombiaplus-max.github.io/biofutbol-landing/', plan = (id: string, nombre: string, implementacion: number, mensual: number) => ({ id, nombre, implementacion, mensual, porUnidad: 'socios' })
-  return { id: crypto.randomUUID(), empresaId, creado: new Date().toISOString(), actualizado: '', nombre: 'BioFutbol', descripcion: 'Plataforma para clubes y escuelas de fútbol: deportistas, pagos, asistencia, torneos, carnet digital y portal para las familias', web: b,
-    enlaces: [{ t: 'Panel de administración', url: b + 'admin/login.html' }, { t: 'Clientes nuevos', url: b + 'admin/cliente.html?new=1' }, { t: 'Cobros', url: b + 'admin/crm-cobros.html' }, { t: 'Registro de clubes', url: b + 'admin/registro.html' }, { t: 'Demostración', url: b + 'admin/demo.html' }, { t: 'Manual del club', url: b + 'admin/manual-club.html' }],
-    planes: [plan('hasta100', 'Hasta 100 socios', 350000, 2500), plan('101-200', '101 a 200 socios', 450000, 2000), plan('201-500', '201 a 500 socios', 490000, 1500), plan('mas1000', 'Más de 500 socios', 750000, 1000)] }
-}

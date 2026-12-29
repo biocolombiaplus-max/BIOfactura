@@ -7,6 +7,7 @@ import { REDES } from '../domain/equipo'
 import { fechaCorta, fechaLarga, hoy, numero, sumarDias, sumarMes } from '../domain/formato'
 import { escribir, FORMULAS, guionTexto } from '../domain/guiones'
 import { borrar, guardar, useDatos } from '../data/store'
+import { colorApp, LogoApp } from './marca'
 import { Area, aviso, Boton, Campo, descargar, Elegir, Foto, Modal, Numero, Texto } from './kit'
 
 export const ESTADOS: Record<Actividad['clase'], [string, string, string][]> = {
@@ -113,7 +114,7 @@ export function Calendario({ de }: { de?: string }) {
     <div className="cal-dias" aria-hidden="true">{DIAS.map((d) => <span key={d}>{d}</span>)}</div>
     <div className="cal">{Array.from({ length: n }, (_, i) => { const f = sumarDias(ini, i), l = pubs.filter((a) => a.fecha === f); return <div key={f} className={'dia' + (f.slice(0, 7) !== mes.slice(0, 7) ? ' otro' : '') + (f === hoy() ? ' hoy' : '') + (l.length ? '' : ' libre')}>
       <button className="dia-n" aria-label={`Crear publicación el ${fechaLarga(f)}`} onClick={() => nueva(f)}><b>{Number(f.slice(8))}</b><span>{DIAS[i % 7]}</span><Plus size={15} /></button>
-      {l.map((a) => <button key={a.id} className={'pub p-' + ESTADOS.publicacion.find((x) => x[0] === a.estado)?.[2]} onClick={() => ver(a)}>{a.imagen ? <img src={a.imagen} alt="" /> : null}<span><b>{a.titulo}</b><small>{a.hora} · {a.redes?.map((r) => ({ facebook: 'FB', instagram: 'IG', tiktok: 'TT' })[r]).join(' ')} · {ESTADOS.publicacion.find((x) => x[0] === a.estado)?.[1]}</small></span></button>)}</div> })}</div>
+      {l.map((a) => { const m = apps.find((x) => x.id === a.appId); return <button key={a.id} style={m && colorApp(m)} className={'pub p-' + ESTADOS.publicacion.find((x) => x[0] === a.estado)?.[2] + (m ? ' de-marca' : '')} onClick={() => ver(a)}>{m ? <LogoApp a={m} t={24} /> : a.imagen ? <img src={a.imagen} alt="" /> : null}<span><b>{a.titulo}</b><small>{a.hora} · {a.redes?.map((r) => ({ facebook: 'FB', instagram: 'IG', tiktok: 'TT' })[r]).join(' ')} · {ESTADOS.publicacion.find((x) => x[0] === a.estado)?.[1]}</small></span></button> })}</div> })}</div>
     {ficha}
   </div>
 }
@@ -122,8 +123,8 @@ export function PaginaContenido() {
   return <div className="pagina ancha"><header className="saludo"><h1>Calendario de redes</h1><Boton v="primario" onClick={() => ver(actividadNueva(empresa!.id, 'publicacion'))}><Plus size={18} />Crear publicación</Boton></header><Calendario />{ficha}</div>
 }
 export const FilaActividad = ({ a, abrir }: { a: Actividad; abrir: (a: Actividad) => void }) => {
-  const { clientesApp } = useDatos()
-  return <li><button onClick={() => abrir(a)}><span className="cuando"><b>{Number(a.fecha.slice(8))}</b><small>{fechaCorta(a.fecha).split(' ')[1]}</small></span><span className="f-prin"><b>{a.titulo}</b><small>{[a.clase === 'publicacion' ? a.redes?.map((r) => REDES[r]).join(', ') : a.clase === 'reunion' ? 'Reunión' : 'Guion', a.clase !== 'guion' && a.hora, clientesApp.find((c) => c.id === a.clienteId)?.nombre].filter(Boolean).join(' · ')}</small></span><Sello a={a} /></button></li>
+  const { clientesApp, apps } = useDatos(), m = apps.find((x) => x.id === a.appId)
+  return <li><button onClick={() => abrir(a)}><span className="cuando"><b>{Number(a.fecha.slice(8))}</b><small>{fechaCorta(a.fecha).split(' ')[1]}</small></span><LogoApp a={m} t={30} /><span className="f-prin"><b>{a.titulo}</b><small>{[m?.nombre, a.clase === 'publicacion' ? a.redes?.map((r) => REDES[r]).join(', ') : a.clase === 'reunion' ? 'Reunión' : 'Guion', a.clase !== 'guion' && a.hora, clientesApp.find((c) => c.id === a.clienteId)?.nombre].filter(Boolean).join(' · ')}</small></span><Sello a={a} /></button></li>
 }
 export function PaginaLista({ clase }: { clase: 'reunion' | 'guion' }) {
   const { empresa, actividades } = useDatos(), { abrir: ver, ficha } = useFicha(), f = hoy(), g = clase === 'guion'

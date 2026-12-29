@@ -2,6 +2,7 @@
  * Datos de la app, con copia en memoria para la interfaz.
  * Con Firebase configurado viven en la nube (`nube.ts`); sin él, en este navegador (IndexedDB).
  */
+import { ordenar } from '../domain/catalogoApps'
 import { useSyncExternalStore } from 'react'
 import type { Actividad, AppPropia, ClienteApp, Documento, Empresa, PagoApp, Persona, Producto, Tercero } from '../domain/types'
 import { bloqueado, numeracionInicial, siguienteNumero } from '../domain/documentos'
@@ -213,5 +214,5 @@ export function useDatos() {
   const mio = <T extends { empresaId: string }>(l: T[]) => l.filter((x) => x.empresaId === m.empresaId)
   // En el módulo de una persona solo aparece lo que tiene a su cargo, también cuando el dueño lo está mirando.
   const suyo = <T extends { empresaId: string; encargado?: string }>(l: T[]) => (id ? mio(l).filter((x) => x.encargado === id) : mio(l))
-  return { ...m, yo, empresa: id && empresa ? empresaPublica(empresa) : empresa, terceros: suyo(m.terceros), productos: id ? mio(m.productos).map(productoPublico) : mio(m.productos), documentos: suyo(m.documentos), personas: mio(m.personas), apps: mio(m.apps), clientesApp: suyo(m.clientesApp), pagos: suyo(m.pagos), actividades: suyo(m.actividades) }
+  return { ...m, yo, empresa: id && empresa ? empresaPublica(empresa) : empresa, terceros: suyo(m.terceros), productos: id ? mio(m.productos).map(productoPublico) : mio(m.productos), documentos: suyo(m.documentos), personas: mio(m.personas), apps: ordenar(mio(m.apps)), clientesApp: suyo(m.clientesApp), pagos: suyo(m.pagos), actividades: suyo(m.actividades) }
 }

@@ -91,6 +91,8 @@ export interface Documento extends Base {
   /** Persona del equipo que lo creó; usa su propio consecutivo. Sin definir: es del dueño. */
   encargado?: string
   elaboradoPor?: string
+  /** App a la que corresponde: el documento sale con su logo y sus colores. */
+  marca?: { nombre: string; publico?: string; logo?: string; color: string; color2: string }
   /** Documento de una persona del equipo que el dueño ya firmó o pagó: ella no lo puede cambiar. */
   firmado?: boolean
   /** Cuenta de cobro que una persona del equipo le hace a la empresa, y el periodo que cobra (fecha de inicio). */
@@ -153,16 +155,34 @@ export interface Persona extends Base {
   uid?: string; correoAcceso?: string; activo?: boolean
   /** Periodos ya pagados (fecha de inicio). */
   pagados?: string[]
+  /** Bonos por meta. Cada cambio agrega una versión desde un periodo; los periodos cerrados conservan la suya. */
+  incentivos?: Incentivos[]
+}
+export interface Incentivos {
+  desde: string; activo: boolean
+  niveles: { nombre: string; ventas: number; bono: number }[]
+  cartera: { pct: number; minimo: number; bono: number }
+  apps: { cuantas: number; bono: number }
 }
 export interface PlanApp { id: string; nombre: string; implementacion: number; mensual: number; porUnidad?: string }
 /** App propia que se vende por suscripción. */
-export interface AppPropia extends Base { nombre: string; descripcion?: string; web?: string; enlaces: { t: string; url: string }[]; planes: PlanApp[] }
+export interface AppPropia extends Base {
+  nombre: string; descripcion?: string; publico?: string; nota?: string; web?: string
+  /** Marca del catálogo; el logo propio, si lo hay, la reemplaza. */
+  marca?: string; logo?: string; color?: string; color2?: string
+  enlaces: { t: string; url: string }[]; planes: PlanApp[]
+}
+export type Etapa = 'nuevo' | 'contactado' | 'demo' | 'propuesta' | 'cierre'
 export interface ClienteApp extends Base {
   encargado?: string; appId: string; nombre: string; contacto?: string; telefono?: string; correo?: string; numeroId?: string; municipio?: string
   planId?: string; unidades?: number; implementacion: number; mensual: number
   /** Próxima fecha de pago. */
   corte?: string
-  estado: 'prospecto' | 'activo' | 'suspendido' | 'retirado'
+  estado: 'prospecto' | 'activo' | 'suspendido' | 'retirado' | 'perdido'
+  /** Paso de la venta mientras es prospecto y próximo contacto. */
+  etapa?: Etapa; seguimiento?: string; motivo?: string
+  /** Contactos hechos: fecha y qué se hizo. */
+  historial?: { f: string; t: string }[]
   /** Lo consiguió la persona encargada: su primer pago paga comisión de cliente nuevo. */
   captado?: boolean
   terceroId?: string; notas?: string

@@ -239,7 +239,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
     {tipo === 'cotizacion' && d.portada ? <Portada d={d} e={e} t={t} /> : null}
     <Page size="LETTER" style={[s.pagina, x.compacto ? { paddingTop: 22, paddingBottom: 50 } : {}]}>
       <View style={[s.cuerpo, x.compacto ? { lineHeight: 1.27 } : {}]}>
-      <Encabezado compacto={x.compacto} e={e} titulo={m.titulo} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : fiscal ? 'Pendiente de validación DIAN' : undefined} />
+      <Encabezado marca={d.marca} compacto={x.compacto} e={e} titulo={m.titulo} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : fiscal ? 'Pendiente de validación DIAN' : undefined} />
       <View style={[s.fila, { gap: 12, marginBottom: 13 }]}>
         <Ficha titulo="Emitido por" i={e} color={c} />
         {sinTercero(d, t) ? <View style={{ flex: 1 }} /> : <Ficha titulo={aNombre} i={t} color={c} />}

@@ -1,5 +1,5 @@
 import { Font, Image, StyleSheet, Svg, Path, Text, View } from '@react-pdf/renderer'
-import type { Empresa, Identidad } from '../domain/types'
+import type { Documento, Empresa, Identidad } from '../domain/types'
 import { idTexto, municipio, nombreVisible } from '../domain/formato'
 import f400 from '../assets/fonts/LibreFranklin-400-normal.ttf?url'
 import f400i from '../assets/fonts/LibreFranklin-400-italic.ttf?url'
@@ -32,7 +32,14 @@ export const Marca = ({ e, alto = 60 }: { e: Empresa; alto?: number }) => e.logo
   ? <Image src={e.logo} style={{ height: alto, maxWidth: alto * 3.4, objectFit: 'contain', objectPosition: 'left' }} />
   : <Text style={{ fontFamily: 'Garamond', fontWeight: 600, fontSize: alto * 0.36, color: e.colorPrimario, maxWidth: 260, lineHeight: 1.1 }}>{e.nombreComercial || e.nombre}</Text>
 
-export function Encabezado({ e, titulo, numero, nota, compacto }: { e: Empresa; titulo: string; numero?: string; nota?: string; compacto?: boolean }) {
+/** Franja con el logo y el nombre de la app que se cotiza o contrata. */
+const FranjaApp = ({ m, fecha }: { m: NonNullable<Documento['marca']>; fecha?: string }) => <View style={[s.fila, { alignItems: 'center', gap: 10, backgroundColor: tinte(m.color, 0.08), borderLeftWidth: 3, borderLeftColor: m.color, borderRadius: 4, paddingVertical: 5, paddingHorizontal: 10, marginBottom: 10 }]}>
+  {m.logo ? <Image src={m.logo} style={{ width: 34, height: 34, borderRadius: 7 }} /> : null}
+  <View style={{ flex: 1 }}><Text style={{ fontSize: 13, fontWeight: 700, color: m.color, lineHeight: 1.2 }}>{m.nombre}</Text>{m.publico ? <Text style={{ fontSize: 8, color: GRIS }}>{m.publico}</Text> : null}</View>
+  {fecha ? <Text style={{ fontSize: 8, color: GRIS }}>{fecha}</Text> : null}
+</View>
+
+export function Encabezado({ e, titulo, numero, nota, compacto, marca, fecha }: { marca?: Documento['marca']; fecha?: string; e: Empresa; titulo: string; numero?: string; nota?: string; compacto?: boolean }) {
   return <>
     <View style={[s.fila, { justifyContent: 'space-between', alignItems: 'center', marginBottom: compacto ? 9 : 16 }]}>
       <Marca e={e} alto={compacto ? 52 : 60} />
@@ -42,6 +49,7 @@ export function Encabezado({ e, titulo, numero, nota, compacto }: { e: Empresa; 
         {nota ? <Text style={{ fontSize: 7.4, color: '#A2461A', marginTop: 2, fontWeight: 600 }}>{nota}</Text> : null}
       </View>
     </View>
+    {marca ? <FranjaApp m={marca} fecha={fecha} /> : null}
   </>
 }
 

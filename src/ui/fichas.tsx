@@ -46,7 +46,7 @@ export function FichaTercero({ inicial, cerrar, alGuardar }: { inicial: Tercero;
     if (repetido) return aviso(`Ese número ya está registrado: ${repetido.nombre}.`, true)
     const g = guardar('terceros', { ...t, nombre: t.nombre.trim() }); aviso('Contacto guardado'); alGuardar?.(g); cerrar()
   }
-  return <Modal titulo={inicial.actualizado ? t.nombre : 'Nuevo contacto'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar contacto</Boton></>}>
+  return <Modal grande titulo={inicial.actualizado ? t.nombre : 'Nuevo contacto'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar contacto</Boton></>}>
     <div className="rejilla">
       <Campo label="Nombre o razón social" ancho><Texto valor={t.nombre} alCambiar={(nombre) => set({ nombre })} autoFocus /></Campo>
       <Campo label="Es"><Elegir valor={t.rol} alCambiar={(v) => set({ rol: v as Tercero['rol'] })} opciones={[['cliente', 'Cliente'], ['proveedor', 'Proveedor'], ['ambos', 'Cliente y proveedor']]} /></Campo>
@@ -62,7 +62,7 @@ export function FichaProducto({ inicial, cerrar, alGuardar }: { inicial: Product
   const set = (x: Partial<Producto>) => setP((p) => ({ ...p, ...x })) // La foto llega después de leerse: no puede pisar lo que se escribió mientras tanto.
   const ok = () => { if (!p.nombre.trim()) return aviso('Escribe el nombre.', true); const g = guardar('productos', { ...p, nombre: p.nombre.trim() }); aviso('Producto guardado'); alGuardar?.(g); cerrar() }
   const equipo = p.tipo === 'producto'
-  return <Modal titulo={inicial.actualizado ? p.nombre : 'Nuevo producto o servicio'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar producto</Boton></>}>
+  return <Modal grande titulo={inicial.actualizado ? p.nombre : 'Nuevo producto o servicio'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar producto</Boton></>}>
     <div className="producto-top"><Foto valor={p.imagen} alCambiar={(imagen) => set({ imagen })} /><div className="form">
       <Campo label="Nombre"><Texto valor={p.nombre} alCambiar={(nombre) => set({ nombre })} autoFocus /></Campo>
       <Campo label="Descripción para los documentos"><Area valor={p.descripcion} alCambiar={(descripcion) => set({ descripcion })} filas={5} /></Campo></div></div>

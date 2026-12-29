@@ -12,8 +12,8 @@ export function useRuta() {
 export function Boton({ v = 'normal', className = '', ...p }: { v?: 'primario' | 'normal' | 'suave' | 'peligro' } & ButtonHTMLAttributes<HTMLButtonElement>) {
   return <button type="button" className={`btn btn-${v} ${className}`} {...p} />
 }
-export function Campo({ label, ayuda, children, ancho }: { label: string; ayuda?: string; children: ReactNode; ancho?: boolean }) {
-  return <label className={'campo' + (ancho ? ' ancho' : '')}><span>{label}</span>{children}{ayuda ? <small>{ayuda}</small> : null}</label>
+export function Campo({ label, ayuda, error, children, ancho }: { label: string; ayuda?: string; error?: string; children: ReactNode; ancho?: boolean }) {
+  return <label className={'campo' + (ancho ? ' ancho' : '') + (error ? ' con-error' : '')}><span>{label}</span>{children}{error ? <small role="alert">{error}</small> : ayuda ? <small>{ayuda}</small> : null}</label>
 }
 type I = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>
 export const Texto = ({ valor, alCambiar, ...p }: { valor?: string; alCambiar: (s: string) => void } & I) => <input value={valor ?? ''} onChange={(e) => alCambiar(e.target.value)} {...p} />
@@ -21,14 +21,14 @@ export function Area({ valor, alCambiar, filas = 3, placeholder }: { valor?: str
   return <textarea rows={filas} style={{ minHeight: `${filas * 1.5 + 1.2}em` }} value={valor ?? ''} placeholder={placeholder} onChange={(e) => alCambiar(e.target.value)} />
 }
 /** Número con separador de miles; acepta coma decimal. */
-export function Numero({ valor, alCambiar, prefijo, ...p }: { valor?: number; alCambiar: (n: number) => void; prefijo?: string } & I) {
+export function Numero({ valor, alCambiar, prefijo, sufijo, ...p }: { valor?: number; alCambiar: (n: number) => void; prefijo?: string; sufijo?: string } & I) {
   const [txt, set] = useState<string>()
   const cambiar = (s: string) => {
     const limpio = s.replace(/[^\d,]/g, '').replace(/,(?=.*,)/g, ''), [ent, dec] = limpio.split(',')
     set((ent ? numero(Number(ent)) : '') + (dec !== undefined ? ',' + dec.slice(0, 2) : ''))
     alCambiar(Number(`${ent || 0}.${(dec ?? '').slice(0, 2) || 0}`))
   }
-  return <span className="num">{prefijo ? <i>{prefijo}</i> : null}<input inputMode="decimal" value={txt ?? (valor ? numero(valor) : '')} placeholder="0" onFocus={(e) => e.target.select()} onBlur={() => set(undefined)} onChange={(e) => cambiar(e.target.value)} {...p} /></span>
+  return <span className={'num' + (sufijo ? ' con-suf' : '')} style={sufijo ? { ['--suf' as string]: sufijo.length + 'ch' } : undefined}>{prefijo ? <i>{prefijo}</i> : null}<input inputMode="decimal" value={txt ?? (valor ? numero(valor) : '')} placeholder="0" onFocus={(e) => e.target.select()} onBlur={() => set(undefined)} onChange={(e) => cambiar(e.target.value)} {...p} />{sufijo ? <b>{sufijo}</b> : null}</span>
 }
 export function Elegir({ valor, alCambiar, opciones, ...p }: { valor?: string; alCambiar: (s: string) => void; opciones: [string, string][]; disabled?: boolean; 'aria-label'?: string }) {
   return <select value={valor ?? ''} onChange={(e) => alCambiar(e.target.value)} {...p}>{opciones.map(([k, t]) => <option key={k} value={k}>{t}</option>)}</select>
@@ -61,10 +61,11 @@ export function Buscador({ opciones, alElegir, crear, placeholder, valor, etique
 const OPC_MUN = MUNICIPIOS.map((m) => ({ id: m.codigo, titulo: m.texto }))
 export const Municipio = ({ valor, alCambiar }: { valor?: string; alCambiar: (c: string) => void }) => <Buscador etiqueta="Municipio" placeholder="Escribe la ciudad" opciones={OPC_MUN} valor={municipio(valor)?.texto} alElegir={alCambiar} />
 
-export function Modal({ titulo, cerrar, children, pie }: { titulo: string; cerrar: () => void; children: ReactNode; pie?: ReactNode }) {
+/** `grande`: formularios. En el celular ocupa la pantalla y desliza por dentro. */
+export function Modal({ titulo, cerrar, children, pie, grande }: { titulo: string; cerrar: () => void; children: ReactNode; pie?: ReactNode; grande?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => { const d = ref.current!; if (!d.open) d.showModal(); return () => d.close() }, [])
-  return <dialog ref={ref} aria-label={titulo} onCancel={(e) => { e.preventDefault(); cerrar() }}>
+  return <dialog ref={ref} className={grande ? 'grande' : undefined} aria-label={titulo} onCancel={(e) => { e.preventDefault(); cerrar() }}>
     <header><h2>{titulo}</h2><button type="button" className="icono" aria-label="Cerrar" onClick={cerrar}><X size={20} /></button></header>
     <div className="cuerpo">{children}</div>{pie ? <footer>{pie}</footer> : null}
   </dialog>

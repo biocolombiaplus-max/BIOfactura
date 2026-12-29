@@ -21,7 +21,7 @@ function Editar({ p, inicial, cerrar }: { p: Persona; inicial: Incentivos; cerra
     if (x.niveles.some((n, i) => !n.ventas || (i && n.ventas <= x.niveles[i - 1].ventas) || (i && n.bono < x.niveles[i - 1].bono))) return aviso('Cada meta debe ser mayor que la anterior, y su bono también.', true)
     guardar('personas', { ...p, incentivos: conIncentivos(p, { ...x, activo: true }) }); aviso('Metas guardadas'); cerrar()
   }
-  return <Modal titulo="Metas y bonos" cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar</Boton></>}><div className="form">
+  return <Modal grande titulo="Metas y bonos" cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar</Boton></>}><div className="form">
     <div><Boton onClick={() => setX(recomendado(x.desde))}>Usar los valores de la empresa</Boton></div>
     {x.niveles.map((n, i) => <div className="rejilla" key={n.nombre}><Campo label={`Meta ${n.nombre}: entra de clientes nuevos`}><Numero prefijo="$" valor={n.ventas} alCambiar={(ventas) => nivel(i, { ventas })} /></Campo><Campo label={`Bono ${n.nombre}`}><Numero prefijo="$" valor={n.bono} alCambiar={(bono) => nivel(i, { bono })} /></Campo></div>)}
     <section><h2>Cartera al día</h2><div className="rejilla tres"><Campo label="% pagado a tiempo"><Numero valor={x.cartera.pct} alCambiar={(pct) => setX({ ...x, cartera: { ...x.cartera, pct } })} /></Campo><Campo label="Mínimo de mensualidades"><Numero valor={x.cartera.minimo} alCambiar={(minimo) => setX({ ...x, cartera: { ...x.cartera, minimo } })} /></Campo><Campo label="Bono"><Numero prefijo="$" valor={x.cartera.bono} alCambiar={(bono) => setX({ ...x, cartera: { ...x.cartera, bono } })} /></Campo></div></section>

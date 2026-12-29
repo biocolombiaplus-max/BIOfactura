@@ -33,7 +33,7 @@ export function Ingreso({ error }: { error: ReactNode }) {
       <Boton v="primario" type="submit" disabled={ocupado}>{ocupado ? 'Un momento…' : TEXTOS[modo][1]}</Boton>
     </form>
     {modo === 'entrar' ? <><button className="enlace" onClick={() => pasar('recuperar')}>Olvidé mi clave</button>
-      <div className="primera"><span>¿Es tu primera vez aquí?</span><Boton onClick={() => pasar('crear')}>Crear cuenta</Boton></div></> : <button className="enlace" onClick={() => pasar('entrar')}>Ya tengo cuenta</button>}
+      <div className="primera"><span>¿Trabajas en el equipo? Entra con el usuario que te enviaron.</span><span>¿Vas a registrar tu propia empresa? <button className="enlace" onClick={() => pasar('crear')}>Crear cuenta</button></span></div></> : <button className="enlace" onClick={() => pasar('entrar')}>Ya tengo cuenta</button>}
   </main><Avisos /></div>
 }
 

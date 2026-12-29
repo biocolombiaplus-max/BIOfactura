@@ -1,12 +1,12 @@
 /** Mi equipo: el dueño crea a la persona, su contrato y su acceso, confirma pagos, aprueba contenido y paga. */
 import { useState } from 'react'
 import { Copy, Eye, KeyRound, Pencil, Plus, ScrollText, Trash2 } from 'lucide-react'
-import type { AppPropia, Persona } from '../domain/types'
+import type { AppPropia, Empresa, Persona } from '../domain/types'
 import { nuevoDocumento, enlaceWhatsapp } from '../domain/documentos'
 import { appDe, CATALOGO, marcaDe, modeloDe } from '../domain/catalogoApps'
 import { finEtapa, iniciales, personaNueva } from '../domain/equipo'
 import { clausula, clausulaAlta } from '../domain/incentivos'
-import { numero, enLetras, fechaLarga, hoy, idTexto, pesos } from '../domain/formato'
+import { nombreVisible, numero, enLetras, fechaLarga, hoy, idTexto, pesos } from '../domain/formato'
 import { legalDesde, plantilla } from '../domain/plantillas'
 import { terceroDePersona } from '../data/equipo'
 import { borrar, guardar, hayNube, leer, mirarComo, nube, useDatos } from '../data/store'
@@ -51,19 +51,21 @@ export function crearContratoOps(p: Persona) {
 }
 
 const claveNueva = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(12)); return [...r].map((x, i) => (i && i % 4 === 0 ? '-' : '') + a[x % a.length]).join('') }
+/** Va con el enlace en la primera línea útil: WhatsApp muestra ahí el logo de la empresa. */
+const bienvenida = (p: Persona, e?: Empresa) => `Hola ${p.nombre.split(' ')[0]}. Te damos la bienvenida al equipo de *${e ? nombreVisible(e) : 'la empresa'}*.\n\nAquí está tu app de trabajo y cómo ponerla en tu celular y en tu computador:\n${location.origin}/equipo`
 function Acceso({ p }: { p: Persona }) {
-  const { reglasViejas } = useDatos(), [abierto, setAbierto] = useState(false), [correo, setCorreo] = useState(p.correo ?? ''), [clave, setClave] = useState(claveNueva), [ocupado, setOcupado] = useState(false), [listo, setListo] = useState<string>()
+  const { reglasViejas, empresa } = useDatos(), [abierto, setAbierto] = useState(false), [correo, setCorreo] = useState(p.correo ?? ''), [clave, setClave] = useState(claveNueva), [ocupado, setOcupado] = useState(false), [listo, setListo] = useState<string>()
   const hacer = async (f: () => Promise<void>) => { setOcupado(true); try { await f() } catch (e) { aviso((e as Error).message, true) } finally { setOcupado(false) } }
   const crear = () => hacer(async () => {
     if (clave.length < 10) throw new Error('Usa una clave de al menos 10 caracteres.')
     const uid = await (await nube()).crearAcceso(p.id, correo, clave)
-    guardar('personas', { ...p, uid, correoAcceso: correo.trim(), activo: true }); setListo(`Hola ${p.nombre.split(' ')[0]}. Ya tienes tu módulo.\nIngresa en: ${location.origin}\nUsuario: ${correo.trim()}\nClave: ${clave}\nCámbiala en Mi perfil la primera vez que entres.`); setAbierto(false)
+    guardar('personas', { ...p, uid, correoAcceso: correo.trim(), activo: true }); setListo(`${bienvenida(p, empresa)}\n\n*Usuario:* ${correo.trim()}\n*Clave temporal:* ${clave}\n\nCámbiala en Mi perfil la primera vez que entres.`); setAbierto(false)
   })
   const cambiar = (activo: boolean) => hacer(async () => { await (await nube()).cambiarAcceso(p.uid!, activo); guardar('personas', { ...p, activo }); aviso(activo ? 'Acceso activado' : 'Acceso retirado') })
   return <section className="bloque"><h2>Usuario y clave</h2>
     {listo ? <><p className="datos-acceso">{listo}</p><p className="tenue">Guárdala ahora: por seguridad la clave no se vuelve a mostrar.</p><div className="grupo-bot"><Boton v="primario" onClick={() => navigator.clipboard.writeText(listo).then(() => aviso('Copiado'))}><Copy size={17} />Copiar</Boton><Boton onClick={() => window.open(enlaceWhatsapp(p.telefono, listo), '_blank', 'noopener')}>Enviar por WhatsApp</Boton></div></>
       : !hayNube ? <p className="tenue">El acceso con usuario y clave funciona en la versión en la nube.</p>
-      : p.uid ? <><p>Ingresa con <b>{p.correoAcceso}</b>. <span className={'estado ' + (p.activo ? 'e-verde' : 'e-rojo')}>{p.activo ? 'Acceso activo' : 'Acceso retirado'}</span></p><div className="grupo-bot"><Boton disabled={ocupado} onClick={() => hacer(async () => { await (await nube()).recuperar(p.correoAcceso!); aviso('Se envió un correo para cambiar la clave.') })}>Enviar cambio de clave</Boton><Boton disabled={ocupado} onClick={() => cambiar(!p.activo)}>{p.activo ? 'Retirar acceso' : 'Activar acceso'}</Boton></div></>
+      : p.uid ? <><p>Ingresa con <b>{p.correoAcceso}</b>. <span className={'estado ' + (p.activo ? 'e-verde' : 'e-rojo')}>{p.activo ? 'Acceso activo' : 'Acceso retirado'}</span></p><div className="grupo-bot"><Boton v="primario" onClick={() => window.open(enlaceWhatsapp(p.telefono, `${bienvenida(p, empresa)}\n\nEntra con tu usuario: ${p.correoAcceso}`), '_blank', 'noopener')}>Enviar guía por WhatsApp</Boton><Boton disabled={ocupado} onClick={() => hacer(async () => { await (await nube()).recuperar(p.correoAcceso!); aviso('Se envió un correo para cambiar la clave.') })}>Enviar cambio de clave</Boton><Boton disabled={ocupado} onClick={() => cambiar(!p.activo)}>{p.activo ? 'Retirar acceso' : 'Activar acceso'}</Boton></div></>
       : abierto ? <div className="form"><div className="rejilla"><Campo label="Correo con el que ingresa"><Texto type="email" valor={correo} alCambiar={setCorreo} /></Campo><Campo label="Clave temporal"><Texto valor={clave} alCambiar={setClave} /></Campo></div><div className="grupo-bot"><Boton v="primario" disabled={ocupado} onClick={crear}>{ocupado ? 'Creando…' : 'Crear acceso'}</Boton><Boton onClick={() => setAbierto(false)}>Cancelar</Boton></div></div>
       : <><p className="tenue">Verá solo su módulo: sus clientes, documentos, calendario y comisiones. No ve tus costos, facturas, proveedores, datos de la DIAN ni los documentos que haces tú.</p><Boton v="primario" disabled={reglasViejas} onClick={() => setAbierto(true)}><KeyRound size={17} />Crear usuario y clave</Boton></>}
   </section>

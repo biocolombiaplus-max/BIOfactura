@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="es-CO">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Bienvenida al equipo · Bio Colombia Plus</title>
+<meta name="description" content="Instala la app en tu celular o computador, entra con tu usuario y empieza.">
+<meta name="robots" content="noindex">
+<meta property="og:type" content="website"><meta property="og:locale" content="es_CO"><meta property="og:site_name" content="Bio Colombia Plus">
+<meta property="og:title" content="Tu app de trabajo en Bio Colombia Plus"><meta property="og:description" content="Instálala en tu celular o computador, entra con tu usuario y empieza.">
+<meta property="og:url" content="https://bi-ofactura.vercel.app/equipo"><meta property="og:image" content="https://bi-ofactura.vercel.app/marca/compartir.png"><meta property="og:image:type" content="image/png"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta property="og:image:alt" content="Logo de Bio Plus Colombia">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="theme-color" content="#FFFFFF"><meta name="apple-mobile-web-app-title" content="BIOfactura">
+<link rel="icon" href="/marca/emblema.svg"><link rel="apple-touch-icon" href="/marca/icono-512.png"><link rel="manifest" href="/manifest.webmanifest">
+<style>
+@font-face{font-family:Garamond;src:url(/equipo/EBGaramond-500-normal.ttf);font-weight:500;font-display:swap}
+@font-face{font-family:Franklin;src:url(/equipo/LibreFranklin-400-normal.ttf);font-weight:400;font-display:swap}
+@font-face{font-family:Franklin;src:url(/equipo/LibreFranklin-600-normal.ttf);font-weight:600;font-display:swap}
+:root{--noche:#2E2148;--morado:#5B3F86;--claro:#EFEBF5;--naranja:#B95A29;--gris:#625C70;--linea:#E0DCE8;color-scheme:light}
+*{box-sizing:border-box;margin:0;padding:0}[hidden]{display:none!important}
+body{font:400 18px/1.5 Franklin,system-ui,sans-serif;color:#231F2E;background:#fff;-webkit-text-size-adjust:100%}
+.c{width:min(680px,100% - 40px);margin-inline:auto}
+header{padding:36px 0 30px;border-bottom:1px solid var(--linea);background:#fff}header img{width:min(270px,72%);height:auto;display:block}
+h1{font:500 clamp(38px,9vw,56px)/1.05 Garamond,Georgia,serif;color:var(--noche);margin:30px 0 12px;text-wrap:balance}
+h2{font:500 clamp(29px,6vw,36px)/1.12 Garamond,Georgia,serif;color:var(--noche);margin-bottom:14px;text-wrap:balance}
+section{padding:38px 0 0}p{max-width:58ch}.t{color:var(--gris)}
+.btn{display:flex;align-items:center;justify-content:center;gap:10px;width:100%;min-height:58px;padding:10px 24px;border:0;border-radius:10px;background:var(--naranja);color:#fff;font:600 19px Franklin,sans-serif;text-decoration:none;cursor:pointer}.btn:hover{background:#A24D21}.btn.m{background:var(--morado);margin-bottom:18px}.btn.m:hover{background:#4A3270}
+:focus-visible{outline:3px solid var(--naranja);outline-offset:3px}
+.sel{display:grid;grid-template-columns:repeat(3,1fr);gap:4px;background:var(--claro);border-radius:12px;padding:4px;margin-bottom:20px}.sel button{min-height:50px;border:0;border-radius:9px;background:none;font:600 16px Franklin,sans-serif;color:var(--morado);cursor:pointer}.sel [aria-selected=true]{background:var(--morado);color:#fff}
+ol{list-style:none;counter-reset:n}li{position:relative;padding:14px 0 14px 54px;border-bottom:1px solid var(--linea);counter-increment:n}li:last-child{border:0}li::before{content:counter(n);position:absolute;left:0;top:12px;width:36px;height:36px;border-radius:50%;background:var(--claro);color:var(--morado);font-weight:600;display:grid;place-items:center}
+li b{font-weight:600}li svg{width:24px;height:24px;vertical-align:-6px;color:var(--morado);margin:0 2px}
+.ok{background:#EDF5E8;color:#2F5A17;border-radius:10px;padding:16px 18px}
+.fin{background:var(--noche);color:#fff;margin-top:44px;padding:38px 0 max(44px,env(safe-area-inset-bottom))}.fin h2{color:#fff}.fin p{color:#DDD5EC;margin-bottom:22px}
+</style>
+</head>
+<body>
+<header><div class="c"><img src="/marca/bio-plus-colombia.svg" width="1692" height="750" alt="Bio Plus Colombia, insumos para la salud"><h1>Te damos la bienvenida al equipo</h1><p>Esta es tu app de trabajo. Aquí llevas tus clientes, cotizaciones, cobros, redes y comisiones.</p></div></header>
+<main class="c">
+<section id="instalar"><h2>1. Pon la app en tu equipo</h2>
+  <p class="ok" id="lista" hidden>La app ya quedó instalada. Búscala con el nombre BIOfactura.</p>
+  <button class="btn m" id="boton" hidden>Instalar la app</button>
+  <div class="sel" role="tablist" aria-label="¿Dónde la vas a usar?"><button role="tab" id="t-android" aria-controls="p-android">Android</button><button role="tab" id="t-iphone" aria-controls="p-iphone">iPhone</button><button role="tab" id="t-pc" aria-controls="p-pc">Computador</button></div>
+  <ol id="p-android" role="tabpanel" aria-labelledby="t-android"><li>Abre este enlace en <b>Chrome</b>.</li><li>Toca los tres puntos <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><circle cx="12" cy="5" r="2"/><circle cx="12" cy="12" r="2"/><circle cx="12" cy="19" r="2"/></svg> de arriba a la derecha.</li><li>Toca <b>Agregar a la pantalla principal</b> o <b>Instalar app</b> y confirma.</li></ol>
+  <ol id="p-iphone" role="tabpanel" aria-labelledby="t-iphone"><li>Abre este enlace en <b>Safari</b>.</li><li>Toca Compartir <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V3M8 7l4-4 4 4M7 11H5v10h14V11h-2"/></svg>. Si no lo ves, está dentro de los tres puntos de abajo.</li><li>Elige <b>Agregar a inicio</b> y toca <b>Agregar</b>.</li></ol>
+  <ol id="p-pc" role="tabpanel" aria-labelledby="t-pc"><li>Abre este enlace en <b>Chrome</b> o <b>Edge</b>.</li><li>En la barra de la dirección, a la derecha, haz clic en el ícono de instalar <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 13v4H3V5h9M8 21h8M17 3v7M14 7.500l3 3 3-3"/></svg>.</li><li>Haz clic en <b>Instalar</b>. Queda en tu escritorio como un programa más.</li></ol>
+</section>
+<section><h2>2. Entra con tu usuario</h2><p>Usa el correo y la clave que te enviamos por WhatsApp. Tu cuenta ya está creada, no tienes que crear otra.</p></section>
+<section><h2>3. Deja listo tu perfil</h2><ol><li>En <b>Mi perfil</b> oprime <b>Cambiar mi clave</b> y pon una que solo sepas tú.</li><li>Escribe la cuenta donde recibes tus pagos y sube tu firma.</li><li>Registra tu primer cliente en <b>Ventas</b>.</li></ol></section>
+</main>
+<div class="fin"><div class="c"><h2>¿Todo listo?</h2><p>Si algo no te funciona, responde el mensaje de WhatsApp donde recibiste este enlace.</p><a class="btn" href="/">Abrir la app</a></div></div>
+<script>
+(function () {
+  var q = function (s) { return document.getElementById(s) }, ids = ['android', 'iphone', 'pc'], ua = navigator.userAgent, pedir
+  function ver(k, foco) { ids.forEach(function (i) { var t = q('t-' + i), v = i === k; q('p-' + i).hidden = !v; t.setAttribute('aria-selected', v); t.tabIndex = v ? 0 : -1; if (v && foco) t.focus() }) }
+  ids.forEach(function (i, n) { q('t-' + i).onclick = function () { ver(i) }; q('t-' + i).onkeydown = function (e) { var d = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? 2 : 0; if (d) ver(ids[(n + d) % 3], true) } })
+  ver(/iPhone|iPad|iPod/.test(ua) || (/Mac/.test(ua) && navigator.maxTouchPoints > 1) ? 'iphone' : /Android/.test(ua) ? 'android' : 'pc')
+  function hecho() { q('lista').hidden = false; q('boton').hidden = true }
+  addEventListener('beforeinstallprompt', function (e) { e.preventDefault(); pedir = e; q('boton').hidden = false })
+  q('boton').onclick = function () { pedir.prompt(); pedir.userChoice.then(function () { q('boton').hidden = true }) }
+  addEventListener('appinstalled', hecho)
+  if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) hecho()
+})()
+</script>
+</body></html>

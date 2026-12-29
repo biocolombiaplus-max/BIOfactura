@@ -9,7 +9,7 @@ import { idTexto, nombreVisible, pesos } from '../domain/formato'
 import { conLineas, conTabla, legalDesde, plantilla, PLANTILLAS, pendientes, preciosOcultos, valorNumero, valorSumaProductos, variables } from '../domain/plantillas'
 import { borrar, emitir, guardar, useDatos } from '../data/store'
 import { generarPdf, nombreArchivo } from '../pdf/generar'
-import { aIva, detalleDe, FichaProducto, FichaTercero, IVAS, productoNuevo, terceroNuevo } from './fichas'
+import { aIva, detalleDe, EstadoEquipo, FichaProducto, FichaTercero, IVAS, productoNuevo, terceroNuevo } from './fichas'
 import { Area, aviso, Boton, Buscador, Campo, descargar, Elegir, Foto, ir, Modal, Numero, Petalo, Texto } from './kit'
 import { Vista } from './Vista'
 
@@ -197,7 +197,7 @@ const Interruptor = ({ texto, valor, set }: { texto: string; valor?: boolean; se
 function Lineas({ d, set }: { d: Documento; set: Poner }) {
   const { empresa, productos } = useDatos(), e = empresa!, [ficha, setFicha] = useState<Producto>()
   const compra = d.tipo === 'orden_compra', sinIva = e.responsableIva === 'no' && !compra, legal = d.tipo === 'legal', sinPrecio = d.tipo === 'remision' || (legal && preciosOcultos(d) && d.plantilla !== 'comodato')
-  const agregar = (p: Producto) => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), productoId: p.id, codigo: p.codigo, nombre: p.nombre, detalle: detalleDe(p), unidad: p.unidad, cantidad: 1, precio: compra ? p.costo ?? 0 : p.precio, descuento: 0, iva: sinIva ? 'EXC' : p.iva, imagen: p.imagen }] })
+  const agregar = (p: Producto) => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), productoId: p.id, codigo: p.codigo, nombre: p.nombre, detalle: detalleDe(p), unidad: p.unidad, cantidad: 1, precio: compra ? p.costo ?? 0 : p.precio, descuento: 0, iva: sinIva ? 'EXC' : p.iva, imagen: p.imagen, condicion: p.condicion, condicionNota: p.condicionNota }] })
   const cambiar = (id: string, x: Partial<Linea>) => set((d) => ({ lineas: d.lineas.map((l) => (l.id === id ? { ...l, ...x } : l)) }))
   const T = totales(d.lineas, d.retenciones), pactado = valorNumero(d.campos?.valor), suma = Math.round(T.total)
   return <section><h2>Productos y servicios</h2>
@@ -210,6 +210,7 @@ function Lineas({ d, set }: { d: Documento; set: Poner }) {
           <Campo label="Dto. %"><Numero valor={l.descuento} alCambiar={(x) => cambiar(l.id, { descuento: Math.min(x, 100) })} /></Campo>
           {!sinIva || l.iva !== 'EXC' ? <Campo label="IVA"><Elegir valor={String(l.iva)} alCambiar={(v) => cambiar(l.id, { iva: aIva(v) })} opciones={IVAS} /></Campo> : null}</> : null}
       </div>
+      <EstadoEquipo x={l} set={(c) => cambiar(l.id, c)} />
       <details><summary>Descripción{!sinPrecio ? <b>{pesos(totalLinea(l).base)}</b> : null}</summary><Area valor={l.detalle} alCambiar={(detalle) => cambiar(l.id, { detalle })} /></details>
     </article>)}
     <Buscador etiqueta="Agregar producto o servicio" placeholder="+ Agregar producto o servicio" opciones={productos.map((p) => ({ id: p.id, titulo: p.nombre, img: p.imagen, sub: pesos(compra ? p.costo ?? 0 : p.precio), busca: p.codigo + ' ' + p.categoria }))} alElegir={(id) => agregar(productos.find((p) => p.id === id)!)} crear={(q) => setFicha(productoNuevo(e.id, q))} />

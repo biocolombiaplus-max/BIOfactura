@@ -3,6 +3,7 @@ import { saldo, totales } from './calculo'
 import { cufe, generarXml, validarFiscal } from './dian'
 import { combinarEmpresa, convertir, enlaceWhatsapp, nuevoDocumento, sinTercero, pagoTexto, siguienteNumero } from './documentos'
 import { conEntrega, entregaInicial } from './entrega'
+import { conEstado, estadoTexto } from './estado'
 import { dv, enLetras, enParrafos, MUNICIPIOS, paraPdf, sumarDias } from './formato'
 import { componer, conLineas, legalDesde, pendientes, PLANTILLAS, variables } from './plantillas'
 import { empresaDemo, tercerosDemo } from '../data/demo'
@@ -125,6 +126,14 @@ describe('entrega e instalación', () => {
     const l = [{ id: '1', nombre: 'Equipo', unidad: 'Unidad', cantidad: 2, precio: 1000000, descuento: 0, iva: 'EXC' } as Linea], x = { ...c, ...conLineas(c, { lineas: l }) }
     expect(x.campos!.valor).toBe('2000000'); expect(texto(x)).toMatch(/siguientes bienes:$/m)
     expect(conLineas({ ...c, campos: { ...c.campos, valor: '8900000' } }, { lineas: l }).campos).toBeUndefined()
+  })
+  it('un equipo usado se declara, y con una aclaración no se afirma que todo esté perfecto', () => {
+    expect(estadoTexto({ condicion: 'usado' })!.frase).toMatch(/perfectamente/); expect(estadoTexto({ condicion: 'usado', condicionNota: 'Rayón en la tapa' })!.frase).toBe('Revisado antes de la venta. Se informa al cliente: Rayón en la tapa.')
+    expect(estadoTexto({ condicion: 'usado', condicionNota: 'x' })!.sello).not.toMatch(/100/); expect(estadoTexto({})).toBeUndefined()
+    const p = PLANTILLAS.find((x) => x.id === 'compraventa')!, c = legalDesde(p, nuevoDocumento(e, 'legal'), undefined, t), l = { id: '1', nombre: 'Equipo', unidad: 'Unidad', cantidad: 1, precio: 1, descuento: 0, iva: 'EXC' } as Linea
+    const ver = (x: Linea) => { const d = { ...c, lineas: [x] }; return conEstado(componer(d.cuerpo!, variables(d, e, t)), d).map((b) => b.texto) }
+    expect(ver(l)).not.toContain('Estado de los bienes'); const u = ver({ ...l, condicion: 'usado' })
+    expect(u.indexOf('Estado de los bienes')).toBe(u.indexOf('Valor') - 3); expect(u.join(' ')).not.toMatch(/Entregar bienes nuevos/)
   })
   it('oculta el proveedor solo en la orden de compra', () => { const o = nuevoDocumento(e, 'orden_compra'), p = { nombre: 'X' } as Tercero; expect([sinTercero(o), sinTercero(o, p), sinTercero({ ...o, ocultarTercero: true }, p), sinTercero({ ...cot, ocultarTercero: true }, p)]).toEqual([true, false, true, false]) })
   it('pasa a la factura pero no a la orden de compra', () => { expect(convertir(cot, 'factura', e).entrega).toEqual(con); expect(convertir(cot, 'orden_compra', e).entrega).toBeUndefined(); expect(nuevoDocumento(e, 'orden_compra').mostrarImagenes).toBe(true) })

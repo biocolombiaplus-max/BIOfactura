@@ -2,6 +2,7 @@ import { Document, Page, Text, View } from '@react-pdf/renderer'
 import type { Documento, Empresa, Tercero } from '../domain/types'
 import { type Bloque, componer, esClausulado, ordinal, plantilla, preciosOcultos, variables } from '../domain/plantillas'
 import { conEntrega } from '../domain/entrega'
+import { conEstado } from '../domain/estado'
 import { fechaLarga, idTexto, nombreVisible } from '../domain/formato'
 import { Encabezado, Firma, GRIS, Pie, s } from './base'
 import { TablaItems } from './Comercial'
@@ -11,7 +12,7 @@ const Rico = ({ t }: { t: string }) => <>{t.split(/(\*\*[^*]+\*\*)/).filter(Bool
 const GAR = { fontFamily: 'Garamond', fontSize: 11.6, lineHeight: 1.36 }
 
 export function Legal({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
-  const p = plantilla(d.plantilla), v = variables(d, e, t), bloques = conEntrega(componer(d.cuerpo ?? '', v), d), claus = esClausulado(d.plantilla)
+  const p = plantilla(d.plantilla), v = variables(d, e, t), bloques = conEntrega(conEstado(componer(d.cuerpo ?? '', v), d), d), claus = esClausulado(d.plantilla)
   const num = new Map<number, number>()
   bloques.forEach((b, i) => { if (b.tipo === 'titulo') num.set(i, num.size) })
   const natural = t.tipoPersona === 'natural'

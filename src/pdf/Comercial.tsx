@@ -3,6 +3,7 @@ import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import type { Documento, Empresa, Linea, Tercero } from '../domain/types'
 import { totales, totalLinea, usaValor } from '../domain/calculo'
 import { filasEntrega } from '../domain/entrega'
+import { estadoTexto } from '../domain/estado'
 import { META, pideCobro, telefonoTexto, sinTercero } from '../domain/documentos'
 import { CONCEPTOS, esElectronico, MEDIOS_PAGO } from '../domain/dian'
 import { enParrafos, enLetras, fechaLarga, idTexto, nombreVisible, numero, pesos } from '../domain/formato'
@@ -13,6 +14,17 @@ export interface Extras { compacto?: boolean; qr?: string; qrSoporte?: string; c
 const nombreIva = (t: Linea['iva']) => (t === 'EXC' ? 'Excl.' : `${t}%`)
 
 const Marco = ({ src, lado }: { src: string; lado: number }) => <View style={{ width: lado, height: lado, borderWidth: 0.8, borderColor: LINEA, borderRadius: 5, padding: 5, backgroundColor: '#fff' }}><Image src={src} style={{ width: '100%', height: '100%', objectFit: 'contain' }} /></View>
+
+/** Sello de equipo nuevo o usado, con su aclaración. */
+function Condicion({ l, e }: { l: Linea; e: Empresa }) {
+  const x = estadoTexto(l)
+  if (!x) return null
+  const c = x.aclara ? '#A2461A' : l.condicion === 'usado' ? '#3E7420' : e.colorPrimario
+  return <View style={{ marginTop: 2, marginBottom: 3 }}>
+    <Text style={{ alignSelf: 'flex-start', fontSize: 7.2, fontWeight: 700, color: c, backgroundColor: tinte(c, 0.1), paddingVertical: 1.5, paddingHorizontal: 6, borderRadius: 7 }}>{x.sello}</Text>
+    {x.frase ? <Text style={{ fontSize: 7.8, lineHeight: 1.3, marginTop: 2 }}>{x.frase}</Text> : null}
+  </View>
+}
 
 export function TablaItems({ lineas, e, imagenes, sinPrecios, serif, compacto }: { compacto?: boolean; lineas: Linea[]; e: Empresa; imagenes?: boolean; sinPrecios?: boolean; serif?: boolean }) {
   const conIva = lineas.some((l) => l.iva !== 'EXC') && !sinPrecios, conDesc = lineas.some((l) => l.descuento > 0) && !sinPrecios
@@ -41,6 +53,7 @@ export function TablaItems({ lineas, e, imagenes, sinPrecios, serif, compacto }:
         <View style={{ flex: 1 }}>
           <Text style={s.negrita}>{l.nombre}</Text>
           {l.codigo ? <Text style={s.etiqueta}>Ref. {l.codigo}</Text> : null}
+          <Condicion l={l} e={e} />
           {l.detalle ? <Text style={{ color: GRIS, fontSize: compacto ? 7.5 : 7.8, lineHeight: compacto ? 1.25 : 1.35 }}>{l.detalle}</Text> : null}
         </View>
       </View>
@@ -53,6 +66,7 @@ export function TablaItems({ lineas, e, imagenes, sinPrecios, serif, compacto }:
         <View>
           <Text style={{ fontWeight: 700, fontSize: 10.4, lineHeight: 1.25, marginBottom: 1.5 }}>{i + 1}. {l.nombre}</Text>
           {l.codigo ? <Text style={s.etiqueta}>Ref. {l.codigo}</Text> : null}
+          <Condicion l={l} e={e} />
           {l.detalle ? <Text style={{ color: GRIS, fontSize: 8, lineHeight: 1.4, marginTop: 1 }}>{l.detalle}</Text> : null}
         </View>
         {l.imagen ? <View style={[s.fila, { gap: 6, marginTop: 4, justifyContent: 'flex-end' }]}>{cifras(l)}</View> : null}
@@ -135,6 +149,7 @@ function Fichas({ d, e }: { d: Documento; e: Empresa }) {
     <View style={{ flex: 1, justifyContent: 'center' }}>
       <Text style={{ fontFamily: 'Garamond', fontSize: 18, lineHeight: 1.2, color: e.colorPrimario }}>{l.nombre}</Text>
       <View style={{ width: 34, height: 2.5, backgroundColor: e.colorAcento, marginVertical: 8 }} />
+      <Condicion l={l} e={e} />
       {l.detalle ? <Text style={{ fontSize: 9.4, lineHeight: 1.5 }}>{l.detalle}</Text> : null}
       <Text style={{ fontSize: 12.5, fontWeight: 700, marginTop: 10, lineHeight: 1.2 }}>{pesos(l.precio)}</Text>
       <Text style={s.etiqueta}>por {l.unidad.toLowerCase()}{l.iva === 'EXC' ? '' : `, más IVA del ${l.iva}%`}</Text>

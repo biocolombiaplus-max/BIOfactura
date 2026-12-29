@@ -36,10 +36,11 @@ export const camposEntrega = (d: Pick<Documento, 'tipo' | 'plantilla'>) => CAMPO
 export const filasEntrega = (d: Pick<Documento, 'tipo' | 'plantilla' | 'entrega'>) => (admiteEntrega(d) ? camposEntrega(d).map((c) => ({ label: c.label, texto: d.entrega?.[c.k]?.trim() ?? '' })).filter((f) => f.texto) : [])
 
 /** Condiciones guardadas por el usuario o, si no hay, las sugeridas. El lugar sale de la dirección de quien recibe. */
-export function entregaInicial(d: Pick<Documento, 'tipo'>, e: Empresa, t?: Tercero): Entrega {
+export function entregaInicial(d: Pick<Documento, 'tipo'> & Partial<Pick<Documento, 'lineas'>>, e: Empresa, t?: Tercero): Entrega {
   const lado = ladoEntrega(d), recibe = lado === 'compra' ? e : t
   const lugar = recibe?.direccion ? [recibe.direccion, municipio(recibe.municipio)?.nombre].filter(Boolean).join(', ') : ''
-  return { ...(e.entregaBase?.[lado] ?? SUGERIDA[lado]), lugar }
+  const base = { ...(e.entregaBase?.[lado] ?? SUGERIDA[lado]), lugar }
+  return d.lineas?.some((l) => l.condicion === 'usado') ? { ...base, recepcion: base.recepcion?.replace('Equipo nuevo, en su empaque original', 'Equipo en el estado acordado') } : base
 }
 
 /** Agrega las condiciones como cláusula, antes de la última, para no mover la numeración de las demás. */

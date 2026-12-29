@@ -70,3 +70,4 @@ dialog{border:0;border-radius:12px;padding:0;width:min(680px,calc(100vw - 24px))
 .nube{display:flex;align-items:center;gap:8px;font-size:13px;color:#D9D1E8;margin:-8px 0 0;padding:0 2px}
 textarea{field-sizing:content;max-height:460px}
 .falta{scroll-margin-top:130px}
+.estado-equipo{gap:10px}

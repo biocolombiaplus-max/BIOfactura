@@ -60,6 +60,7 @@ export interface Empresa extends Identidad {
 
 export interface Tercero extends Base, Identidad { rol: 'cliente' | 'proveedor' | 'ambos'; contacto?: string; notas?: string }
 
+export type Condicion = '' | 'nuevo' | 'usado'
 export type TarifaIva = 19 | 5 | 0 | 'EXC'
 
 export interface Producto extends Base {
@@ -67,6 +68,7 @@ export interface Producto extends Base {
   tipo: 'producto' | 'servicio'
   precio: number; costo?: number; iva: TarifaIva; unidad: string
   marca?: string; modelo?: string; invima?: string; garantia?: string; imagen?: string
+  condicion?: Condicion; condicionNota?: string
 }
 
 export interface Linea {
@@ -74,6 +76,9 @@ export interface Linea {
   unidad: string; cantidad: number; precio: number; descuento: number; iva: TarifaIva
   /** Sin definir: usa la foto del catálogo. Vacía: el usuario la quitó de este documento. */
   imagen?: string
+  condicion?: Condicion
+  /** En un equipo usado: defecto o situación que el cliente debe conocer. Vacía: funciona perfectamente. */
+  condicionNota?: string
 }
 
 export interface Retencion { tipo: 'fuente' | 'iva' | 'ica'; tarifa: number }

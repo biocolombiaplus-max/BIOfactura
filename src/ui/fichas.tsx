@@ -1,11 +1,17 @@
 import { useState } from 'react'
-import type { Identidad, Producto, TarifaIva, Tercero, TipoId } from '../domain/types'
+import type { Condicion, Identidad, Producto, TarifaIva, Tercero, TipoId } from '../domain/types'
 import { dv, TIPOS_ID } from '../domain/formato'
+import { ESTADOS } from '../domain/estado'
 import { guardar, leer, useDatos } from '../data/store'
 import { Area, aviso, Boton, Campo, Elegir, Modal, Municipio, Foto, Numero, Texto } from './kit'
 
 const nuevo = (empresaId: string) => ({ id: crypto.randomUUID(), empresaId, creado: new Date().toISOString(), actualizado: '' })
 export const terceroNuevo = (empresaId: string, rol: Tercero['rol'], nombre = ''): Tercero => ({ ...nuevo(empresaId), nombre, rol, tipoPersona: 'juridica', tipoId: '31', numeroId: '', responsableIva: 'sin_definir', responsabilidades: ['R-99-PN'] })
+/** Nuevo o usado. En un usado sin aclaraciones el documento dice que está 100 % operativo. */
+export function EstadoEquipo({ x, set }: { x: { condicion?: Condicion; condicionNota?: string }; set: (p: { condicion?: Condicion; condicionNota?: string }) => void }) {
+  return <div className="form estado-equipo"><Campo label="Estado del equipo"><Elegir valor={x.condicion ?? ''} alCambiar={(v) => set({ condicion: v as Condicion })} opciones={ESTADOS} /></Campo>
+    {x.condicion === 'usado' ? <Campo label="¿Hay algo que aclarar? (opcional)" ayuda={x.condicionNota?.trim() ? 'El documento informa esta situación y no dice que todo esté perfecto.' : 'Vacío: el documento dice que está usado, 100 % operativo y que todo funciona perfectamente.'}><Area filas={2} valor={x.condicionNota} alCambiar={(condicionNota) => set({ condicionNota })} placeholder="Ejemplo: rayón en la tapa lateral, no afecta el funcionamiento" /></Campo> : null}</div>
+}
 export const productoNuevo = (empresaId: string, nombre = ''): Producto => ({ ...nuevo(empresaId), codigo: '', nombre, categoria: 'Equipos médicos', tipo: 'producto', precio: 0, iva: leer().empresas.find((e) => e.id === empresaId)?.responsableIva === 'si' ? 19 : 'EXC', unidad: 'Unidad' })
 
 export const CATEGORIAS = ['Equipos médicos', 'Laboratorio', 'Odontología', 'Insumos', 'Software', 'Marketing digital', 'Servicios']
@@ -72,7 +78,8 @@ export function FichaProducto({ inicial, cerrar, alGuardar }: { inicial: Product
         <Campo label="Marca"><Texto valor={p.marca} alCambiar={(marca) => set({ marca })} /></Campo>
         <Campo label="Modelo"><Texto valor={p.modelo} alCambiar={(modelo) => set({ modelo })} /></Campo>
         <Campo label="Registro INVIMA"><Texto valor={p.invima} alCambiar={(invima) => set({ invima })} /></Campo>
-        <Campo label="Garantía"><Texto valor={p.garantia} alCambiar={(garantia) => set({ garantia })} placeholder="12 meses" /></Campo></> : null}
+        <Campo label="Garantía"><Texto valor={p.garantia} alCambiar={(garantia) => set({ garantia })} placeholder="12 meses" /></Campo>
+        <div className="ancho"><EstadoEquipo x={p} set={set} /></div></> : null}
     </div>
   </Modal>
 }

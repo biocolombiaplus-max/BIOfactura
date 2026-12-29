@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Minus, Plus } from 'lucide-react'
 import type { Persona } from '../domain/types'
 import { type Periodo } from '../domain/equipo'
-import { avance, calcular, equivale, ganancias, primerPago, vigente, type Ganancia } from '../domain/incentivos'
+import { avance, calcular, equivale, ganancias, primerPago, vigente, type Avance, type Ganancia } from '../domain/incentivos'
 import { fechaLarga, hoy, numero, pesos, sumarDias } from '../domain/formato'
 import { useDatos } from '../data/store'
 import { cartera } from '../domain/ventas'
@@ -27,6 +27,15 @@ function Medalla({ i, ganada }: { i: number; ganada: boolean }) {
 }
 const redondo = (n: number) => { const m = Math.round(n / 1e4) / 100; return n >= 1e6 ? `$ ${String(m).replace('.', ',')} ${m === 1 ? 'millón' : 'millones'}` : pesos(n) }
 
+/** Avance hacia el bono por cartera: la marca señala el porcentaje que hay que alcanzar. */
+function BonoCartera({ p, x }: { p: Persona; x: Avance }) {
+  const { cartera: c, inc: { cartera: m } } = x, v = c.total ? Math.floor(c.aTiempo / c.total * 100) : 0
+  if (!m.bono) return null
+  return <div className={'bono-cartera' + (c.cumple ? ' si' : '')}><div className="bono-top"><div><b>Bono por cartera al día</b><small>{c.cumple ? 'Vas cumpliendo la meta. Mantenla hasta el cierre.' : c.total < m.minimo ? `Van ${c.total} de mínimo ${m.minimo} mensualidades del mes.` : `${c.aTiempo} de ${c.total} mensualidades pagadas a tiempo.`}</small></div><strong>+{pesos(m.bono)}</strong></div>
+    <div className="bono-barra" role="progressbar" aria-label="Mensualidades pagadas a tiempo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}><i style={{ width: v + '%' }} /><u style={{ left: m.pct + '%' }} /></div>
+    <p><b>{c.total ? `${v} % a tiempo` : 'Aún sin mensualidades'}</b><span>Meta: {m.pct} %</span></p><small>Cuenta a tiempo si el cliente paga máximo {p.gracia} días después de su fecha.</small></div>
+}
+
 export function Panel({ p, per, dueno }: { p: Persona; per: Periodo; dueno?: boolean }) {
   const datos = useDatos(), f = hoy(), g = ganancias(p, per, datos, f), x = avance(p, per, datos, f), quedan = Math.max(0, Math.round((Date.parse(per.hasta) - Date.parse(f)) / 864e5)) + 1, cerrado = per.hasta < f, nombre = p.nombre.split(' ')[0]
   const interes = (id: string) => datos.clientesApp.filter((c) => c.estado === 'prospecto' && c.appId === id).length
@@ -49,10 +58,9 @@ export function Panel({ p, per, dueno }: { p: Persona; per: Periodo; dueno?: boo
         <ol>{niveles.map((n, i) => <li key={n.nombre} className={i <= x.nivel ? 'si' : ''}><Medalla i={i} ganada={i <= x.nivel} /><b>{n.nombre}</b><strong>+{pesos(n.bono)}</strong><small>con {redondo(n.ventas)}</small></li>)}</ol></div>
       <p className="ruta-hoy">{dueno ? 'Lleva' : 'Llevas'} <b>{pesos(x.ventas)}</b> en ventas nuevas{x.espera ? <> y <b>{pesos(x.espera)}</b> por confirmar</> : null}. Se paga el bono de la meta más alta.</p>
       {ideas.length && !cerrado ? <div className="meta-ideas"><span>{x.ventas ? 'Lo completas con' : 'Lo logras con'}</span>{ideas.map(({ app, n }, i) => <span key={app.id} className="idea">{i ? 'o ' : ''}<LogoApp a={app} t={26} />{n} {n === 1 ? 'cliente' : 'clientes'} de {app.nombre}</span>)}</div> : null}
-      {x.inc.cartera.bono || x.inc.apps.bono ? <ul className="meta-extra">
-        {x.inc.cartera.bono ? <li className={x.cartera.cumple ? 'si' : ''}><b>Cartera al día: {pesos(x.inc.cartera.bono)}{x.cartera.cumple ? ', ganado' : ''}</b><small>{x.cartera.total ? `${x.cartera.aTiempo} de ${x.cartera.total} mensualidades pagadas a tiempo. ` : ''}Se gana con {x.inc.cartera.pct} % a tiempo y mínimo {x.inc.cartera.minimo} mensualidades.</small></li> : null}
-        {x.inc.apps.bono ? <li className={x.apps.cumple ? 'si' : ''}><b>Varias apps: {pesos(x.inc.apps.bono)}{x.apps.cumple ? ', ganado' : ''}</b><small>{x.apps.lista.length ? `Van ${x.apps.lista.length}: ${x.apps.lista.join(', ')}. ` : ''}Se gana con clientes nuevos de {x.inc.apps.cuantas} apps distintas y la meta {niveles[0].nombre}.</small></li> : null}</ul> : null}
+      {x.inc.apps.bono ? <ul className="meta-extra"><li className={x.apps.cumple ? 'si' : ''}><b>Varias apps: {pesos(x.inc.apps.bono)}{x.apps.cumple ? ', ganado' : ''}</b><small>{x.apps.lista.length ? `Van ${x.apps.lista.length}: ${x.apps.lista.join(', ')}. ` : ''}Se gana con clientes nuevos de {x.inc.apps.cuantas} apps distintas y la meta {niveles[0].nombre}.</small></li></ul> : null}
     </div> : null}
+    {x ? <BonoCartera p={p} x={x} /> : null}
     {pasa && !per.inicial ? <div className={'turbo' + (g.exceso ? ' si' : '')}><span className="turbo-pct">{p.pctAlto} %</span><p>{g.exceso ? <><b>Comisión mayor activada.</b> {pesos(g.exceso)} pasaron de {redondo(pasa)} y pagan {p.pctAlto} %.</> : <><b>Lo que pase de {redondo(pasa)} paga {p.pctAlto} %</b> en vez de {p.pctNuevo} %.</>}</p></div> : null}
   </section>
 }
@@ -77,13 +85,14 @@ export function Puntualidad({ p }: { p: Persona }) {
 }
 
 /** La cartera como una meta: cuánto se ha recuperado, cuánto falta y cuánto se gana al cobrarla. */
-export function PanelCartera({ p, app, desde }: { p?: Persona; app?: string; desde: string }) {
-  const { clientesApp, pagos, apps, yo } = useDatos(), nom = apps.find((a) => a.id === app)?.nombre, c = cartera(clientesApp.filter((x) => !app || x.appId === app), pagos.filter((x) => !nom || x.app === nom), desde, hoy(), p), n = c.tramos[1].clientes + c.tramos[2].clientes, g = p?.gracia ?? 3
+export function PanelCartera({ p, app, per, desde }: { p?: Persona; app?: string; per?: Periodo; desde: string }) {
+  const datos = useDatos(), { clientesApp, pagos, apps, yo } = datos, x = p && per && !app ? avance(p, per, datos, hoy()) : undefined, nom = apps.find((a) => a.id === app)?.nombre, c = cartera(clientesApp.filter((x) => !app || x.appId === app), pagos.filter((x) => !nom || x.app === nom), desde, hoy(), p), n = c.tramos[1].clientes + c.tramos[2].clientes, g = p?.gracia ?? 3
   const T = { tiempo: ['Por vencer', `${numero(p?.pctRecaudo ?? 0)} %`], tarde: [`De 1 a ${g} días vencido`, `${numero(p?.pctTarde ?? p?.pctRecaudo ?? 0)} %`], fuera: [`Desde el día ${g + 1}`, '0 %'] } as const
   return <section className="meta cartera"><div className="gan-top"><div><p>{n ? `Por recuperar de ${n} ${n === 1 ? 'cliente' : 'clientes'}` : 'Cartera al día'}</p><strong className="gan-total">{pesos(c.pendiente)}</strong></div>
     <div className="anillo" role="img" aria-label={`${c.pct} % recuperado`} style={{ '--p': c.pct } as React.CSSProperties}><span><b>{c.pct} %</b>recuperado</span></div></div>
     <p>{c.recuperado ? <>Este mes ya entraron <b>{pesos(c.recuperado)}</b> en mensualidades. </> : null}{n ? '' : 'No hay pagos vencidos. '}</p>
     {yo && p && c.gana ? <div className="turbo si"><span className="turbo-pct">+{pesos(c.gana)}</span><p><b>Tu comisión si cobras a todos hoy.</b>{c.tramos[1].gana ? ' La de los vencidos se pierde con los días.' : ' Que paguen en su fecha o antes.'}</p></div> : null}
+    {x ? <BonoCartera p={p!} x={x} /> : null}
     <ol className="tramos">{c.tramos.map((t) => <li key={t.id} className={'t-' + t.id}><span>{T[t.id][0]}</span><strong>{pesos(t.valor)}</strong><small>{t.clientes} {t.clientes === 1 ? 'cliente' : 'clientes'}{!p ? null : t.id === 'fuera' ? '. Ya no hay comisión' : `. Comisión del ${T[t.id][1]}`}</small></li>)}</ol></section>
 }
 

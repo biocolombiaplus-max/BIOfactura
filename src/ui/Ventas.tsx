@@ -61,8 +61,8 @@ export function PaginaCartera() {
   const { clientesApp, yo, personas } = useDatos(), [app, setApp] = useState(''), { ver, ficha } = useCliente(), f = hoy()
   const l = clientesApp.filter((c) => !app || c.appId === app).map((c) => ({ c, n: nivelCobro(c, f, (yo ?? personas.find((p) => p.id === c.encargado))?.gracia ?? 3) })).filter((x): x is { c: ClienteApp; n: NivelCobro } => !!x.n).sort((a, b) => a.c.corte!.localeCompare(b.c.corte!))
   const de = (n: NivelCobro) => l.filter((x) => x.n === n)
-  const unica = personas.length === 1 ? personas[0] : undefined, quien = yo ?? unica, desde = (quien && periodos(quien, f).findLast((x) => x.desde <= f)?.desde) || f.slice(0, 8) + '01'
+  const unica = personas.length === 1 ? personas[0] : undefined, quien = yo ?? unica, per = quien && periodos(quien, f).findLast((x) => x.desde <= f), desde = per?.desde ?? f.slice(0, 8) + '01'
   return <div className="pagina"><header><h1>Cobros a clientes</h1><p className="tenue sin">Empieza por arriba. El mensaje sale escrito según los días que lleva cada pago.</p></header><FiltroApps valor={app} alCambiar={setApp} />
-    {l.length ? <PanelCartera p={yo ?? unica} app={app} desde={desde} />: <p className="vacio">Aquí aparecen los clientes activos con su fecha de pago. Se activan al registrar el primer pago.</p>}
+    {l.length ? <PanelCartera p={quien} app={app} per={per} desde={desde} />: <p className="vacio">Aquí aparecen los clientes activos con su fecha de pago. Se activan al registrar el primer pago.</p>}
     {(Object.keys(NIVELES) as NivelCobro[]).map((n) => { const x = de(n); if (!x.length) return null; const filas = <ul className="filas">{x.map((y) => <FilaCobro key={y.c.id} c={y.c} n={n} ver={ver} />)}</ul>; return n === 'dia' ? <details key={n}><summary>{NIVELES[n].nombre} ({x.length})</summary><div>{filas}</div></details> : <section key={n} className={'cobro-' + n}><h2>{NIVELES[n].nombre} ({x.length})</h2><p className="tenue">{NIVELES[n].ayuda}</p>{filas}</section> })}{ficha}</div>
 }

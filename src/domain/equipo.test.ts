@@ -92,9 +92,9 @@ describe('incentivos', () => {
     const alto = { ...conExtras('2027-03-03'), niveles: [{ nombre: 'X', ventas: 1, bono: 999 }] }, r: Persona = { ...q, incentivos: conIncentivos(q, alto) }
     expect(avance(r, a, { ...nada, pagos: [n(1200000)] }, '2027-03-20')!.total).toBe(60000); expect(avance(r, b, { ...nada, pagos: [n(1200000, { fecha: '2027-03-05' })] }, '2027-03-20')!.total).toBe(999)
   })
-  it('los valores de la empresa: 100 mil desde 3 millones, 200 mil desde 4 y 350 mil desde 6, sin bonos extra', () => {
+  it('los valores de la empresa: 100 mil desde 3 millones, 200 mil desde 4 y 350 mil desde 6', () => {
     const r: Persona = { ...p, incentivos: [recomendado('2027-02-03')] }, t = (v: number) => avance(r, a, { ...nada, pagos: ['A', 'B', 'C'].map((app) => n(v / 3, { app })) }, '2027-03-10')!.total
-    expect([2999997, 3000000, 4000002, 6000000, 9000000].map(t)).toEqual([0, 100000, 200000, 350000, 350000]); expect(clausula(recomendado(''))).not.toContain('demás bonos')
+    expect([2999997, 3000000, 4000002, 6000000, 9000000].map(t)).toEqual([0, 100000, 200000, 350000, 350000]); expect(clausula(recomendado(''))).toContain('$ 100.000 si al menos el 90% de las mensualidades del periodo se paga a más tardar 8 días')
   })
   it('la propuesta recomendada nunca pasa del 7 % de lo que entra', () => {
     for (const x of simular(p, recomendado(''))) expect(x.pct).toBeLessThanOrEqual(7); expect(clausula(recomendado(''))).toContain('Meta Oro'); expect(clausula(undefined)).toContain('No se pactan')
@@ -112,6 +112,11 @@ describe('comisión de 10 %, y de 12 % solo sobre lo que pase de 6 millones', ()
     const v = (fecha: string) => comision(pago({ fecha, corte: '2027-02-10', valor: 200000 }), q).valor
     expect(['2027-02-05', '2027-02-10', '2027-02-11', '2027-02-18', '2027-02-19'].map(v)).toEqual([2000, 2000, 1000, 1000, 0])
     expect(g([pago({ corte: '2027-02-10', fecha: '2027-02-10' }), pago({ corte: '2027-02-10', fecha: '2027-02-15' }), pago({ corte: '2027-02-10', fecha: '2027-02-25' })])).toMatchObject({ cobros: { puntual: 200000, tarde: 200000 }, comRecaudo: 3000, total: 603000 })
+  })
+  it('cartera al 90 %: 100 mil adicionales, contando a tiempo hasta el día 8', () => {
+    const m = (fecha: string) => pago({ corte: '2027-02-10', fecha, valor: 100000 }), l = [...Array.from({ length: 8 }, () => m('2027-02-10')), m('2027-02-18')]
+    expect(g([...l, m('2027-02-19')])).toMatchObject({ bonos: 100000, detalleBono: 'cartera al día', total: 600000 + 8000 + 500 + 100000 }); expect(g([...l, m('2027-02-19'), m('2027-02-20')]).bonos).toBe(0); expect(g(l.slice(0, 4)).bonos).toBe(0); expect(g([n(3000000), ...l]).bonos).toBe(200000)
+    expect(totales(cuentaDeCobro(r, e, a, { ...nada, pagos: l }, '2027-03-03').lineas).total).toBe(g(l).total)
   })
   it('la cuenta de cobro da lo mismo que ve en pantalla', () => {
     for (const l of [[n(1000000)], [n(3500000), pago({}), pago({ corte: '2027-02-10', fecha: '2027-02-15' })], [n(6500000)], [n(4000000), n(5000000), pago({ valor: 333333 })]]) expect(totales(cuentaDeCobro(r, e, a, { ...nada, pagos: l }, '2027-03-03').lineas).total).toBeCloseTo(g(l).total, 1)

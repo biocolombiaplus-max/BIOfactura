@@ -4,10 +4,10 @@ import { r2 } from './calculo'
 import { basicoDe, comision, periodos, resumen, type Periodo } from './equipo'
 import { fechaLarga, pesos, sumarDias } from './formato'
 
-/** Valores que definió el dueño. Los bonos extra quedan en cero: se activan poniéndoles valor. */
+/** Valores que definió el dueño. El bono por vender varias apps queda en cero: se activa poniéndole valor. */
 export const recomendado = (desde: string): Incentivos => ({ desde, activo: true,
   niveles: [{ nombre: 'Bronce', ventas: 3000000, bono: 100000 }, { nombre: 'Plata', ventas: 4000000, bono: 200000 }, { nombre: 'Oro', ventas: 6000000, bono: 350000 }],
-  cartera: { pct: 90, minimo: 5, bono: 0 }, apps: { cuantas: 3, bono: 0 } })
+  cartera: { pct: 90, minimo: 5, bono: 100000 }, apps: { cuantas: 3, bono: 0 } })
 
 /** Condiciones que rigen un periodo. En la etapa inicial solo se paga el básico. */
 export function vigente(p: Persona, per: Periodo): Incentivos | undefined {
@@ -95,10 +95,10 @@ export const equivale = (falta: number, apps: AppPropia[]) => apps.map((app) => 
 export const clausulaAlta = (p: Persona, letras: (n: number) => string) => (p.pctAlto && p.metaAlta ? `si los primeros pagos de clientes nuevos recibidos en un mismo periodo superan ${pesos(p.metaAlta)}, la parte que pase de esa suma paga una comisión del ${letras(p.pctAlto)} por ciento (${p.pctAlto}%). Hasta esa suma se mantiene la comisión por cliente nuevo.` : 'no se pacta un porcentaje mayor.')
 const pct = (n: number) => `${n}%`
 /** Texto de la cláusula de bonos del contrato. */
-export const clausula = (inc: Incentivos | undefined): string => !inc ? 'No se pactan bonos adicionales.' : [
+export const clausula = (inc: Incentivos | undefined, gracia = 8): string => !inc ? 'No se pactan bonos adicionales.' : [
   'Terminada la etapa inicial, EL CONTRATISTA recibe además estos bonos en dinero por los resultados de cada periodo:',
   ...inc.niveles.filter((n) => n.bono).map((n) => `- **Meta ${n.nombre}:** ${pesos(n.bono)} si los primeros pagos de clientes nuevos suman ${pesos(n.ventas)} o más.`),
-  ...(inc.cartera.bono ? [`- **Cartera al día:** ${pesos(inc.cartera.bono)} si al menos el ${pct(inc.cartera.pct)} de las mensualidades del periodo se paga dentro del plazo de la comisión por recaudo, con un mínimo de ${inc.cartera.minimo} mensualidades.`] : []),
+  ...(inc.cartera.bono ? [`- **Cartera al día:** ${pesos(inc.cartera.bono)} si al menos el ${pct(inc.cartera.pct)} de las mensualidades del periodo se paga a más tardar ${gracia} días calendario después de su fecha de corte, con un mínimo de ${inc.cartera.minimo} mensualidades.`] : []),
   ...(inc.apps.bono ? [`- **Varias aplicaciones:** ${pesos(inc.apps.bono)} si, además de cumplir la primera meta, consigue clientes de ${inc.apps.cuantas} o más aplicaciones distintas.`] : []),
   `- De las metas se paga solo la más alta alcanzada.${inc.cartera.bono || inc.apps.bono ? ' Los demás bonos se suman a ella.' : ''}`,
   '- Cuentan únicamente los pagos recibidos y confirmados. Si un pago se devuelve al cliente, el bono se recalcula.',

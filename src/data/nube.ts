@@ -156,6 +156,10 @@ export async function crearAcceso(personaId: string, correo: string, clave: stri
     return user.uid
   } finally { await deleteApp(otra).catch(() => {}) }
 }
+/** Entrada a BioFutbol de una persona: una clave al azar que solo sirve allá. Va en su acceso, que solo leen ella y el dueño. */
+export interface Pase { correo: string; clave: string }
+export const leerPase = async (uidPersona = uid) => { const p = (await claro(getDoc(doc(fs, 'accesos', uidPersona)))).data()?.futbol as Pase | undefined; return p?.clave ? p : undefined }
+export const guardarPase = (uidPersona: string, futbol: Pase) => claro(updateDoc(doc(fs, 'accesos', uidPersona), { futbol }))
 export const cambiarAcceso = (uidPersona: string, activo: boolean) => claro(updateDoc(doc(fs, 'accesos', uidPersona), { activo }))
 
 const estable = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, y]) => y !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))) : v))

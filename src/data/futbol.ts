@@ -23,11 +23,25 @@ async function iniciar() {
   try {
     listo = await sdk()
     let c = await listo.reanudar().catch((e) => { publicar({ error: (e as Error).message }); return undefined })
+    if (!c) c = await conPase()
     if (!c && ingreso) c = await listo.entrar(...ingreso).catch(() => undefined)
     ingreso = undefined
     if (!c) return publicar({ estado: 'sin' })
     await aceptar(c)
   } catch (e) { iniciada = false; publicar({ estado: 'sin', error: (e as Error).message }) }
+}
+/** Una persona del equipo entra sola, con el pase que le dejó el dueño. */
+const conPase = async () => {
+  if (!leerDatos().miembro) return undefined
+  const p = await (await nube()).leerPase().catch(() => undefined)
+  return p && listo!.entrar(p.correo, p.clave).catch(() => undefined)
+}
+let probado = 0
+/** Ya estaba adentro cuando le dieron el acceso: al volver a la pestaña queda conectada. */
+async function reintentar() {
+  if (!listo || mem.estado !== 'sin' || !navigator.onLine || Date.now() - probado < 15000) return
+  probado = Date.now()
+  try { const c = await conPase(); if (c) await aceptar(c) } catch (e) { publicar({ error: (e as Error).message }) }
 }
 async function aceptar(c: { uid: string; correo: string; propietario: boolean }) {
   // La empresa se conecta con la cuenta del propietario: es la que puede dar accesos y confirmar pagos.
@@ -80,7 +94,20 @@ export function abrirFutbol(ir = 'index.html') {
   const w = window.open(u, 'biofutbol')
   if (w) w.opener = null; else location.href = u
 }
-export async function crearAccesoFutbol(p: { nombre: string; correo: string; clave: string; telefono: string }) { if (!listo) throw new Error('Conecta primero BioFutbol.'); const u = await listo.crearComercial(p); setTimeout(() => void actualizar(true), 800); return u }
+/**
+ * Le da a una persona su entrada a BioFutbol sin otra clave que recordar. El pase se guarda antes de crear la cuenta:
+ * si algo falla a mitad de camino, repetir usa la misma clave. `suya` es la que ya usa allá, si tenía cuenta.
+ */
+export async function crearAccesoFutbol(p: { uid: string; nombre: string; correo: string; telefono: string }, suya?: string) {
+  if (!listo) throw new Error('Conecta primero BioFutbol.')
+  const n = await nube(), correo = p.correo.trim().toLowerCase(), antes = suya ? undefined : await n.leerPase(p.uid)
+  const clave = suya || (antes?.correo === correo ? antes.clave : crypto.randomUUID())
+  if (!suya) await n.guardarPase(p.uid, { correo, clave })
+  const u = await listo.crearComercial({ nombre: p.nombre, correo, clave, telefono: p.telefono })
+  if (suya) await n.guardarPase(p.uid, { correo, clave })
+  await actualizar(true)
+  return u
+}
 export async function cambiarAccesoFutbol(u: string, activo: boolean) { if (listo && mem.propietario) await listo.cambiarComercial(u, activo) }
 
 export const useFutbol = () => useSyncExternalStore((f) => { oyentes.add(f); return () => oyentes.delete(f) }, () => mem)
@@ -90,7 +117,7 @@ export function useEnlaceFutbol() {
   useEffect(() => {
     if (!hay) return
     void iniciar()
-    const f = () => { if (document.visibilityState === 'visible') void actualizar() }
+    const f = () => { if (document.visibilityState === 'visible') { void actualizar(); void reintentar() } }
     document.addEventListener('visibilitychange', f); addEventListener('focus', f)
     return () => { document.removeEventListener('visibilitychange', f); removeEventListener('focus', f) }
   }, [hay])

@@ -20,9 +20,9 @@ export function AbrirApp({ a, v = 'primario' }: { a: AppPropia; v?: 'primario' |
   return u ? <a className={'btn btn-' + v} href={u} target="_blank" rel="noopener noreferrer">Abrir {a.nombre}<ExternalLink size={16} /></a> : null
 }
 
-export function Conectar({ cerrar }: { cerrar: () => void }) {
+export function Conectar({ cerrar, alConectar }: { cerrar: () => void; alConectar?: () => void }) {
   const { yo, usuario } = useDatos(), [correo, setCorreo] = useState(usuario ?? ''), [clave, setClave] = useState(''), [falla, setFalla] = useState(''), [ocupado, setOcupado] = useState(false)
-  const ok = async () => { setFalla(''); setOcupado(true); try { await conectar(correo, clave); aviso('BioFutbol conectada'); cerrar() } catch (e) { setFalla((e as Error).message) } finally { setOcupado(false) } }
+  const ok = async () => { setFalla(''); setOcupado(true); try { await conectar(correo, clave); aviso('BioFutbol conectada'); cerrar(); alConectar?.() } catch (e) { setFalla((e as Error).message) } finally { setOcupado(false) } }
   return <Modal titulo="Conectar BioFutbol" cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" disabled={ocupado || !correo || !clave} onClick={ok}>{ocupado ? 'Conectando…' : 'Conectar'}</Boton></>}>
     <form className="form" onSubmit={(e) => { e.preventDefault(); void ok() }}><p>{yo ? 'Escribe el usuario y la clave de BioFutbol que te enviaron.' : 'Escribe tu usuario y tu clave de superadministrador de BioFutbol.'} Se pide una sola vez en este equipo.</p>
       <Campo label="Usuario o correo de BioFutbol"><Texto autoComplete="off" autoCapitalize="none" valor={correo} alCambiar={setCorreo} /></Campo><Campo label="Clave de BioFutbol"><Clave etiqueta="Clave de BioFutbol" autoComplete="off" valor={clave} alCambiar={setClave} /></Campo>
@@ -63,21 +63,23 @@ export function FichaEnlazada({ c, cerrar, pagos, estado }: { c: ClienteApp; cer
     <p className="tenue">Los cobros, los pagos y los datos del club se manejan en BioFutbol. Aquí se actualizan solos.</p>{pagos}</div></Modal>
 }
 
-const mensaje = (p: Persona, correo: string, clave: string) => `Hola ${p.nombre.split(' ')[0]}, ya puedes manejar BioFutbol desde BIOfactura.\n\n1. Entra a BIOfactura como siempre: ${location.origin}\n2. En Mis apps, toca *Conectar* en BioFutbol.\n3. Escribe estos datos, una sola vez:\n\n*Usuario:* ${correo}\n*Clave:* ${clave}\n\nDesde ahí abres los clubes, los cobros y el embudo de ventas con un toque.`
-/** En la ficha de la persona: su entrada a BioFutbol. */
-export function AccesoFutbol({ p, claveNueva }: { p: Persona; claveNueva: () => string }) {
-  const { apps } = useDatos(), f = useFutbol(), [con, setCon] = useState(false), [abierto, setAbierto] = useState(false), [clave, setClave] = useState(claveNueva), [ocupado, setOcupado] = useState(false), [listo, setListo] = useState('')
+const mensaje = (p: Persona) => `Hola ${p.nombre.split(' ')[0]}, ya puedes manejar BioFutbol desde BIOfactura.\n\n1. Entra a BIOfactura como siempre: ${location.origin}\n2. En Mis apps, toca *Abrir BioFutbol*.\n\nNo necesitas otro usuario ni otra clave.`
+/** En la ficha de la persona: su entrada a BioFutbol, con un toque. */
+export function AccesoFutbol({ p }: { p: Persona }) {
+  const { apps } = useDatos(), f = useFutbol(), [con, setCon] = useState(false), [pide, setPide] = useState(false), [clave, setClave] = useState(''), [ocupado, setOcupado] = useState(false)
   const correo = p.correoAcceso ?? p.correo ?? '', ya = f.equipo?.find((x) => x.id === p.futbolUid || (!!correo && x.correo?.toLowerCase() === correo.toLowerCase()))
-  if (!hayNube || !p.uid || !apps.some(esFutbol)) return null
+  if (!hayNube || !p.uid || !apps.some(esFutbol) || (!p.activo && !ya)) return null
   const hacer = async (g: () => Promise<void>) => { setOcupado(true); try { await g() } catch (e) { aviso((e as Error).message, true) } finally { setOcupado(false) } }
-  const crear = () => hacer(async () => { const uid = await crearAccesoFutbol({ nombre: p.nombre, correo, clave, telefono: p.telefono ?? '' }); guardar('personas', { ...p, futbolUid: uid }); setListo(mensaje(p, correo, clave)) })
+  const crear = (suya?: string) => hacer(async () => {
+    const uid = await crearAccesoFutbol({ uid: p.uid!, nombre: p.nombre, correo, telefono: p.telefono ?? '' }, suya).catch((e) => { if (/ya tiene cuenta/.test((e as Error).message)) setPide(true); throw e })
+    guardar('personas', { ...p, futbolUid: uid, futbolPase: true }); setPide(false); setClave(''); aviso('Listo: BioFutbol quedó enlazada')
+  })
+  const avisarle = <Boton v="primario" onClick={() => window.open(enlaceWhatsapp(p.telefono, mensaje(p)), '_blank', 'noopener')}><MessageCircle size={17} />Avisarle por WhatsApp</Boton>
   return <section className="bloque"><h2>Acceso a BioFutbol</h2>
-    {listo ? <><p className="datos-acceso">{listo}</p><div className="grupo-bot"><Boton v="primario" onClick={() => window.open(enlaceWhatsapp(p.telefono, listo), '_blank', 'noopener')}><MessageCircle size={17} />Enviar por WhatsApp</Boton><Boton onClick={() => navigator.clipboard.writeText(listo).then(() => aviso('Copiado'))}>Copiar</Boton></div></>
-      : f.estado !== 'conectado' ? <><p className="tenue">Conecta tu cuenta de superadministrador para que atienda clubes desde su módulo, sin entrar a otra app.</p><Boton onClick={() => setCon(true)}><Link2 size={17} />Conectar BioFutbol</Boton></>
-      : ya ? <><p>Atiende clubes con <b>{ya.correo}</b>. <span className={'estado ' + (ya.activo === false ? 'e-rojo' : 'e-verde')}>{ya.activo === false ? 'Acceso cerrado' : 'Acceso activo'}</span></p><p className="tenue">En BioFutbol, toca ⋯ en un club y elige <b>Quién lo atiende</b> para que sus pagos le cuenten aquí. Los clubes que venda quedan a su nombre solos.</p><div className="grupo-bot"><Boton onClick={() => abrirFutbol('index.html')}>Asignarle clubes<ArrowRight size={16} /></Boton><Boton disabled={ocupado} onClick={() => hacer(async () => { await cambiarAccesoFutbol(ya.id, ya.activo === false); await actualizar(true) })}>{ya.activo === false ? 'Activar acceso' : 'Cerrar acceso'}</Boton></div></>
-      : abierto ? <div className="form"><Campo label="Clave de BioFutbol" ayuda="Si conoces la clave que usa en BIOfactura, escribe la misma."><Texto autoComplete="off" autoCapitalize="none" valor={clave} alCambiar={setClave} /></Campo><div className="grupo-bot"><Boton v="primario" disabled={ocupado || clave.length < 8 || !correo} onClick={crear}>{ocupado ? 'Creando…' : 'Dar acceso'}</Boton><Boton onClick={() => setAbierto(false)}>Cancelar</Boton></div></div>
-      : <><p className="tenue">Ve clubes, cobros y el embudo de ventas. No ve finanzas, precios ni actividad de BioFutbol.</p><Boton v="primario" onClick={() => setAbierto(true)}>Darle acceso a BioFutbol</Boton></>}
-    {con ? <Conectar cerrar={() => setCon(false)} /> : null}</section>
+    {pide ? <div className="form"><p className="tenue">Ese correo ya tenía cuenta en BioFutbol. Escribe esa clave una vez y queda enlazada.</p><Campo label="Clave que ya usa en BioFutbol"><Clave etiqueta="Clave que ya usa en BioFutbol" autoComplete="off" valor={clave} alCambiar={setClave} /></Campo><div className="grupo-bot"><Boton v="primario" disabled={ocupado || clave.length < 6} onClick={() => crear(clave)}>{ocupado ? 'Enlazando…' : 'Enlazar'}</Boton><Boton onClick={() => setPide(false)}>Cancelar</Boton></div></div>
+      : ya && f.estado === 'conectado' ? <><p>{p.futbolPase ? 'Entra desde BIOfactura, sin otra clave.' : <>Entra con <b>{ya.correo}</b> y su clave de BioFutbol.</>} <span className={'estado ' + (ya.activo === false ? 'e-rojo' : 'e-verde')}>{ya.activo === false ? 'Acceso cerrado' : 'Acceso activo'}</span></p><p className="tenue">Ve los interesados del CRM y los clubes que venda. Para darle uno tuyo: ⋯ en el club y <b>Quién lo atiende</b>.</p><div className="grupo-bot">{ya.activo === false ? null : p.futbolPase ? avisarle : <Boton v="primario" disabled={ocupado} onClick={() => setPide(true)}><Link2 size={17} />Que entre sin otra clave</Boton>}<Boton onClick={() => abrirFutbol('index.html')}>Asignarle clubes<ArrowRight size={16} /></Boton><Boton disabled={ocupado} onClick={() => hacer(async () => { await cambiarAccesoFutbol(ya.id, ya.activo === false); await actualizar(true) })}>{ya.activo === false ? 'Activar acceso' : 'Cerrar acceso'}</Boton></div></>
+      : <><p className="tenue">Con un toque atiende clubes desde BIOfactura, con el mismo usuario. Ve el CRM y sus clubes; no ve tus clientes antiguos, finanzas ni precios.</p><Boton v="primario" disabled={ocupado || !f.estado || !correo} onClick={() => (f.estado === 'conectado' ? void crear() : setCon(true))}><Link2 size={17} />{ocupado ? 'Enlazando…' : 'Darle acceso a BioFutbol'}</Boton></>}
+    {con ? <Conectar cerrar={() => setCon(false)} alConectar={() => { if (!p.futbolUid) void crear() }} /> : null}</section>
 }
 export function ConexionFutbol() {
   const { apps } = useDatos(), f = useFutbol(), [con, setCon] = useState(false)

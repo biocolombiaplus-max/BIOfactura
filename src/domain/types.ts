@@ -159,6 +159,8 @@ export interface Persona extends Base {
   uid?: string; correoAcceso?: string; activo?: boolean
   /** Su cuenta en BioFutbol. */
   futbolUid?: string
+  /** Entra a BioFutbol desde aquí, sin otra clave. */
+  futbolPase?: boolean
   /** Periodos ya pagados (fecha de inicio). */
   pagados?: string[]
   /** Bonos por meta. Cada cambio agrega una versión desde un periodo; los periodos cerrados conservan la suya. */

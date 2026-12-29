@@ -115,7 +115,7 @@ describe('comisión de 10 %, y de 12 % solo sobre lo que pase de 6 millones', ()
   })
   it('cartera al 90 %: 100 mil adicionales, contando a tiempo hasta el día 8', () => {
     const m = (fecha: string) => pago({ corte: '2027-02-10', fecha, valor: 100000 }), l = [...Array.from({ length: 8 }, () => m('2027-02-10')), m('2027-02-18')]
-    expect(g([...l, m('2027-02-19')])).toMatchObject({ bonos: 100000, detalleBono: 'cartera al día', total: 600000 + 8000 + 500 + 100000 }); expect(g([...l, m('2027-02-19'), m('2027-02-20')]).bonos).toBe(0); expect(g(l.slice(0, 4)).bonos).toBe(0); expect(g([n(3000000), ...l]).bonos).toBe(200000)
+    expect(g([...l, m('2027-02-19')])).toMatchObject({ bonos: 100000, detalleBono: 'cartera al día', total: 600000 + 8000 + 500 + 100000 }); expect(g([...l, m('2027-02-19'), m('2027-02-20')]).bonos).toBe(0); expect(g(l).bonos).toBe(0); l.push(m('2027-02-11')); expect(g([n(3000000), ...l]).bonos).toBe(200000)
     expect(totales(cuentaDeCobro(r, e, a, { ...nada, pagos: l }, '2027-03-03').lineas).total).toBe(g(l).total)
   })
   it('la cuenta de cobro da lo mismo que ve en pantalla', () => {

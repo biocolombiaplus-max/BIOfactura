@@ -7,7 +7,7 @@ import { fechaLarga, pesos, sumarDias } from './formato'
 /** Valores que definió el dueño. El bono por vender varias apps queda en cero: se activa poniéndole valor. */
 export const recomendado = (desde: string): Incentivos => ({ desde, activo: true,
   niveles: [{ nombre: 'Bronce', ventas: 3000000, bono: 100000 }, { nombre: 'Plata', ventas: 4000000, bono: 200000 }, { nombre: 'Oro', ventas: 6000000, bono: 350000 }],
-  cartera: { pct: 90, minimo: 5, bono: 100000 }, apps: { cuantas: 3, bono: 0 } })
+  cartera: { pct: 90, minimo: 10, bono: 100000 }, apps: { cuantas: 3, bono: 0 } })
 
 /** Condiciones que rigen un periodo. En la etapa inicial solo se paga el básico. */
 export function vigente(p: Persona, per: Periodo): Incentivos | undefined {

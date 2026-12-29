@@ -1,12 +1,12 @@
 /** Bonos en efectivo por meta. Se miden en dinero nuevo recibido: así el bono siempre es una parte pequeña de lo que ya entró. */
 import type { AppPropia, ClienteApp, Documento, Incentivos, PagoApp, Persona } from './types'
 import { r2 } from './calculo'
-import { comision, periodos, type Periodo } from './equipo'
+import { comision, pctVentas, periodos, type Periodo } from './equipo'
 import { fechaLarga, pesos, sumarDias } from './formato'
 
 /** Valores que definió el dueño. Los bonos extra quedan en cero: se activan poniéndoles valor. */
 export const recomendado = (desde: string): Incentivos => ({ desde, activo: true,
-  niveles: [{ nombre: 'Bronce', ventas: 1500000, bono: 100000 }, { nombre: 'Plata', ventas: 3500000, bono: 200000 }, { nombre: 'Oro', ventas: 6000000, bono: 350000 }],
+  niveles: [{ nombre: 'Bronce', ventas: 3000000, bono: 100000 }, { nombre: 'Plata', ventas: 4000000, bono: 200000 }, { nombre: 'Oro', ventas: 6000000, bono: 350000 }],
   cartera: { pct: 90, minimo: 5, bono: 0 }, apps: { cuantas: 3, bono: 0 } })
 
 /** Condiciones que rigen un periodo. En la etapa inicial solo se paga el básico. */
@@ -24,7 +24,7 @@ export function avance(p: Persona, per: Periodo, o: Datos, hoy: string): Avance 
   const inc = vigente(p, per)
   if (!inc) return undefined
   const en = (f: string) => f >= per.desde && f <= per.hasta, niveles = [...inc.niveles].sort((a, b) => a.ventas - b.ventas)
-  const nuevos = o.pagos.filter((x) => x.encargado === p.id && x.clase === 'nuevo' && en(x.fecha) && comision(x, p).pct > 0), suma = (l: PagoApp[]) => r2(l.reduce((s, x) => s + x.valor, 0))
+  const nuevos = o.pagos.filter((x) => x.encargado === p.id && x.clase === 'nuevo' && en(x.fecha) && comision(x, p, o.pagos).pct > 0), suma = (l: PagoApp[]) => r2(l.reduce((s, x) => s + x.valor, 0))
   const ventas = suma(nuevos.filter((x) => x.confirmado)), espera = suma(nuevos.filter((x) => !x.confirmado)), nivel = niveles.findLastIndex((n) => ventas >= n.ventas), sig = niveles[nivel + 1]
   // Cada mensualidad cuenta una vez, en el periodo donde termina su plazo. Un cliente que no pagó también cuenta, aunque se suspenda o se retire.
   const plazo = (corte: string) => sumarDias(corte, p.gracia)
@@ -50,9 +50,9 @@ export function bonosPorCobrar(p: Persona, per: Periodo, o: Datos & { documentos
 }
 
 /** Lo que cuesta cada nivel frente a lo que entra ese mes. */
-export const simular = (p: Pick<Persona, 'pctNuevo' | 'basico'>, inc: Incentivos) => inc.niveles.map((n) => {
-  const comision = r2(n.ventas * p.pctNuevo / 100), gana = p.basico + comision + n.bono
-  return { ...n, comision, gana, queda: r2(n.ventas - gana), pct: n.ventas ? Math.round(n.bono / n.ventas * 1000) / 10 : 0 }
+export const simular = (p: Pick<Persona, 'pctNuevo' | 'pctAlto' | 'metaAlta' | 'basico'>, inc: Incentivos) => [...inc.niveles, ...(p.pctAlto && p.metaAlta ? [{ nombre: `Más de ${pesos(p.metaAlta)}`, ventas: p.metaAlta + 1000000, bono: inc.niveles.findLast((n) => n.ventas <= p.metaAlta! + 1000000)?.bono ?? 0 }] : [])].map((n) => {
+  const pctCom = pctVentas(p, n.ventas), comision = r2(n.ventas * pctCom / 100), gana = p.basico + comision + n.bono
+  return { ...n, comision, pctCom, gana, queda: r2(n.ventas - gana), pct: n.ventas ? Math.round(n.bono / n.ventas * 1000) / 10 : 0 }
 })
 const USUAL: Record<string, number> = { socios: 80, ambulancias: 2, asesores: 5 }
 /** Primer pago usual de una app: implementación y primer mes de un plan corriente. */
@@ -63,6 +63,8 @@ export function primerPago(a: AppPropia): number {
 /** Cuántos clientes de una app completan lo que falta. */
 export const equivale = (falta: number, apps: AppPropia[]) => apps.map((app) => ({ app, valor: primerPago(app) })).filter((x) => x.valor > 0).map((x) => ({ app: x.app, n: Math.ceil(falta / x.valor) }))
 
+/** Frase del contrato para la comisión del mes de más ventas. */
+export const clausulaAlta = (p: Persona, letras: (n: number) => string) => (p.pctAlto && p.metaAlta ? `si los primeros pagos de clientes nuevos recibidos en un mismo periodo superan ${pesos(p.metaAlta)}, la comisión por cliente nuevo de ese periodo es del ${letras(p.pctAlto)} por ciento (${p.pctAlto}%) sobre todos ellos.` : 'no se pacta un porcentaje mayor.')
 const pct = (n: number) => `${n}%`
 /** Texto de la cláusula de bonos del contrato. */
 export const clausula = (inc: Incentivos | undefined): string => !inc ? 'No se pactan bonos adicionales.' : [

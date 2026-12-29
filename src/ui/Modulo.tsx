@@ -48,7 +48,7 @@ export function Comisiones({ p }: { p: Persona }) {
 }
 export function PaginaComisiones() {
   const { yo } = useDatos(), p = yo!
-  return <div className="pagina"><h1>Metas y comisiones</h1><Meta p={p} /><p className="tenue sin">Ganas {pesos(p.basico)} de básico todos los meses. Desde el {fechaLarga(sumarDias(finEtapa(p), 1))} sumas {p.pctNuevo} % del primer pago de cada cliente nuevo que consigas y {p.pctRecaudo} % de cada mensualidad pagada en su fecha o hasta {p.gracia} días después.</p><Comisiones p={p} /></div>
+  return <div className="pagina"><h1>Metas y comisiones</h1><Meta p={p} /><p className="tenue sin">Ganas {pesos(p.basico)} de básico todos los meses. Desde el {fechaLarga(sumarDias(finEtapa(p), 1))} sumas {p.pctNuevo} % del primer pago de cada cliente nuevo que consigas{p.pctAlto && p.metaAlta ? ` (${p.pctAlto} % en el mes que pases de ${pesos(p.metaAlta)} en clientes nuevos)` : ''} y {p.pctRecaudo} % de cada mensualidad pagada en su fecha o hasta {p.gracia} días después.</p><Comisiones p={p} /></div>
 }
 
 /** Una cuenta por periodo: se arma con honorarios, comisiones confirmadas y lo registrado en la app. */

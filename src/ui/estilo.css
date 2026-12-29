@@ -119,3 +119,4 @@ a.btn{text-decoration:none;color:var(--tinta)}.firma-dueno p{margin:0 0 10px}.fi
 @media(max-width:760px){.tabla :is(th,td):is(:nth-child(3),:nth-child(4)){display:none}.tabla th,.tabla td,.tabla thead th{padding:9px 3px;font-size:12px}.tabla td small{display:block}.meta-niveles b span{display:block}}
 .pub .logo-app{flex:none}
 @media(max-width:760px){.tabla-caja{margin-inline:-14px}.tabla :is(th,td){padding-inline:2px!important}}
+@media(max-width:760px){.tabla tbody th{white-space:normal}}

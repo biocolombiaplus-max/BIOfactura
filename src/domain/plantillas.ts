@@ -219,7 +219,7 @@ ${terminacion}
 ${cierre}` },
 
   { id: 'ops', nombre: 'Contrato de prestación de servicios (OPS)', grupo: 'Contratos', ayuda: 'Para tu equipo, con comisiones y sin vínculo laboral', firmas: 'ambas', partes: ['EL CONTRATANTE', 'EL CONTRATISTA'],
-    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de cada mes', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'quince por ciento (15%)'), f('pct_recaudo', 'Comisión por recaudo a tiempo', 'cinco por ciento (5%)'), f('gracia', 'Días de gracia después del corte', 'tres (3) días calendario'), L('incentivos', 'Bonos por cumplimiento', 'No se pactan bonos adicionales.'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf, ciu],
+    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de cada mes', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'diez por ciento (10%)'), L('pct_alto', 'Comisión en meses de más ventas', 'no se pacta un porcentaje mayor.'), f('pct_recaudo', 'Comisión por recaudo a tiempo', 'cinco por ciento (5%)'), f('gracia', 'Días de gracia después del corte', 'tres (3) días calendario'), L('incentivos', 'Bonos por cumplimiento', 'No se pactan bonos adicionales.'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf, ciu],
     cuerpo: `${comparecen('EL CONTRATANTE', 'EL CONTRATISTA')}
 ## Objeto
 EL CONTRATISTA prestará a EL CONTRATANTE, de forma independiente y con autonomía técnica y administrativa, los siguientes servicios: {{objeto}}.
@@ -238,6 +238,7 @@ EL CONTRATANTE pagará **{{honorarios}}** ({{honorarios_letras}}) por cada perio
 ## Comisiones desde el segundo periodo
 Terminada la etapa inicial, EL CONTRATISTA recibe estas comisiones, además de los honorarios mensuales:
 - **Cliente nuevo:** {{pct_nuevo}} del primer pago que haga cada cliente conseguido por EL CONTRATISTA, incluida la implementación si se cobra.
+- **Mes de más ventas:** {{pct_alto}}
 - **Recaudo a tiempo:** {{pct_recaudo}} de cada pago posterior de los clientes a su cargo, cuando el cliente pague a más tardar {{gracia}} después de su fecha de corte.
 - Las comisiones se calculan sobre el dinero efectivamente recibido por EL CONTRATANTE. Un mismo pago no genera las dos comisiones.
 - Si un pago se devuelve al cliente, la comisión correspondiente se descuenta del siguiente cobro.

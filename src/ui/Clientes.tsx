@@ -58,7 +58,7 @@ export function CrearParaApp({ cerrar }: { cerrar: () => void }) {
 function RegistrarPago({ c, cerrar }: { c: ClienteApp; cerrar: () => void }) {
   const { apps, pagos, yo, personas } = useDatos(), primero = !pagos.some((p) => p.clienteId === c.id), clase = primero && c.captado ? 'nuevo' as const : 'mensualidad' as const
   const [p, setP] = useState<PagoApp>(() => ({ id: crypto.randomUUID(), empresaId: c.empresaId, creado: new Date().toISOString(), actualizado: '', encargado: c.encargado, clienteId: c.id, cliente: c.nombre, app: apps.find((a) => a.id === c.appId)?.nombre ?? '', clase, valor: c.mensual + (primero ? c.implementacion : 0), fecha: hoy(), corte: c.corte ?? hoy(), confirmado: false }))
-  const persona = yo ?? personas.find((x) => x.id === c.encargado), g = persona ? comision(p, persona) : undefined
+  const persona = yo ?? personas.find((x) => x.id === c.encargado), g = persona ? comision(p, persona, pagos) : undefined
   const ok = () => {
     if (!p.valor) return aviso('Escribe el valor recibido.', true)
     if (p.fecha > hoy()) return aviso('La fecha del pago no puede ser futura.', true)
@@ -106,7 +106,7 @@ export function FichaCliente({ inicial, cerrar, pagarYa }: { inicial: ClienteApp
   </div></Modal>
 }
 export const FilaPago = ({ p }: { p: PagoApp }) => {
-  const { yo, personas } = useDatos(), persona = yo ?? personas.find((x) => x.id === p.encargado), g = persona ? comision(p, persona) : undefined
+  const { yo, personas, pagos } = useDatos(), persona = yo ?? personas.find((x) => x.id === p.encargado), g = persona ? comision(p, persona, pagos) : undefined
   const a = useDatos().apps.find((x) => x.nombre === p.app)
   return <li className="fila-pago"><LogoApp a={a} /><span className="f-prin"><b>{p.cliente}</b><small>{p.app}, {pesos(p.valor)} el {fechaCorta(p.fecha)}. {g?.motivo}{g?.pct ? ` (${g.pct} %)` : ''}</small></span><span className="f-val"><b>{g ? pesos(g.valor) : ''}</b><span className={'estado ' + (p.confirmado ? 'e-verde' : 'e-ambar')}>{p.confirmado ? 'Confirmado' : 'Por confirmar'}</span></span></li>
 }
@@ -118,7 +118,7 @@ export function PagosPorConfirmar({ de }: { de?: string }) {
   return <section><h2>Pagos por confirmar</h2><ul className="filas">{l.map((p) => <li key={p.id} className="con-botones"><FilaPagoCuerpo p={p} /><div className="grupo-bot"><Boton v="primario" onClick={() => { guardar('pagos', { ...p, confirmado: true }); aviso('Pago confirmado') }}><Check size={17} />Sí llegó</Boton><Boton onClick={() => rechazar(p)}>No llegó</Boton></div></li>)}</ul></section>
 }
 const FilaPagoCuerpo = ({ p }: { p: PagoApp }) => {
-  const { personas, pagos } = useDatos(), persona = personas.find((x) => x.id === p.encargado), g = persona ? comision(p, persona) : undefined, repetido = p.clase === 'nuevo' && pagos.some((x) => x.id !== p.id && x.clienteId === p.clienteId && x.clase === 'nuevo')
+  const { personas, pagos } = useDatos(), persona = personas.find((x) => x.id === p.encargado), g = persona ? comision(p, persona, pagos) : undefined, repetido = p.clase === 'nuevo' && pagos.some((x) => x.id !== p.id && x.clienteId === p.clienteId && x.clase === 'nuevo')
   return <span className="f-prin libre"><b>{p.cliente}: {pesos(p.valor)}</b><small>{p.app}, pagó el {fechaCorta(p.fecha)}, corte del {fechaCorta(p.corte)}. {g ? (g.valor ? `Comisión de ${pesos(g.valor)} (${g.pct} %, ${g.motivo.toLowerCase()})` : `Sin comisión: ${g.motivo.toLowerCase()}`) : ''}{repetido ? '. Atención: este cliente ya tiene un pago como cliente nuevo' : ''}</small></span>
 }
 

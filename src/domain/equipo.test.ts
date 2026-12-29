@@ -2,14 +2,14 @@ import { describe, expect, it } from 'vitest'
 import type { ClienteApp, Documento, Empresa, PagoApp, Persona } from './types'
 import { totales } from './calculo'
 import { nuevoDocumento, numeracionInicial } from './documentos'
-import { basicoDe, camposApp, comision, cuentaDeCobro, empresaPublica, finEtapa, iniciales, periodos, personaNueva, productoPublico, resumen, valorPlan } from './equipo'
+import { basicoDe, COMISION, camposApp, comision, cuentaDeCobro, empresaPublica, finEtapa, iniciales, periodos, personaNueva, productoPublico, resumen, valorPlan } from './equipo'
 import { appDe, CATALOGO, marcaDe, modeloDe } from './catalogoApps'
 import { avance, bonosPorCobrar, clausula, conIncentivos, equivale, primerPago, recomendado, simular } from './incentivos'
 import { avanzarA, contactado, etapaDe, mensajeCobro, mensajeVenta, metricas, mover, nivelCobro, PASOS } from './ventas'
 import { escribir, FORMULAS } from './guiones'
 import { sumarMes } from './formato'
 
-const p: Persona = { ...personaNueva('e', '2027-01-04'), id: 'p', nombre: 'Ana María Pérez Gil', numeroId: '123', serie: 'AP' }
+const p: Persona = { ...personaNueva('e', '2027-01-04'), pctNuevo: 15, pctAlto: 0, id: 'p', nombre: 'Ana María Pérez Gil', numeroId: '123', serie: 'AP' }
 const e = { id: 'e', nombre: 'Empresa', tipoPersona: 'natural', tipoId: '31', numeroId: '900', responsableIva: 'no', responsabilidades: [], colorPrimario: '#000000', colorAcento: '#111111', firma: 'mi-firma', numeracion: numeracionInicial(), dian: { ambiente: 'pruebas', softwareId: 's', pin: 'secreto' } } as unknown as Empresa
 const pago = (x: Partial<PagoApp>): PagoApp => ({ id: crypto.randomUUID(), empresaId: 'e', creado: '', actualizado: '', encargado: 'p', clienteId: 'c', cliente: 'Club', app: 'BioFutbol', clase: 'mensualidad', valor: 200000, fecha: '2027-02-10', corte: '2027-02-10', confirmado: true, ...x })
 const nada = { actividades: [], documentos: [], clientesApp: [], pagos: [] }
@@ -21,12 +21,12 @@ describe('equipo', () => {
     expect(periodos(p, '2027-01-10')).toHaveLength(1); expect(sumarMes('2027-01-31')).toBe('2027-02-28')
   })
   it('paga 15 % por cliente nuevo y 5 % si el cliente paga hasta 3 días después del corte', () => {
-    expect(comision(pago({ clase: 'nuevo', valor: 600000 }), p).valor).toBe(90000)
-    expect(comision(pago({ fecha: '2027-02-08' }), p).valor).toBe(10000); expect(comision(pago({ fecha: '2027-02-13' }), p).valor).toBe(10000)
-    expect(comision(pago({ fecha: '2027-02-14' }), p).valor).toBe(0)
+    expect(comision(pago({ clase: 'nuevo', valor: 600000 }), p, []).valor).toBe(90000)
+    expect(comision(pago({ fecha: '2027-02-08' }), p, []).valor).toBe(10000); expect(comision(pago({ fecha: '2027-02-13' }), p, []).valor).toBe(10000)
+    expect(comision(pago({ fecha: '2027-02-14' }), p, []).valor).toBe(0)
   })
   it('en la etapa inicial no hay comisión, y sin confirmar no suma', () => {
-    expect(comision(pago({ clase: 'nuevo', fecha: '2027-02-02' }), p).valor).toBe(0); expect(comision(pago({ clase: 'nuevo', fecha: '2027-02-03' }), p).valor).toBe(30000)
+    expect(comision(pago({ clase: 'nuevo', fecha: '2027-02-02' }), p, []).valor).toBe(0); expect(comision(pago({ clase: 'nuevo', fecha: '2027-02-03' }), p, []).valor).toBe(30000)
     const r = resumen(p, [pago({}), pago({ confirmado: false }), pago({ encargado: 'otra' })], '2027-02-03', '2027-03-02'); expect([r.ganado, r.porConfirmar, r.lista.length]).toEqual([10000, 10000, 2])
   })
   it('la cuenta de cobro suma honorarios o comisiones y trae las actividades hechas', () => {
@@ -40,7 +40,7 @@ describe('equipo', () => {
     const [ini, seg] = periodos(p, '2027-02-20'); expect([ini, seg].map((x) => totales(cuentaDeCobro(p, e, x, nada, '2027-03-03').lineas).total)).toEqual([600000, 600000])
     expect(basicoDe({ ...p, fin: '2027-02-16' }, seg)).toBe(300000); expect(basicoDe({ ...p, fin: '2027-12-31' }, seg)).toBe(600000)
     expect(totales(cuentaDeCobro(p, e, ini, { ...nada, pagos: [pago({ clase: 'nuevo', fecha: '2027-01-10' })] }, '2027-02-03').lineas).total).toBe(600000)
-    expect(simular(p, recomendado('')).map((x) => [x.gana, x.queda])).toEqual([[925000, 575000], [1325000, 2175000], [1850000, 4150000]])
+expect(simular({ ...p, ...COMISION }, recomendado('')).map((x) => [x.ventas, x.pctCom, x.gana, x.queda])).toEqual([[3000000, 10, 1000000, 2000000], [4000000, 10, 1200000, 2800000], [6000000, 10, 1550000, 4450000], [7000000, 12, 1790000, 5210000]])
   })
   it('una comisión confirmada tarde se cobra en el siguiente periodo y nunca dos veces', () => {
     const [, a, b] = periodos(p, '2027-03-10'), x = pago({}), y = pago({ fecha: '2027-02-12' }), z = pago({ fecha: '2027-03-10', corte: '2027-03-10' })
@@ -92,13 +92,27 @@ describe('incentivos', () => {
     const alto = { ...conExtras('2027-03-03'), niveles: [{ nombre: 'X', ventas: 1, bono: 999 }] }, r: Persona = { ...q, incentivos: conIncentivos(q, alto) }
     expect(avance(r, a, { ...nada, pagos: [n(1200000)] }, '2027-03-20')!.total).toBe(60000); expect(avance(r, b, { ...nada, pagos: [n(1200000, { fecha: '2027-03-05' })] }, '2027-03-20')!.total).toBe(999)
   })
-  it('los valores de la empresa: 100 mil, 200 mil y 350 mil, sin bonos extra', () => {
+  it('los valores de la empresa: 100 mil desde 3 millones, 200 mil desde 4 y 350 mil desde 6, sin bonos extra', () => {
     const r: Persona = { ...p, incentivos: [recomendado('2027-02-03')] }, t = (v: number) => avance(r, a, { ...nada, pagos: ['A', 'B', 'C'].map((app) => n(v / 3, { app })) }, '2027-03-10')!.total
-    expect([1499997, 1500000, 3500001, 6000000, 9000000].map(t)).toEqual([0, 100000, 200000, 350000, 350000]); expect(clausula(recomendado(''))).not.toContain('demás bonos')
+    expect([2999997, 3000000, 4000002, 6000000, 9000000].map(t)).toEqual([0, 100000, 200000, 350000, 350000]); expect(clausula(recomendado(''))).not.toContain('demás bonos')
   })
   it('la propuesta recomendada nunca pasa del 7 % de lo que entra', () => {
     for (const x of simular(p, recomendado(''))) expect(x.pct).toBeLessThanOrEqual(7); expect(clausula(recomendado(''))).toContain('Meta Oro'); expect(clausula(undefined)).toContain('No se pactan')
     const fut = appDe(CATALOGO[0], 'e'); expect(primerPago(fut)).toBe(550000); expect(equivale(1200000, [fut])[0].n).toBe(3)
+  })
+})
+describe('comisión de 10 % y de 12 % al pasar de 6 millones', () => {
+  const q: Persona = { ...p, ...COMISION }, [ini, a, b] = periodos(q, '2027-03-20'), n = (valor: number, x: Partial<PagoApp> = {}) => pago({ clase: 'nuevo', valor, clienteId: crypto.randomUUID(), ...x }), gana = (l: PagoApp[], per = a) => resumen(q, l, per.desde, per.hasta).ganado
+  it('sube solo al pasar la meta, en todo el mes y solo en ese mes', () => {
+    expect(gana([n(2000000)])).toBe(200000); expect(gana([n(3000000), n(3000000)])).toBe(600000); expect(gana([n(3000000), n(4000000)])).toBe(840000)
+    const l = [n(7000000), n(1000000, { fecha: '2027-03-05' }), pago({ valor: 200000 })]; expect(gana(l, b)).toBe(100000); expect(gana(l)).toBe(840000 + 10000)
+    expect(gana([n(5000000), n(2000000, { confirmado: false })])).toBe(500000); expect(gana([n(7000000, { fecha: '2027-01-10' })], ini)).toBe(0)
+  })
+  it('si un pago confirmado tarde hace pasar la meta, cobra la diferencia una sola vez', () => {
+    const uno = n(5000000), dos = n(2000000, { confirmado: false }), suma = (d: Documento) => totales(d.lineas).total - 600000, emitir = (d: Documento, numero: string) => ({ ...d, numero, estado: 'emitido' as const })
+    const c1 = emitir(cuentaDeCobro(q, e, a, { ...nada, pagos: [uno, dos] }, '2027-03-03'), 'CC-1'); expect(suma(c1)).toBe(500000)
+    const o = { ...nada, pagos: [uno, { ...dos, confirmado: true }], documentos: [c1] }, c2 = emitir(cuentaDeCobro(q, e, b, o, '2027-04-03'), 'CC-2'); expect(suma(c2)).toBe(340000)
+    expect(suma(cuentaDeCobro(q, e, periodos(q, '2027-04-10')[3], { ...o, documentos: [c1, c2] }, '2027-05-05'))).toBe(0)
   })
 })
 describe('apps, ventas y cobros', () => {

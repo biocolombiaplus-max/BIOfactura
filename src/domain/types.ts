@@ -148,6 +148,8 @@ export interface Persona extends Base {
   /** Básico de cada mes, y días de la etapa inicial, en la que no hay comisiones ni bonos. */
   basico: number; diasEtapa: number
   pctNuevo: number; pctRecaudo: number; gracia: number
+  /** Comisión por cliente nuevo cuando las ventas nuevas del mes pasan de `metaAlta`. Sin definir: condiciones anteriores. */
+  pctAlto?: number; metaAlta?: number
   banco?: { banco: string; tipo: string; numero: string; llave?: string }
   firma?: string | null
   terceroId?: string

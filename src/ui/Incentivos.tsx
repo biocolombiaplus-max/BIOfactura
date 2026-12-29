@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { Check, Pause, Pencil, Trophy } from 'lucide-react'
 import type { Incentivos, Persona } from '../domain/types'
-import { periodos, type Periodo } from '../domain/equipo'
+import { COMISION, periodos, type Periodo } from '../domain/equipo'
 import { avance, conIncentivos, equivale, recomendado, simular } from '../domain/incentivos'
 import { fechaCorta, fechaLarga, hoy, numero, pesos, sumarDias } from '../domain/formato'
 import { guardar, useDatos } from '../data/store'
@@ -29,6 +29,7 @@ export function Meta({ p, per = enCurso(p), breve }: { p: Persona; per?: Periodo
     <div className="meta-barra" role="progressbar" aria-valuemin={0} aria-valuemax={tope} aria-valuenow={Math.min(x.ventas, tope)} aria-label={`Clientes nuevos: ${pesos(x.ventas)}`}><i className="espera" style={{ width: lugar(x.ventas + x.espera) + '%' }} /><i style={{ width: lugar(x.ventas) + '%' }} /></div>
     <ol className="meta-niveles" style={{ gridTemplateColumns: `repeat(${niveles.length},1fr)` }}>{niveles.map((n, i) => <li key={n.nombre} className={i <= x.nivel ? 'si' : ''}><b>{i <= x.nivel ? <Check size={15} /> : null}{n.nombre} <span>{pesos(n.bono)}</span></b><small>{pesos(n.ventas)} en clientes nuevos</small></li>)}</ol>
     {ideas.length && !cerrado ? <p className="meta-ideas"><span>Lo logras con</span>{ideas.map(({ app, n }, i) => <span key={app.id} className="idea">{i ? 'o ' : ''}<LogoApp a={app} t={22} />{n} de {app.nombre}</span>)}</p> : null}
+    {p.pctAlto && p.metaAlta ? <p>{x.ventas > p.metaAlta ? `Pasaste de ${pesos(p.metaAlta)}: tu comisión por clientes nuevos de este mes es del ${p.pctAlto} %.` : `Si pasas de ${pesos(p.metaAlta)}, tu comisión sube del ${p.pctNuevo} % al ${p.pctAlto} % en todos los clientes nuevos del mes.`}</p> : null}
     {breve || !(x.inc.cartera.bono || x.inc.apps.bono) ? null : <ul className="meta-extra">
       {x.inc.cartera.bono ? <li className={x.cartera.cumple ? 'si' : ''}><b>{x.cartera.cumple ? <Check size={15} /> : null}Cartera al día: {pesos(x.inc.cartera.bono)}</b><small>{x.cartera.total ? `${x.cartera.aTiempo} de ${x.cartera.total} mensualidades pagadas a tiempo. ` : ''}Se gana con {x.inc.cartera.pct} % a tiempo y mínimo {x.inc.cartera.minimo} mensualidades.</small></li> : null}
       {x.inc.apps.bono ? <li className={x.apps.cumple ? 'si' : ''}><b>{x.apps.cumple ? <Check size={15} /> : null}Varias apps: {pesos(x.inc.apps.bono)}</b><small>{x.apps.lista.length ? `Vas en ${x.apps.lista.length}: ${x.apps.lista.join(', ')}. ` : ''}Se gana con clientes nuevos de {x.inc.apps.cuantas} apps distintas y la meta {niveles[0].nombre}.</small></li> : null}</ul>}
@@ -36,7 +37,7 @@ export function Meta({ p, per = enCurso(p), breve }: { p: Persona; per?: Periodo
 }
 
 function Tabla({ p, inc }: { p: Persona; inc: Incentivos }) {
-  return <div className="tabla-caja"><table className="tabla"><thead><tr><th>Meta</th><th>Entra de clientes nuevos</th><th>Básico</th><th>Comisión ({p.pctNuevo} %)</th><th>Bono</th><th>Gana {p.nombre.split(" ")[0]}</th><th>Te queda</th></tr></thead><tbody>{simular(p, inc).map((n) => <tr key={n.nombre}><th scope="row">{n.nombre}</th><td>{pesos(n.ventas)}</td><td>{pesos(p.basico)}</td><td>{pesos(n.comision)}</td><td><b>{pesos(n.bono)}</b> <small>({numero(n.pct)} %)</small></td><td>{pesos(n.gana)}</td><td>{pesos(n.queda)}</td></tr>)}</tbody></table></div>
+  return <div className="tabla-caja"><table className="tabla"><thead><tr><th>Meta</th><th>Entra de clientes nuevos</th><th>Básico</th><th>Comisión</th><th>Bono</th><th>Gana {p.nombre.split(" ")[0]}</th><th>Te queda</th></tr></thead><tbody>{simular(p, inc).map((n) => <tr key={n.nombre}><th scope="row">{n.nombre}</th><td>{pesos(n.ventas)}{n.nombre.startsWith('Más') ? <small> (ejemplo)</small> : null}</td><td>{pesos(p.basico)}</td><td>{pesos(n.comision)} <small>({n.pctCom} %)</small></td><td><b>{pesos(n.bono)}</b> <small>({numero(n.pct)} %)</small></td><td>{pesos(n.gana)}</td><td>{pesos(n.queda)}</td></tr>)}</tbody></table></div>
 }
 function Editar({ p, inicial, cerrar }: { p: Persona; inicial: Incentivos; cerrar: () => void }) {
   const [x, setX] = useState(inicial), nivel = (i: number, y: object) => setX({ ...x, niveles: x.niveles.map((n, k) => (k === i ? { ...n, ...y } : n)) })
@@ -53,13 +54,13 @@ function Editar({ p, inicial, cerrar }: { p: Persona; inicial: Incentivos; cerra
 }
 /** Para el dueño, en la página de la persona. */
 export function ProgramaBonos({ p }: { p: Persona }) {
-  const [editar, setEditar] = useState(false), desde = primerPeriodo(p).desde, actual = p.incentivos?.at(-1), prop = recomendado(desde), activo = actual?.activo
-  const base = { ...(actual ?? prop), desde }
+  const [editar, setEditar] = useState(false), desde = primerPeriodo(p).desde, actual = p.incentivos?.at(-1), prop = recomendado(desde), activo = actual?.activo, viejo = p.pctAlto === undefined
+  const base = { ...(viejo ? prop : actual ?? prop), desde }, q: Persona = viejo ? { ...p, ...COMISION } : p
   return <section><h2>Metas y bonos</h2>
-    {activo ? <><Meta p={p} /><div className="grupo-bot arriba"><Boton onClick={() => setEditar(true)}><Pencil size={16} />Cambiar metas y bonos</Boton><Boton onClick={() => { if (confirm('¿Pausar los bonos desde el periodo en curso? Los periodos terminados no cambian.')) { guardar('personas', { ...p, incentivos: conIncentivos(p, { ...base, activo: false }) }); aviso('Bonos en pausa') } }}><Pause size={16} />Pausar</Boton></div>
+    {activo && !viejo ? <><Meta p={p} /><div className="grupo-bot arriba"><Boton onClick={() => setEditar(true)}><Pencil size={16} />Cambiar metas y bonos</Boton><Boton onClick={() => { if (confirm('¿Pausar los bonos desde el periodo en curso? Los periodos terminados no cambian.')) { guardar('personas', { ...p, incentivos: conIncentivos(p, { ...base, activo: false }) }); aviso('Bonos en pausa') } }}><Pause size={16} />Pausar</Boton></div>
       <details className="arriba"><summary>Cuánto cuesta cada meta</summary><div><Tabla p={p} inc={actual!} /></div></details></>
-      : <div className="bloque"><p>{actual ? 'Los bonos están en pausa.' : 'Cada bono depende del dinero que ya entró por clientes nuevos en el periodo.'}</p><Tabla p={p} inc={base} />
+      : <div className="bloque"><p>{activo ? `Condiciones nuevas: comisión del ${COMISION.pctNuevo} % y del ${COMISION.pctAlto} % en los meses de más de ${pesos(COMISION.metaAlta)}. Aplícalas para que reemplacen las anteriores.` : actual && !viejo ? 'Los bonos están en pausa.' : 'Cada bono depende del dinero que ya entró por clientes nuevos en el periodo.'}</p><Tabla p={q} inc={base} />
         <ul className="pasos arriba"><li>Se paga una sola meta por periodo, la más alta.</li>{base.cartera.bono ? <li>Más {pesos(base.cartera.bono)} si el {base.cartera.pct} % de las mensualidades se paga a tiempo (mínimo {base.cartera.minimo}).</li> : null}{base.apps.bono ? <li>Más {pesos(base.apps.bono)} si vende {base.apps.cuantas} apps distintas y cumple la primera meta.</li> : null}<li>Empieza el {fechaCorta(desde)} y entra solo a su cuenta de cobro.</li></ul>
-        <div className="grupo-bot"><Boton v="primario" onClick={() => { guardar('personas', { ...p, incentivos: conIncentivos(p, { ...base, activo: true }) }); aviso('Bonos activados') }}>Activar bonos</Boton><Boton onClick={() => setEditar(true)}>Ajustar antes de activar</Boton></div></div>}
-    {editar ? <Editar p={p} inicial={base} cerrar={() => setEditar(false)} /> : null}</section>
+        <div className="grupo-bot"><Boton v="primario" onClick={() => { guardar('personas', { ...q, incentivos: conIncentivos(p, { ...base, activo: true }) }); aviso('Condiciones guardadas') }}>{viejo ? 'Aplicar comisión y bonos' : 'Activar bonos'}</Boton><Boton onClick={() => setEditar(true)}>Ajustar antes de activar</Boton></div></div>}
+    {editar ? <Editar p={q} inicial={base} cerrar={() => setEditar(false)} /> : null}</section>
 }

@@ -157,6 +157,8 @@ export interface Persona extends Base {
   terceroId?: string
   /** Cuenta con la que ingresa. */
   uid?: string; correoAcceso?: string; activo?: boolean
+  /** Su cuenta en BioFutbol. */
+  futbolUid?: string
   /** Periodos ya pagados (fecha de inicio). */
   pagados?: string[]
   /** Bonos por meta. Cada cambio agrega una versión desde un periodo; los periodos cerrados conservan la suya. */
@@ -190,8 +192,12 @@ export interface ClienteApp extends Base {
   /** Lo consiguió la persona encargada: su primer pago paga comisión de cliente nuevo. */
   captado?: boolean
   terceroId?: string; notas?: string
+  /** Club de BioFutbol del que viene. Se maneja allá; aquí solo se consulta. */
+  enlazado?: string
+  /** Mensualidad en otra moneda; `mensual` guarda su equivalente en pesos. */
+  original?: { valor: number; moneda: string }
 }
-export interface PagoApp extends Base { encargado?: string; clienteId: string; cliente: string; app: string; clase: 'nuevo' | 'mensualidad'; valor: number; fecha: string; corte: string; confirmado: boolean }
+export interface PagoApp extends Base { enlazado?: string; original?: { valor: number; moneda: string }; encargado?: string; clienteId: string; cliente: string; app: string; clase: 'nuevo' | 'mensualidad'; valor: number; fecha: string; corte: string; confirmado: boolean }
 export type Red = 'facebook' | 'instagram' | 'tiktok'
 export interface Escena { id: string; visual: string; voz: string }
 export interface Actividad extends Base {

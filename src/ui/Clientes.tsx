@@ -13,6 +13,9 @@ import { borrar, guardar, leer, useDatos } from '../data/store'
 import { actividadNueva, useFicha } from './Contenido'
 import { abrirNuevo } from './Editor'
 import { escribirCobro, escribirVenta } from './Ventas'
+import { abrirFutbol, useFutbol } from '../data/futbol'
+import { esFutbol } from '../domain/futbol'
+import { FichaEnlazada } from './Futbol'
 import { colorApp, ElegirApp, FiltroApps, LogoApp, NombreApp } from './marca'
 import { Area, aviso, Boton, Campo, Elegir, ir, Modal, Municipio, Numero, Petalo, Texto } from './kit'
 
@@ -79,8 +82,11 @@ export function FichaCliente({ inicial, cerrar, pagarYa }: { inicial: ClienteApp
   const doc = (k: DocApp) => { const g = guarda(); if (g && app) crearDocApp(k, app, g, empresa!) }
   const mio = yo ?? personas.find((x) => x.id === c.encargado), nivel = nivelCobro(c, hoy(), mio?.gracia ?? 3)
   const escribir = () => { const g = guarda(); if (!g) return; if (g.estado === 'prospecto') escribirVenta(g); else if (nivel) escribirCobro(g, nivel); const v = leer().clientesApp.find((x) => x.id === g.id); if (v) setC(v) }
+  const futbol = useFutbol()
+  if (inicial.enlazado) return <FichaEnlazada c={clientesApp.find((x) => x.id === c.id) ?? c} cerrar={cerrar} estado={pago(c, hoy())} pagos={suyos.length ? <section><h2>Pagos</h2><ul className="filas">{suyos.map((p) => <FilaPago key={p.id} p={p} />)}</ul></section> : null} />
   if (pagar) return <RegistrarPago c={c} cerrar={cerrar} />
   if (ficha) return ficha
+  if (!existe && esFutbol(app) && futbol.estado === 'conectado') return <Modal titulo="Nuevo cliente de BioFutbol" cerrar={cerrar} pie={<><Boton onClick={() => set({ appId: '' })}>Elegir otra app</Boton><Boton v="primario" onClick={() => { cerrar(); abrirFutbol('embudo.html') }}>Abrir el embudo</Boton></>}><p>Los interesados de BioFutbol se agregan en su embudo de ventas. Cuando el club pague, aparece aquí solo, con su comisión.</p></Modal>
   return <Modal grande titulo={existe ? c.nombre : 'Nuevo cliente'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cerrar</Boton><Boton v="primario" onClick={() => { if (guarda()) { aviso('Cliente guardado'); cerrar() } }}>Guardar</Boton></>}><div className="form">
     {existe ? <section className="bloque de-app" style={colorApp(app)}><div className="saludo"><span className="titulo-app"><LogoApp a={app} t={44} /><NombreApp a={app} /></span><span className={'estado e-' + pago(c, hoy()).k}>{pago(c, hoy()).t}</span><b>{c.mensual ? `${pesos(c.mensual)} al mes` : pesos(c.implementacion)}</b></div>
       <div className="grupo-bot"><Boton v="primario" onClick={() => { if (guarda()) setPagar(true) }}><Check size={17} />Registrar pago</Boton>{c.estado === 'prospecto' || nivel ? <Boton onClick={escribir}><MessageCircle size={17} />{nivel ? 'Recordar pago' : 'Escribir por WhatsApp'}</Boton> : null}<Boton onClick={() => { const g = guarda(); if (g) setC(guardar('clientesApp', avanzarA(g, 'demo', hoy(), 'Reunión agendada'))); ver(actividadNueva(c.empresaId, 'reunion', { titulo: c.estado === 'prospecto' ? `Demostración de ${app?.nombre ?? 'la app'}` : 'Capacitación inicial', clienteId: c.id, appId: c.appId, encargado: c.encargado })) }}>Agendar reunión</Boton></div>
@@ -112,10 +118,11 @@ export const FilaPago = ({ p }: { p: PagoApp }) => {
 }
 /** El dueño confirma que el dinero sí llegó; desde ahí cuenta para la comisión. */
 export function PagosPorConfirmar({ de }: { de?: string }) {
-  const { pagos, clientesApp } = useDatos(), l = pagos.filter((p) => !p.confirmado && (!de || p.encargado === de))
+  const [enPesos, setEnPesos] = useState<PagoApp>(), { pagos, clientesApp } = useDatos(), l = pagos.filter((p) => !p.confirmado && (!de || p.encargado === de))
   if (!l.length) return null
-  const rechazar = (p: PagoApp) => { if (!confirm(`¿El pago de ${p.cliente} no llegó? Se borra el reporte y vuelve su fecha de pago anterior.`)) return; const c = clientesApp.find((x) => x.id === p.clienteId); if (c && c.corte === sumarMes(p.corte)) guardar('clientesApp', { ...c, corte: p.corte }); if (c && !pagos.some((x) => x.clienteId === c.id && x.id !== p.id)) guardar('clientesApp', { ...c, corte: undefined, estado: 'prospecto', etapa: 'cierre', seguimiento: hoy() }); borrar('pagos', p.id) }
-  return <section><h2>Pagos por confirmar</h2><ul className="filas">{l.map((p) => <li key={p.id} className="con-botones"><FilaPagoCuerpo p={p} /><div className="grupo-bot"><Boton v="primario" onClick={() => { guardar('pagos', { ...p, confirmado: true }); aviso('Pago confirmado') }}><Check size={17} />Sí llegó</Boton><Boton onClick={() => rechazar(p)}>No llegó</Boton></div></li>)}</ul></section>
+  const llego = (p: PagoApp) => { guardar('pagos', { ...p, confirmado: true }); aviso('Pago confirmado') }
+  const rechazar = (p: PagoApp) => { if (p.enlazado) { if (confirm(`Se abre ${p.cliente} en BioFutbol. Borra allá el pago y desaparece de aquí solo.`)) abrirFutbol('cliente.html?id=' + p.enlazado); return } if (!confirm(`¿El pago de ${p.cliente} no llegó? Se borra el reporte y vuelve su fecha de pago anterior.`)) return; const c = clientesApp.find((x) => x.id === p.clienteId); if (c && c.corte === sumarMes(p.corte)) guardar('clientesApp', { ...c, corte: p.corte }); if (c && !pagos.some((x) => x.clienteId === c.id && x.id !== p.id)) guardar('clientesApp', { ...c, corte: undefined, estado: 'prospecto', etapa: 'cierre', seguimiento: hoy() }); borrar('pagos', p.id) }
+  return <section><h2>Pagos por confirmar</h2><ul className="filas">{l.map((p) => <li key={p.id} className="con-botones"><FilaPagoCuerpo p={p} /><div className="grupo-bot"><Boton v="primario" onClick={() => (p.original ? setEnPesos(p) : llego(p))}><Check size={17} />Sí llegó</Boton><Boton onClick={() => rechazar(p)}>No llegó</Boton></div></li>)}</ul>{enPesos ? <Modal titulo={`Pago de ${enPesos.cliente}`} cerrar={() => setEnPesos(undefined)} pie={<><Boton onClick={() => setEnPesos(undefined)}>Cancelar</Boton><Boton v="primario" disabled={!enPesos.valor} onClick={() => { llego(enPesos); setEnPesos(undefined) }}>Confirmar pago</Boton></>}><div className="form"><p>El club pagó <b>{enPesos.original!.moneda} {numero(enPesos.original!.valor)}</b>. Escribe cuánto recibiste en pesos: sobre ese valor sale la comisión.</p><Campo label="Recibido en pesos" ayuda="Viene calculado con el dólar oficial del día en que se leyó."><Numero prefijo="$" valor={enPesos.valor} alCambiar={(valor) => setEnPesos({ ...enPesos, valor })} /></Campo></div></Modal> : null}</section>
 }
 const FilaPagoCuerpo = ({ p }: { p: PagoApp }) => {
   const { personas, pagos } = useDatos(), persona = personas.find((x) => x.id === p.encargado), g = persona ? comision(p, persona) : undefined, repetido = p.clase === 'nuevo' && pagos.some((x) => x.id !== p.id && x.clienteId === p.clienteId && x.clase === 'nuevo')
@@ -124,9 +131,10 @@ const FilaPagoCuerpo = ({ p }: { p: PagoApp }) => {
 
 const ORDEN = ['activo', 'prospecto', 'suspendido', 'perdido', 'retirado']
 export function PaginaClientes() {
-  const { clientesApp, apps, empresa } = useDatos(), [f, setF] = useState<ClienteApp>(), [app, setApp] = useState(''), [q, setQ] = useState(''), dia = hoy(), plano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  const { clientesApp, apps, empresa, yo } = useDatos(), [f, setF] = useState<ClienteApp>(), [app, setApp] = useState(''), [q, setQ] = useState(''), dia = hoy(), plano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   const l = clientesApp.filter((c) => (!app || c.appId === app) && plano([c.nombre, c.contacto, c.telefono].join(' ')).includes(plano(q))).sort((a, b) => ORDEN.indexOf(a.estado) - ORDEN.indexOf(b.estado) || (a.corte ?? '9').localeCompare(b.corte ?? '9')), activos = l.filter((c) => c.estado === 'activo')
   return <div className="pagina"><header className="saludo"><h1>Clientes de las apps</h1><Boton v="primario" disabled={!apps.length} onClick={() => setF(nuevoCliente(empresa!, apps.find((x) => x.id === app) ?? (apps.length === 1 ? apps[0] : undefined)))}><Plus size={18} />Crear cliente</Boton></header>
+    {yo ? null : <PagosPorConfirmar />}
     {activos.length ? <dl className="cifras"><div><dt>Activos</dt><dd>{activos.length}</dd></div><div><dt>Recaudo mensual</dt><dd>{pesos(activos.reduce((s, c) => s + c.mensual, 0))}</dd></div><div><dt>Interesados</dt><dd>{l.filter((c) => c.estado === 'prospecto').length}</dd></div><div className={activos.some((c) => c.corte && c.corte < dia) ? 'mal' : ''}><dt>Con pago vencido</dt><dd>{activos.filter((c) => c.corte && c.corte < dia).length}</dd></div></dl> : null}
     <FiltroApps valor={app} alCambiar={setApp} />
     {clientesApp.length > 5 ? <input type="search" className="buscar" aria-label="Buscar clientes" placeholder="Buscar clientes" value={q} onChange={(e) => setQ(e.target.value)} /> : null}

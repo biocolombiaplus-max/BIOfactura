@@ -13,6 +13,8 @@ import { abrirNuevo, Editor, Estado } from './Editor'
 import { FichaProducto, FichaTercero, productoNuevo, terceroNuevo } from './fichas'
 import { CrearParaApp, PaginaClientes } from './Clientes'
 import { PaginaContenido, PaginaLista } from './Contenido'
+import { useEnlaceFutbol } from '../data/futbol'
+import { ConexionFutbol, MisApps } from './Futbol'
 import { AppsDueno, PaginaEquipo, PaginaPersona, PendientesEquipo } from './Equipo'
 import { PaginaCartera, PaginaVentas } from './Ventas'
 import { LogoMarca } from './marca'
@@ -27,6 +29,7 @@ export function App() {
   useEffect(() => { void cargar() }, [])
   useEffect(() => { setCrear(false); setMenu(false) }, [ruta.join('/')])
   const red = useRed()
+  useEnlaceFutbol()
   const error = m.error ? <div className="alerta" role="alert">{m.error} <button className="enlace" onClick={cerrarError}>Cerrar</button></div> : null
   if (hayNube && m.usuario === null) return <Ingreso error={error} />
   if (m.sinAcceso) return <Preparando texto="Tu acceso está desactivado"><p>Habla con el administrador de la empresa para activarlo de nuevo.</p></Preparando>
@@ -49,7 +52,7 @@ export function App() {
       {a === 'documento' ? <Editor id={b} /> : a === 'documentos' ? <Documentos tipo={b as TipoComercial} crear={() => setCrear(true)} /> : a === 'clientes' ? <PaginaClientes /> : a === 'ventas' ? <PaginaVentas /> : a === 'cartera' ? <PaginaCartera />
         : eq ? a === 'contenido' ? <PaginaContenido /> : a === 'guiones' ? <PaginaLista clase="guion" /> : a === 'reuniones' ? <PaginaLista clase="reunion" /> : a === 'comisiones' ? <PaginaComisiones /> : a === 'cobro' ? <PaginaCobro /> : a === 'perfil' ? <PaginaPerfil key={m.yo!.actualizado} /> : a === 'apps' ? <div className="pagina"><h1>Apps</h1><PaginaApps /></div> : a === 'contratos' ? <Contratos /> : <InicioEquipo crear={() => setCrear(true)} />
         : a === 'equipo' ? b ? <PaginaPersona key={b} id={b} /> : <PaginaEquipo /> : a === 'apps' ? <AppsDueno /> : a === 'contratos' ? <Contratos /> : a === 'contactos' ? <Contactos /> : a === 'productos' ? <Productos /> : a === 'dian' ? <Dian />
-        : a === 'ajustes' ? <div className="pagina"><h1>Mi empresa</h1><FormEmpresa /><Cuenta /><Respaldo /></div> : a === 'empresa-nueva' ? <div className="pagina"><h1>Agregar empresa</h1><p className="tenue">Cada empresa tiene su logo, colores, contactos, productos y numeración.</p><FormEmpresa nueva /></div> : <Inicio crear={() => setCrear(true)} />}
+        : a === 'ajustes' ? <div className="pagina"><h1>Mi empresa</h1><FormEmpresa /><Cuenta /><ConexionFutbol /><Respaldo /></div> : a === 'empresa-nueva' ? <div className="pagina"><h1>Agregar empresa</h1><p className="tenue">Cada empresa tiene su logo, colores, contactos, productos y numeración.</p><FormEmpresa nueva /></div> : <Inicio crear={() => setCrear(true)} />}
     </main>
     <nav className="inferior" aria-label="Accesos rápidos"><a href="#/" aria-current={!a ? 'page' : undefined}><Home size={21} />Inicio</a>{eq ? <a href="#/ventas" aria-current={a === 'ventas' ? 'page' : undefined}><Target size={21} />Ventas</a> : <a href="#/documentos" aria-current={a === 'documentos' ? 'page' : undefined}><FileText size={21} />Documentos</a>}
       <button className="mas" aria-label="Crear documento" onClick={() => setCrear(true)}><Plus size={26} /></button>
@@ -91,7 +94,7 @@ function Inicio({ crear }: { crear: () => void }) {
     <div className="rapidos">{(['cotizacion', 'factura', 'orden_compra', 'recibo'] as TipoComercial[]).map((t) => <button key={t} onClick={() => nuevoDe(e!, t)}><Petalo color={META[t].color} alto={34} /><span>{META[t].nombre}</span></button>)}<button onClick={() => ir('contratos')}><Petalo color={colorDoc('legal')} alto={34} /><span>Contrato</span></button></div>
     <dl className="cifras"><div><dt>Facturado este mes</dt><dd>{pesos(suma([...fact.filter((d) => d.fecha.startsWith(mes)).map(valorDoc), ...nc.map((d) => -valorDoc(d))]))}</dd></div><div><dt>Por cobrar</dt><dd>{pesos(suma(porCobrar.map((x) => x.s)))}</dd></div><div className={vencido.length ? 'mal' : ''}><dt>Vencido</dt><dd>{pesos(suma(vencido.map((x) => x.s)))}</dd></div><div><dt>Cotizaciones por responder</dt><dd>{pesos(suma(abiertas.map(valorDoc)))}</dd></div></dl>
     {faltan.length ? <section className="bloque"><h2>Para que tus documentos salgan completos</h2><ul className="pasos">{faltan.map(([, t, r]) => <li key={t}><a href={'#/' + r}>{t}</a></li>)}</ul></section> : null}
-    <PendientesEquipo /><EnEquipo />
+    <PendientesEquipo /><EnEquipo /><MisApps />
     {sinResp && !hayNube ? <p className="alerta">{resp ? 'Llevas más de una semana sin respaldo.' : 'Aún no has descargado un respaldo.'} <a href="#/ajustes">Descargar respaldo</a></p> : null}
     {porCobrar.length ? <section><h2>Por cobrar</h2><Filas porSaldo docs={porCobrar.slice(0, 5).map((x) => x.d)} /></section> : null}
     <section><h2>Últimos documentos</h2>{documentos.length ? <Filas docs={recientes(documentos).slice(0, 8)} /> : <p className="vacio">Aquí verás lo que vayas creando. Empieza con una cotización.</p>}</section>

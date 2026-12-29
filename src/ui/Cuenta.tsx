@@ -1,6 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import { Cloud, CloudOff, CloudUpload, LogOut } from 'lucide-react'
 import { descartarEquipo, hayNube, nube, subirEquipo, useDatos } from '../data/store'
+import { recordarIngreso } from '../data/futbol'
 import { aviso, Avisos, Boton, Campo, Texto } from './kit'
 
 export function useRed() {
@@ -19,7 +20,7 @@ export function Ingreso({ error }: { error: ReactNode }) {
     setOcupado(true)
     try {
       const n = await nube()
-      if (modo === 'entrar') await n.entrar(correo, clave)
+      if (modo === 'entrar') { recordarIngreso(correo, clave); await n.entrar(correo, clave) }
       else if (modo === 'crear') await n.crearCuenta(correo, clave)
       else { await n.recuperar(correo); aviso('Si el correo tiene cuenta, te llegará un enlace. Revisa también el correo no deseado.'); pasar('entrar') }
     } catch (e) { setFalla((e as Error).message) } finally { setOcupado(false) }

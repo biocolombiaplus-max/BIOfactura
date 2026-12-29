@@ -10,6 +10,8 @@ import { guardar, leer, useDatos } from '../data/store'
 import { FichaCliente, nuevoCliente } from './Clientes'
 import { PanelCartera } from './Ganancias'
 import { colorApp, FiltroApps, LogoApp, NombreApp } from './marca'
+import { BandaEmbudo } from './Futbol'
+import { abrirFutbol } from '../data/futbol'
 import { aviso, Boton, ir } from './kit'
 
 const abrir = (tel: string | undefined, t: string) => window.open(enlaceWhatsapp(tel, t), '_blank', 'noopener')
@@ -40,7 +42,7 @@ export function PaginaVentas() {
   const l = clientesApp.filter((c) => c.estado === 'prospecto' && (!app || c.appId === app)).sort(porFecha), hoyVan = l.filter((c) => !c.seguimiento || c.seguimiento <= hoy()), en = (e: Etapa) => l.filter((c) => etapaDe(c) === e)
   const visible = paso ?? PASOS.find((p) => en(p.id).length)?.id ?? 'nuevo'
   return <div className="pagina ancha"><header className="saludo"><div><h1>Ventas</h1><p className="tenue sin">{l.length ? `${l.length} ${l.length === 1 ? 'negocio abierto' : 'negocios abiertos'}. ${hoyVan.length ? `Hoy toca contactar a ${hoyVan.length}.` : 'Hoy no hay contactos pendientes.'}` : 'Cada interesado avanza de izquierda a derecha hasta su primer pago.'}</p></div><Boton v="primario" disabled={!apps.length} onClick={() => ver(nuevoCliente(empresa!, apps.find((a) => a.id === app) ?? (apps.length === 1 ? apps[0] : undefined)))}><Plus size={18} />Nuevo interesado</Boton></header>
-    <FiltroApps valor={app} alCambiar={setApp} />
+    <BandaEmbudo /><FiltroApps valor={app} alCambiar={setApp} />
     {!apps.length ? <p className="vacio">Primero hay que registrar las apps. <button className="enlace" onClick={() => ir('apps')}>Ir a Apps</button></p> : <>
       <div className="pasos-chips">{PASOS.map((p) => <button key={p.id} aria-pressed={visible === p.id} onClick={() => setPaso(p.id)}>{p.corto} <b>{en(p.id).length}</b></button>)}</div>
       <div className="tablero">{PASOS.map((p) => { const x = en(p.id); return <section key={p.id} className={visible === p.id ? 'ver' : ''}><header><h2>{p.nombre} <span>{x.length}</span></h2><p>{p.hacer}</p></header><ul>{x.map((c) => <Tarjeta key={c.id} c={c} ver={ver} />)}</ul></section> })}</div></>}{ficha}</div>
@@ -55,7 +57,7 @@ export const seguimientosDeHoy = (l: ClienteApp[]) => l.filter((c) => c.estado =
 export function FilaCobro({ c, n, ver }: { c: ClienteApp; n: NivelCobro; ver: (c: ClienteApp, pagar?: boolean) => void }) {
   const { apps, yo, personas } = useDatos(), a = apps.find((x) => x.id === c.appId), p = yo ?? personas.find((x) => x.id === c.encargado), d = diasPara(c.corte!, hoy()), av = ultimo(c, 'Recordatorio de pago'), ya = p && d >= 0 || p?.pctTarde === undefined, plazo = p && (d >= 0 && p.pctTarde !== undefined ? c.corte! : sumarDias(c.corte!, p.gracia)), gana = p && plazo! >= hoy() ? c.mensual * (ya ? p.pctRecaudo : p.pctTarde!) / 100 : 0, quedan = plazo ? diasPara(plazo, hoy()) : 0
   return <li className="con-botones"><button className="fila-abrir" onClick={() => ver(c)}><LogoApp a={a} /><span className="f-prin libre"><b>{c.nombre}</b><small><NombreApp a={a} /> · {d < 0 ? `venció hace ${-d} ${d === -1 ? 'día' : 'días'}` : d === 0 ? 'paga hoy' : `paga el ${fechaCorta(c.corte!)}`}{av ? `, recordado el ${fechaCorta(av)}` : ''}{yo && gana ? `. Ganas ${pesos(gana)} si paga hasta el ${fechaCorta(plazo!)}` : ''}</small>{yo && gana && d < 0 && quedan <= 8 ? <span className={'chip-plazo estado e-' + (quedan <= 2 ? 'rojo' : 'ambar')}>{quedan ? `${quedan} ${quedan === 1 ? 'día' : 'días'} con comisión` : 'Último día con comisión'}</span> : null}</span><b>{pesos(c.mensual)}</b></button>
-    <div className="grupo-bot"><Boton onClick={() => escribirCobro(c, n)}><MessageCircle size={17} />Recordar</Boton><Boton v="primario" onClick={() => ver(c, true)}><Check size={17} />Ya pagó</Boton></div></li>
+    <div className="grupo-bot">{c.enlazado ? <Boton onClick={() => abrirFutbol('crm-cobros.html')}>Cobrar en BioFutbol<ArrowRight size={16} /></Boton> : <><Boton onClick={() => escribirCobro(c, n)}><MessageCircle size={17} />Recordar</Boton><Boton v="primario" onClick={() => ver(c, true)}><Check size={17} />Ya pagó</Boton></>}</div></li>
 }
 export function PaginaCartera() {
   const { clientesApp, yo, personas } = useDatos(), [app, setApp] = useState(''), { ver, ficha } = useCliente(), f = hoy()

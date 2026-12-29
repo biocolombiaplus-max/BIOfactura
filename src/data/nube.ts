@@ -10,6 +10,7 @@ import { siguienteNumero } from '../domain/documentos'
 import { ponerImagenes, refsDe, sacarImagenes } from './archivos'
 import { configNube } from './nube.config'
 import type { Tabla, Tablas } from './store'
+import { cerrar as cerrarFutbol } from './futbolNube'
 
 const app = initializeApp(configNube!)
 const auth = initializeAuth(app, { persistence: [indexedDBLocalPersistence, browserLocalPersistence] })
@@ -188,6 +189,16 @@ export async function escribir<K extends Tabla>(t: K, x: Tablas[K], antes?: Tabl
   } else b.set(ref(t, x.id), y as object)
   try { await b.commit() } catch (e) { olvidar(); throw new Error(explicar(e)) }
 }
+/** Registros que llegan de otra app: crea lo que no exista y, si ya existe, cambia solo los campos dados. */
+export async function enlazar(t: Tabla, x: { id: string }, antes?: object) {
+  if (!antes) {
+    // Una persona del equipo no puede consultar lo que aún no existe; ahí deciden las reglas.
+    if (persona) return void (await setDoc(ref(t, x.id), x))
+    return runTransaction(fs, async (tx) => { if (!(await tx.get(ref(t, x.id))).exists()) tx.set(ref(t, x.id), x) })
+  }
+  const campos = Object.entries(x).filter(([k, v]) => JSON.stringify(v) !== JSON.stringify(antes[k as keyof object]))
+  if (campos.length) await updateDoc(ref(t, x.id), Object.fromEntries(campos.map(([k, v]) => [k, v === undefined ? deleteField() : v])))
+}
 export const eliminar = (t: Tabla, id: string) => claro(deleteDoc(ref(t, id)))
 
 /** Numera en el servidor: dos equipos nunca reciben el mismo consecutivo. */
@@ -252,6 +263,7 @@ export async function subir(registros: [Tabla, { id: string }][]) {
 export async function salir(forzar = false) {
   if (!forzar && !(await Promise.race([waitForPendingWrites(fs).then(() => true), espera(4000, false)]))) return false
   parar.forEach((f) => f())
+  await cerrarFutbol().catch(() => undefined)
   await terminate(fs)
   await clearIndexedDbPersistence(fs).catch(() => undefined) // Falla si hay otra pestaña abierta.
   await signOut(auth)

@@ -160,3 +160,14 @@ a.btn{text-decoration:none;color:var(--tinta)}.firma-dueno p{margin:0 0 10px}.fi
 .ficha-p .ficha-p-res{border:0;border-radius:14px;padding:16px 18px;background:#E6F2DD;color:#24450f;gap:4px}.ficha-p-res h2{color:inherit!important}.ficha-p-res dl{margin:0}.ficha-p-res dl div{display:flex;justify-content:space-between;align-items:baseline;gap:16px;padding:8px 0}.ficha-p-res dl div+div{border-top:1px solid #24450f26}.ficha-p-res dd{margin:0;font-weight:700;font-size:17px;white-space:nowrap}
 @media(max-width:360px){.ficha-p .rejilla{grid-template-columns:minmax(0,1fr)}}
 .ficha-p-res dt span{white-space:nowrap}.ficha-p-pasos+section{border-top:0;padding-top:4px}.ficha-p-quien+section{border-top:0;padding-top:4px}
+
+/* Mis apps */
+.cab-apps h2{margin:0}.cab-apps{margin-bottom:10px}.mis-apps{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.mi-app{background:var(--carta);border:1px solid var(--linea);border-radius:14px;padding:18px;display:grid;gap:14px;align-content:start;min-width:0}.mi-app>*{margin:0}.mi-app header{display:flex;gap:12px;align-items:center}.mi-app header>div{flex:1;min-width:0}.mi-app h3{margin:0;font:500 23px/1.15 Garamond,serif;color:var(--app)}.mi-app header small{color:var(--gris)}
+.mi-app dl{margin:0;display:grid;grid-template-columns:1fr 1fr;gap:12px}.mi-app dt{color:var(--gris);font-size:13.5px}.mi-app dd{margin:1px 0 0;font-size:22px;font-weight:600;font-variant-numeric:tabular-nums}
+.mi-app-hoy{display:grid;gap:8px}.mi-app-hoy button{display:flex;align-items:center;gap:10px;min-height:48px;padding:8px 14px;border:0;border-radius:10px;background:color-mix(in srgb,var(--app) 10%,#fff);font-weight:600;text-align:left}.mi-app-hoy button span{flex:1}.mi-app-hoy svg{color:var(--app);flex:none}.mi-app-hoy button:hover{background:color-mix(in srgb,var(--app) 17%,#fff)}.mi-app-hoy p{margin:0;display:flex;gap:8px;align-items:center;color:var(--gris)}
+.mi-app footer{display:flex;flex-wrap:wrap;gap:8px;margin-top:auto}.mi-app footer .btn{flex:1 1 130px;min-height:46px}.mi-app footer .btn-primario{background:var(--app);border-color:var(--app);color:#fff}
+.gira svg{animation:gira 1s linear infinite}@keyframes gira{to{transform:rotate(1turn)}}@media(prefers-reduced-motion:reduce){.gira svg{animation:none;opacity:.5}}
+.banda-app{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:color-mix(in srgb,var(--app) 9%,#fff);border-radius:12px;padding:14px 16px}.banda-app p{flex:1 1 220px;margin:0;max-width:none}.banda-app b,.banda-app span{display:block}.banda-app p span{color:var(--gris)}
+.datos-club{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 0}.datos-club dt{color:var(--gris);font-size:13.5px}.datos-club dd{margin:0;font-weight:600}.datos-club small{display:block;font-weight:400;color:var(--gris)}
+@media(max-width:760px){.mis-apps{grid-template-columns:minmax(0,1fr)}.banda-app .btn{width:100%}.cab-apps a{margin-left:auto}}

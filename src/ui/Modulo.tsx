@@ -12,6 +12,7 @@ import { crearDocApp, FilaPago } from './Clientes'
 import { Cuenta, Panel, Puntualidad, Simulador } from './Ganancias'
 import { colorApp, LogoApp } from './marca'
 import { FilaCobro, FilaSeguimiento, seguimientosDeHoy, useCliente } from './Ventas'
+import { AbrirApp, ConexionFutbol, MisApps } from './Futbol'
 import { actividadNueva, FilaActividad, useFicha } from './Contenido'
 import { Salir } from './Cuenta'
 import { abrirNuevo } from './Editor'
@@ -29,7 +30,7 @@ export function InicioEquipo({ crear }: { crear: () => void }) {
   const cobrar = clientesApp.map((c) => ({ c, n: nivelCobro(c, f, p.gracia) })).filter((x): x is { c: typeof x.c; n: NivelCobro } => !!x.n && x.n !== 'dia').sort((a, b) => a.c.corte!.localeCompare(b.c.corte!))
   const n = (clase: Actividad['clase'], x: Partial<Actividad> = {}) => abrir(actividadNueva(empresa!.id, clase, x))
   return <div className="pagina inicio"><header className="saludo"><div><h1>Hola, {p.nombre.split(' ')[0]}</h1><p className="tenue sin">{fechaLarga(f)}</p></div><Boton v="primario" onClick={crear}><Plus size={18} />Crear documento</Boton></header>
-    <Panel p={p} per={per} />
+    <Panel p={p} per={per} /><MisApps p={p} per={per} />
     <div className="rapidos">{([['Ventas', Target, () => ir('ventas')], ['Cobros', HandCoins, () => ir('cartera')], ['Publicación', CalendarDays, () => n('publicacion')], ['Reunión', Video, () => n('reunion')], ['Cuenta de cobro', Receipt, () => ir('cobro')]] as const).map(([t, I, k]) => <button key={t} onClick={k}><I size={24} color="var(--morado)" /><span>{t}</span></button>)}</div>
     {seguir.length ? <section><h2>Contactar hoy ({seguir.length})</h2><ul className="filas">{seguir.slice(0, 6).map((c) => <FilaSeguimiento key={c.id} c={c} ver={ver} />)}</ul>{seguir.length > 6 ? <p className="arriba"><a href="#/ventas">Ver todos</a></p> : null}</section> : null}
     {cobrar.length ? <section><h2>Cobrar ({cobrar.length})</h2><ul className="filas">{cobrar.slice(0, 6).map((x) => <FilaCobro key={x.c.id} c={x.c} n={x.n} ver={ver} />)}</ul>{cobrar.length > 6 ? <p className="arriba"><a href="#/cartera">Ver todos</a></p> : null}</section> : null}
@@ -81,7 +82,7 @@ export function PaginaPerfil() {
     <section><h2>Dónde recibo mis pagos</h2><div className="rejilla"><Campo label="Banco"><Texto valor={b.banco} alCambiar={(banco) => set({ banco: { ...b, banco } })} /></Campo><Campo label="Tipo"><Elegir valor={b.tipo} alCambiar={(tipo) => set({ banco: { ...b, tipo } })} opciones={[['Ahorros', 'Ahorros'], ['Corriente', 'Corriente'], ['Billetera', 'Nequi, Daviplata u otra']]} /></Campo><Campo label="Número"><Texto inputMode="numeric" valor={b.numero} alCambiar={(numero) => set({ banco: { ...b, numero } })} /></Campo><Campo label="Llave Bre-B (opcional)"><Texto valor={b.llave} alCambiar={(llave) => set({ banco: { ...b, llave } })} /></Campo></div></section>
     <section><h2>Mi firma</h2><p className="tenue">Sale solo en tus cuentas de cobro.</p><SubirImagen valor={p.firma ?? undefined} texto="Subir firma" alCambiar={(firma) => set({ firma: firma ?? null })} /></section>
     <div className="fijo-abajo"><Boton v="primario" onClick={ok}>Guardar mis datos</Boton></div></div>
-    {hayNube ? <section className="bloque"><h2>Mi cuenta</h2><p>Ingresaste como <b>{usuario}</b>.</p><div className="grupo-bot"><Boton onClick={clave}>Cambiar mi clave</Boton><Salir /></div></section> : null}</div>
+    <ConexionFutbol />{hayNube ? <section className="bloque"><h2>Mi cuenta</h2><p>Ingresaste como <b>{usuario}</b>.</p><div className="grupo-bot"><Boton onClick={clave}>Cambiar mi clave</Boton><Salir /></div></section> : null}</div>
 }
 
 export function PaginaApps({ alEditar }: { alEditar?: (a: AppPropia) => void }) {
@@ -91,7 +92,7 @@ export function PaginaApps({ alEditar }: { alEditar?: (a: AppPropia) => void }) 
     {m.activos || m.interesados ? <dl className="cifras"><div><dt>Clientes activos</dt><dd>{m.activos}</dd></div><div><dt>Recaudo mensual</dt><dd>{pesos(m.mensual)}</dd></div><div><dt>Nuevos este mes</dt><dd>{m.nuevos}</dd></div><div className={m.vencido ? 'mal' : ''}><dt>Vencido</dt><dd>{pesos(m.vencido)}</dd></div></dl> : null}
     {a.planes.length ? <ul className="planes">{a.planes.map((p) => <li key={p.id}><b>{p.nombre}</b><span>{p.mensual ? `${pesos(p.mensual)} ${p.porUnidad ? `al mes, por cada uno de los ${p.porUnidad}`.replace(/uno de los (ambulancias|sedes)/, 'una de las $1') : 'al mes'}` : p.implementacion ? `${pesos(p.implementacion)}, pago único` : 'Valor por definir'}</span><span>{p.mensual && p.implementacion ? `${pesos(p.implementacion)} de implementación` : ''}</span></li>)}</ul> : null}
     {a.nota ? <p className="tenue">{a.nota}</p> : null}
-    <div className="grupo-bot"><Boton onClick={() => crearDocApp('cotizacion', a, undefined, empresa!)}><FileText size={16} />Cotizar</Boton>{a.enlaces.filter((x) => /^https?:/.test(x.url)).map((x) => <a className="btn btn-normal" key={x.t} href={x.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />{x.t}</a>)}</div></div></section> })}
+    <div className="grupo-bot"><AbrirApp a={a} /><Boton onClick={() => crearDocApp('cotizacion', a, undefined, empresa!)}><FileText size={16} />Cotizar</Boton>{a.enlaces.filter((x) => /^https?:/.test(x.url)).map((x) => <a className="btn btn-normal" key={x.t} href={x.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />{x.t}</a>)}</div></div></section> })}
     {!apps.length ? <p className="vacio">{yo ? 'Aún no hay apps asignadas.' : 'Agrega tus apps con un clic: vienen con su logo, sus colores, sus planes y sus enlaces.'}</p> : null}</>
 }
 export const Preparando = ({ texto, children }: { texto: string; children?: React.ReactNode }) => <main className="bienvenida"><h1>{texto}</h1>{children}<Salir /></main>

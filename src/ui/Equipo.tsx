@@ -15,6 +15,8 @@ import { configNube } from '../data/nube.config'
 import { PagosPorConfirmar } from './Clientes'
 import { Calendario, FilaActividad, useFicha } from './Contenido'
 import { abrirNuevo } from './Editor'
+import { cambiarAccesoFutbol, crearAccesoFutbol, useFutbol } from '../data/futbol'
+import { AccesoFutbol } from './Futbol'
 import { ProgramaBonos } from './Incentivos'
 import { LogoApp, LogoMarca } from './marca'
 import { Comisiones, CuentasDeCobro, PaginaApps } from './Modulo'
@@ -100,6 +102,7 @@ const claveNueva = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = cryp
 /** Va con el enlace en la primera línea útil: WhatsApp muestra ahí el logo de la empresa. */
 const bienvenida = (p: Persona, e?: Empresa) => `Hola ${p.nombre.split(' ')[0]}. Te damos la bienvenida al equipo de *${e ? nombreVisible(e) : 'la empresa'}*.\n\nAquí está tu app de trabajo y cómo ponerla en tu celular y en tu computador:\n${location.origin}/equipo`
 function Acceso({ p }: { p: Persona }) {
+  const futbol = useFutbol(), [conFutbol, setConFutbol] = useState(true), puede = futbol.estado === 'conectado' && !!futbol.propietario
   const { reglasViejas, empresa } = useDatos(), [abierto, setAbierto] = useState(abrirAcceso === p.id), [correo, setCorreo] = useState(p.correo ?? ''), [clave, setClave] = useState(claveNueva), [ocupado, setOcupado] = useState(false), [listo, setListo] = useState<string>()
   useEffect(() => { abrirAcceso = '' }, [])
   const hacer = async (f: () => Promise<void>) => { setOcupado(true); try { await f() } catch (e) { aviso((e as Error).message, true) } finally { setOcupado(false) } }
@@ -107,14 +110,16 @@ function Acceso({ p }: { p: Persona }) {
     if (!correoValido(correo)) throw new Error('Escribe el correo con el que va a ingresar.')
     if (clave.length < 10) throw new Error('Usa una clave de al menos 10 caracteres.')
     const uid = await (await nube()).crearAcceso(p.id, correo, clave)
-    guardar('personas', { ...p, uid, correoAcceso: correo.trim(), activo: true }); setListo(`${bienvenida(p, empresa)}\n\n*Usuario:* ${correo.trim()}\n*Clave temporal:* ${clave}\n\nCámbiala en Mi perfil la primera vez que entres.`); setAbierto(false)
+    // Con el mismo correo y clave, BioFutbol queda conectada sola la primera vez que entra.
+    const futbolUid = puede && conFutbol ? await crearAccesoFutbol({ nombre: p.nombre, correo, clave, telefono: p.telefono ?? '' }).catch((e) => { aviso('BIOfactura quedó lista, pero BioFutbol no: ' + (e as Error).message, true); return undefined }) : undefined
+    guardar('personas', { ...p, uid, correoAcceso: correo.trim(), activo: true, ...(futbolUid ? { futbolUid } : {}) }); setListo(`${bienvenida(p, empresa)}\n\n*Usuario:* ${correo.trim()}\n*Clave temporal:* ${clave}\n\nCámbiala en Mi perfil la primera vez que entres.`); setAbierto(false)
   })
-  const cambiar = (activo: boolean) => hacer(async () => { await (await nube()).cambiarAcceso(p.uid!, activo); guardar('personas', { ...p, activo }); aviso(activo ? 'Acceso activado' : 'Acceso retirado') })
+  const cambiar = (activo: boolean) => hacer(async () => { await (await nube()).cambiarAcceso(p.uid!, activo); if (p.futbolUid) await cambiarAccesoFutbol(p.futbolUid, activo).catch(() => aviso('En BioFutbol no se pudo cambiar. Hazlo desde su equipo comercial.', true)); guardar('personas', { ...p, activo }); aviso(activo ? 'Acceso activado' : 'Acceso retirado') })
   return <section className="bloque"><h2>Usuario y clave</h2>
     {listo ? <><p className="datos-acceso">{listo}</p><p className="tenue">Guárdala ahora: por seguridad la clave no se vuelve a mostrar.</p><div className="grupo-bot"><Boton v="primario" onClick={() => navigator.clipboard.writeText(listo).then(() => aviso('Copiado'))}><Copy size={17} />Copiar</Boton><Boton onClick={() => window.open(enlaceWhatsapp(p.telefono, listo), '_blank', 'noopener')}>Enviar por WhatsApp</Boton></div></>
       : !hayNube ? <p className="tenue">El acceso con usuario y clave funciona en la versión en la nube.</p>
       : p.uid ? <><p>Ingresa con <b>{p.correoAcceso}</b>. <span className={'estado ' + (p.activo ? 'e-verde' : 'e-rojo')}>{p.activo ? 'Acceso activo' : 'Acceso retirado'}</span></p><div className="grupo-bot"><Boton v="primario" onClick={() => window.open(enlaceWhatsapp(p.telefono, `${bienvenida(p, empresa)}\n\nEntra con tu usuario: ${p.correoAcceso}`), '_blank', 'noopener')}>Enviar guía por WhatsApp</Boton><Boton disabled={ocupado} onClick={() => hacer(async () => { await (await nube()).recuperar(p.correoAcceso!); aviso('Se envió un correo para cambiar la clave.') })}>Enviar cambio de clave</Boton><Boton disabled={ocupado} onClick={() => cambiar(!p.activo)}>{p.activo ? 'Retirar acceso' : 'Activar acceso'}</Boton></div></>
-      : abierto && !reglasViejas ? <div className="form"><p className="tenue">Revisa el correo y toca <b>Crear acceso</b>. Después le envías todo por WhatsApp.</p><div className="rejilla"><Campo label="Correo con el que ingresa"><Texto type="email" autoComplete="off" autoCapitalize="none" valor={correo} alCambiar={setCorreo} /></Campo><Campo label="Clave temporal"><Texto autoComplete="off" autoCapitalize="none" valor={clave} alCambiar={setClave} /></Campo></div><div className="grupo-bot"><Boton v="primario" disabled={ocupado} onClick={crear}>{ocupado ? 'Creando…' : 'Crear acceso'}</Boton><Boton onClick={() => setAbierto(false)}>Cancelar</Boton></div></div>
+      : abierto && !reglasViejas ? <div className="form"><p className="tenue">Revisa el correo y toca <b>Crear acceso</b>. Después le envías todo por WhatsApp.</p><div className="rejilla"><Campo label="Correo con el que ingresa"><Texto type="email" autoComplete="off" autoCapitalize="none" valor={correo} alCambiar={setCorreo} /></Campo><Campo label="Clave temporal"><Texto autoComplete="off" autoCapitalize="none" valor={clave} alCambiar={setClave} /></Campo></div>{puede ? <label className="check"><input type="checkbox" checked={conFutbol} onChange={(e) => setConFutbol(e.target.checked)} />También atiende clubes en BioFutbol, con estos mismos datos</label> : null}<div className="grupo-bot"><Boton v="primario" disabled={ocupado} onClick={crear}>{ocupado ? 'Creando…' : 'Crear acceso'}</Boton><Boton onClick={() => setAbierto(false)}>Cancelar</Boton></div></div>
       : <><p className="tenue">Verá solo su módulo: sus clientes, documentos, calendario y comisiones. No ve tus costos, facturas, proveedores, datos de la DIAN ni los documentos que haces tú.</p><Boton v="primario" disabled={reglasViejas} onClick={() => setAbierto(true)}><KeyRound size={17} />Crear usuario y clave</Boton></>}
   </section>
 }
@@ -132,7 +137,7 @@ export function PaginaPersona({ id }: { id: string }) {
   const revisar = actividades.filter((a) => a.encargado === p.id && a.estado === 'revision').sort((a, b) => a.fecha.localeCompare(b.fecha)), firmar = documentos.filter((d) => d.encargado === p.id && d.tipo === 'legal' && d.estado === 'emitido' && !d.firmado)
   return <div className="pagina ancha"><header className="saludo"><div><h1>{p.nombre}</h1><p className="tenue sin">{[p.cargo, idTexto({ tipoId: '13', numeroId: p.numeroId }), p.telefono].filter(Boolean).join(' · ')}</p></div></header><AvisoReglas />
     <div className="grupo-bot"><Boton v="primario" onClick={() => crearContratoOps(p)}><ScrollText size={17} />Crear contrato</Boton><Boton onClick={() => { mirarComo(p.id); ir('') }}><Eye size={17} />Ver su módulo</Boton><Boton onClick={() => setEditar(true)}><Pencil size={17} />Editar datos y condiciones</Boton></div>
-    <Acceso p={p} /><PagosPorConfirmar de={p.id} />
+    <Acceso p={p} /><AccesoFutbol key={p.uid} p={p} claveNueva={claveNueva} /><PagosPorConfirmar de={p.id} />
     {firmar.length ? <section><h2>Contratos por firmar</h2><ul className="filas">{firmar.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}><span className="f-prin"><b>{d.titulo}</b><small>{d.numero}, {d.terceroSnap?.nombre}</small></span></a></li>)}</ul></section> : null}
     {revisar.length ? <section><h2>Publicaciones por aprobar</h2><ul className="filas">{revisar.map((a) => <FilaActividad key={a.id} a={a} abrir={abrir} />)}</ul></section> : null}
     <ProgramaBonos p={p} /><section><h2>Comisiones</h2><Comisiones p={p} /></section><section><h2>Cuentas de cobro</h2><CuentasDeCobro p={p} /></section><section><h2>Calendario de redes</h2><Calendario de={p.id} /></section>

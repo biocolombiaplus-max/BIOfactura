@@ -11,7 +11,8 @@ export const ordenar = (l: AppPropia[]) => { const i = (a: AppPropia) => { const
 export const CATALOGO: Modelo[] = [
   { marca: 'biofutbol', nombre: 'BioFutbol', color: '#0E7D29', color2: '#0B1626', publico: 'Clubes y escuelas de fútbol', descripcion: 'Plataforma para clubes y escuelas de fútbol: deportistas, pagos, asistencia, torneos, carnet digital y portal para las familias', web: fut,
     enlaces: [['Panel de administración', fut + 'admin/login.html'], ['Clientes nuevos', fut + 'admin/cliente.html?new=1'], ['Cobros', fut + 'admin/crm-cobros.html'], ['Registro de clubes', fut + 'admin/registro.html'], ['Demostración', fut + 'admin/demo.html'], ['Manual del club', fut + 'admin/manual-club.html']],
-    planes: [['Hasta 100 socios', 2500, 350000, 'socios'], ['101 a 200 socios', 2000, 450000, 'socios'], ['201 a 500 socios', 1500, 490000, 'socios'], ['Más de 500 socios', 1000, 750000, 'socios']] },
+    planes: [['Básico, hasta 100 deportistas', 79000], ['Esencial, 101 a 200 deportistas', 139000], ['Avanzado, 201 a 400 deportistas', 240000], ['Premium, 401 a 800 deportistas', 450000]],
+    nota: 'Implementación gratis. El pago anual equivale a 10 meses. Fuera de Colombia, al mes: US$25, US$45, US$70 y US$130. Más de 800 deportistas se cotiza aparte.' },
   { marca: 'biosos', nombre: 'BioSOS', color: '#D81E45', color2: '#0C1430', publico: 'Empresas de ambulancias', descripcion: 'Sistema integral para empresas de ambulancias: botón SOS, despacho, GPS de la flota, traslados programados y botón de pánico', web: 'https://biosos.vercel.app/',
     planes: [['Arranque (1 a 3 ambulancias)', 149000, 0, 'ambulancias'], ['Operación (mínimo 3)', 249000, 0, 'ambulancias'], ['Seguridad Total (mínimo 3)', 349000, 0, 'ambulancias'], ['Red (desde 15)', 299000, 0, 'ambulancias']],
     nota: 'En Operación y Seguridad Total hay descuento por flota: 10 % de 6 a 15 ambulancias, 15 % de 16 a 30 y 20 % desde 31. Los kits de cámaras se cotizan aparte.' },
@@ -44,6 +45,9 @@ export const appDe = (m: Modelo, empresaId: string): AppPropia => ({
   enlaces: [...(m.web && !m.enlaces?.some(([, u]) => u === m.web) ? [{ t: 'Página de ventas', url: m.web }] : []), ...(m.enlaces ?? []).map(([t, url]) => ({ t, url }))],
   planes: m.planes.map(([nombre, mensual, implementacion = 0, porUnidad], i): PlanApp => ({ id: claves[m.marca]?.[i] ?? `${m.marca}-${i + 1}`, nombre, mensual, implementacion, ...(porUnidad ? { porUnidad } : {}) })),
 })
+/** BioFutbol se cobraba por socio; quien lo agregó entonces todavía tiene esos planes. */
+export const planesViejos = (a: AppPropia) => modeloDe(a)?.marca === 'biofutbol' && a.planes.some((p) => p.porUnidad === 'socios')
+export const conPlanesVigentes = (a: AppPropia): AppPropia => { const n = appDe(modeloDe(a)!, a.empresaId); return { ...a, planes: n.planes, nota: n.nota } }
 const plano = (s: string) => s.normalize('NFD').replace(/[^a-zA-Z]/g, '').toLowerCase()
 export const modeloDe = (a: { nombre: string; marca?: string }) => CATALOGO.find((m) => m.marca === a.marca) ?? CATALOGO.find((m) => plano(m.nombre) === plano(a.nombre))
 /** Marca que se muestra: la que eligió el dueño o, en apps creadas antes, la del catálogo. */

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { Copy, Eye, KeyRound, Pencil, Plus, ScrollText, Trash2 } from 'lucide-react'
 import type { AppPropia, Empresa, Persona } from '../domain/types'
 import { nuevoDocumento, enlaceWhatsapp } from '../domain/documentos'
-import { appDe, CATALOGO, marcaDe, modeloDe } from '../domain/catalogoApps'
+import { appDe, CATALOGO, conPlanesVigentes, marcaDe, modeloDe, planesViejos } from '../domain/catalogoApps'
 import { finEtapa, iniciales, personaNueva } from '../domain/equipo'
 import { clausula, clausulaAlta } from '../domain/incentivos'
 import { nombreVisible, numero, enLetras, fechaLarga, hoy, idTexto, pesos } from '../domain/formato'
@@ -111,6 +111,7 @@ function FichaApp({ inicial, cerrar }: { inicial: AppPropia; cerrar: () => void 
 export function AppsDueno() {
   const { apps, empresa } = useDatos(), [f, setF] = useState<AppPropia>(), faltan = CATALOGO.filter((m) => !apps.some((a) => modeloDe(a)?.marca === m.marca)), agregar = (l: typeof CATALOGO) => { l.forEach((m) => guardar('apps', appDe(m, empresa!.id))); aviso(l.length > 1 ? 'Apps agregadas' : `${l[0].nombre} agregada`) }
   return <div className="pagina"><header className="saludo"><h1>Mis apps</h1><Boton v="primario" onClick={() => setF({ id: crypto.randomUUID(), empresaId: empresa!.id, creado: new Date().toISOString(), actualizado: '', nombre: '', enlaces: [], planes: [] })}><Plus size={18} />Agregar otra app</Boton></header><AvisoReglas />
+    {apps.filter(planesViejos).map((a) => <p className="alerta" key={a.id}>{a.nombre} tiene los precios de antes, por socio. Tus clientes ya registrados conservan su valor. <button type="button" className="enlace" onClick={() => { guardar('apps', conPlanesVigentes(a)); aviso('Precios actualizados') }}>Poner los precios nuevos</button></p>)}
     {faltan.length ? <section className="bloque"><div className="saludo"><div><h2>Listas para agregar</h2><p className="tenue sin">Con su logo, colores, planes y enlaces. Las que agregues también las ve tu equipo.</p></div>{faltan.length > 1 ? <Boton onClick={() => agregar(faltan)}>Agregar las {faltan.length}</Boton> : null}</div>
       <div className="elegir-app">{faltan.map((m) => <button type="button" key={m.marca} style={{ '--app': m.color } as React.CSSProperties} aria-label={`Agregar ${m.nombre}`} onClick={() => agregar([m])}><LogoMarca m={{ nombre: m.nombre, logo: m.marca, color: m.color }} t={40} /><span><b>{m.nombre}</b><small>{m.publico}</small></span><Plus size={18} /></button>)}</div></section> : null}
     <PaginaApps alEditar={setF} />{f ? <FichaApp key={f.id} inicial={f} cerrar={() => setF(undefined)} /> : null}</div>

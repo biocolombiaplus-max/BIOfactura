@@ -3,7 +3,7 @@ import type { ClienteApp, Documento, Empresa, PagoApp, Persona } from './types'
 import { totales } from './calculo'
 import { nuevoDocumento, numeracionInicial } from './documentos'
 import { basicoDe, COMISION, camposApp, comision, cuentaDeCobro, empresaPublica, finEtapa, iniciales, periodos, personaNueva, productoPublico, resumen, valorPlan } from './equipo'
-import { appDe, CATALOGO, marcaDe, modeloDe } from './catalogoApps'
+import { appDe, CATALOGO, marcaDe, modeloDe, conPlanesVigentes, planesViejos } from './catalogoApps'
 import { avance, ganancias, bonosPorCobrar, clausula, conIncentivos, equivale, primerPago, recomendado, simular } from './incentivos'
 import { avanzarA, cartera, contactado, etapaDe, mensajeCobro, mensajeVenta, metricas, mover, nivelCobro, PASOS } from './ventas'
 import { escribir, FORMULAS } from './guiones'
@@ -53,8 +53,9 @@ expect(simular({ ...p, ...COMISION }, recomendado('')).map((x) => [x.ventas, x.c
     expect(nuevoDocumento(empresaPublica(e), 'cotizacion').tipo).toBe('cotizacion')
   })
   it('calcula el plan de BioFutbol y llena el contrato', () => {
-    const a = appDe(CATALOGO[0], 'e'); expect(valorPlan(a, 'hasta100', 80)).toEqual({ implementacion: 350000, mensual: 200000 })
-    expect(camposApp(a, { planId: 'hasta100', unidades: 80, implementacion: 350000, mensual: 200000, corte: '2027-02-05' } as ClienteApp)).toMatchObject({ plan: 'Hasta 100 socios (80 socios al firmar)', mensual: '200000', corte: 'el día 5 de cada mes' })
+    const a = appDe(CATALOGO[0], 'e'); expect(a.planes.map((p) => p.mensual)).toEqual([79000, 139000, 240000, 450000]); expect(valorPlan(a, '201-500', 300)).toEqual({ implementacion: 0, mensual: 240000 })
+    const viejo = { ...a, planes: [{ id: 'hasta100', nombre: 'Hasta 100 socios', mensual: 2500, implementacion: 350000, porUnidad: 'socios' }] }; expect([planesViejos(viejo), planesViejos(conPlanesVigentes(viejo)), planesViejos(a)]).toEqual([true, false, false])
+    expect(camposApp(viejo, { planId: 'hasta100', unidades: 80, implementacion: 350000, mensual: 200000, corte: '2027-02-05' } as ClienteApp)).toMatchObject({ plan: 'Hasta 100 socios (80 socios al firmar)', mensual: '200000', corte: 'el día 5 de cada mes' })
     expect(iniciales('Ana María Pérez Gil')).toBe('AP'); expect(iniciales('Ana Gil')).toBe('AG')
   })
   it('todos los guiones salen completos', () => { for (const f of FORMULAS) { const g = escribir(f.id, { tema: 'T', publico: 'p', problema: '¿q?', beneficio: 'b', accion: 'a.' }); expect(g.escenas.length).toBeGreaterThan(2); expect(JSON.stringify(g)).not.toMatch(/undefined|\?\?|\.\./) } })
@@ -98,7 +99,7 @@ describe('incentivos', () => {
   })
   it('la propuesta recomendada nunca pasa del 7 % de lo que entra', () => {
     for (const x of simular(p, recomendado(''))) expect(x.pct).toBeLessThanOrEqual(7); expect(clausula(recomendado(''))).toContain('Meta Oro'); expect(clausula(undefined)).toContain('No se pactan')
-    const fut = appDe(CATALOGO[0], 'e'); expect(primerPago(fut)).toBe(550000); expect(equivale(1200000, [fut])[0].n).toBe(3)
+    const fut = appDe(CATALOGO[0], 'e'); expect(primerPago(fut)).toBe(139000); expect(equivale(1200000, [fut])[0].n).toBe(9)
   })
 })
 describe('comisión de 10 %, y de 12 % solo sobre lo que pase de 6 millones', () => {

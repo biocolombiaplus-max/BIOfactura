@@ -23,6 +23,7 @@ export const nuevoCliente = (e: Empresa, app?: AppPropia): ClienteApp => ({ id: 
 
 export function pago(c: ClienteApp, hoy: string): { t: string; k: string; dias?: number } {
   if (c.estado !== 'activo') return { perdido: { t: 'No se dio', k: 'gris' }, prospecto: { t: 'Interesado', k: 'gris' }, suspendido: { t: 'Suspendido', k: 'rojo' }, retirado: { t: 'Retirado', k: 'gris' } }[c.estado]
+  if (!c.mensual && c.enlazado) return { t: 'Falta la mensualidad', k: 'ambar' }
   if (!c.mensual) return { t: 'Pago único', k: 'verde' }
   if (!c.corte) return { t: 'Sin fecha de pago', k: 'gris' }
   const d = diasPara(c.corte, hoy)
@@ -83,7 +84,7 @@ export function FichaCliente({ inicial, cerrar, pagarYa }: { inicial: ClienteApp
   const mio = yo ?? personas.find((x) => x.id === c.encargado), nivel = nivelCobro(c, hoy(), mio?.gracia ?? 3)
   const escribir = () => { const g = guarda(); if (!g) return; if (g.estado === 'prospecto') escribirVenta(g); else if (nivel) escribirCobro(g, nivel); const v = leer().clientesApp.find((x) => x.id === g.id); if (v) setC(v) }
   const futbol = useFutbol()
-  if (inicial.enlazado) return <FichaEnlazada c={clientesApp.find((x) => x.id === c.id) ?? c} cerrar={cerrar} estado={pago(c, hoy())} pagos={suyos.length ? <section><h2>Pagos</h2><ul className="filas">{suyos.map((p) => <FilaPago key={p.id} p={p} />)}</ul></section> : null} />
+  if (inicial.enlazado) return <FichaEnlazada c={clientesApp.find((x) => x.id === c.id) ?? c} cerrar={cerrar} estado={pago(clientesApp.find((x) => x.id === c.id) ?? c, hoy())} pagos={suyos.length ? <section><h2>Pagos</h2><ul className="filas">{suyos.map((p) => <FilaPago key={p.id} p={p} />)}</ul></section> : null} />
   if (pagar) return <RegistrarPago c={c} cerrar={cerrar} />
   if (ficha) return ficha
   if (!existe && esFutbol(app) && futbol.estado === 'conectado') return <Modal titulo="Nuevo cliente de BioFutbol" cerrar={cerrar} pie={<><Boton onClick={() => set({ appId: '' })}>Elegir otra app</Boton><Boton v="primario" onClick={() => { cerrar(); abrirFutbol('embudo.html') }}>Abrir el embudo</Boton></>}><p>Los interesados de BioFutbol se agregan en su embudo de ventas. Cuando el club pague, aparece aquí solo, con su comisión.</p></Modal>

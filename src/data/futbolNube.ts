@@ -1,11 +1,11 @@
 /**
  * Conexión con BioFutbol, que tiene su propia base de datos. La persona entra con su cuenta de allá y las reglas de BioFutbol deciden qué ve.
- * Desde aquí solo se lee; lo único que se escribe es el perfil comercial que crea el propietario.
+ * Casi todo es de lectura. El propietario puede crear el perfil comercial de su equipo y corregir la mensualidad y la fecha de pago de un club.
  */
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app'
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, inMemoryPersistence, indexedDBLocalPersistence, initializeAuth, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth'
 import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, initializeFirestore, query, serverTimestamp, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore'
-import { FUTBOL, sinFechas, type Club, type Prospecto } from '../domain/futbol'
+import { FUTBOL, ponerMensualidad, sinFechas, type Club, type Prospecto } from '../domain/futbol'
 
 const config = { apiKey: 'AIzaSyCGr1nNlrTRm6NTJvu88zNveSY_z5zG9zQ', authDomain: 'biofutbol-9f7c1.firebaseapp.com', projectId: 'biofutbol-9f7c1', appId: '1:32468508546:web:c71f4960b6402fa04e799b' }
 const emulador = import.meta.env.VITE_FUTBOL_EMULADOR as string | undefined
@@ -81,5 +81,13 @@ export async function crearComercial(p: { nombre: string; correo: string; clave:
     catch (e) { if (nueva) await deleteUser(user).catch(() => {}); throw e }
     return user.uid
   } catch (e) { throw claro(e) } finally { await deleteApp(otra).catch(() => {}) }
+}
+/** Mensualidad en la moneda del club; fecha AAAA-MM-DD. Solo cambia lo que llega. */
+export async function ajustarClub(id: string, x: { valor?: number; corte?: string }) {
+  try {
+    const r = doc(fs, 'clientes', id), d = await getDoc(r)
+    if (!d.exists()) throw new Error('Ese club ya no está en BioFutbol.')
+    await updateDoc(r, { ...(x.valor ? ponerMensualidad(d.data() as Club, x.valor) : {}), ...(x.corte ? { proximoPago: new Date(x.corte + 'T12:00:00') } : {}) })
+  } catch (e) { throw claro(e) }
 }
 export const cambiarComercial = (uid: string, activo: boolean) => updateDoc(doc(fs, 'admins', uid), { activo }).catch((e) => { throw claro(e) })

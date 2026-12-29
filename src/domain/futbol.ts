@@ -31,10 +31,19 @@ export const paga = (c: Club) => Array.isArray(c.pagos) && c.pagos.length > 0 &&
 // Mismas cuentas que hace BioFutbol en js/plans.js.
 const PLANES: Record<string, { hasta: number; cop: number; usd: number }> = { basico: { hasta: 100, cop: 79000, usd: 25 }, esencial: { hasta: 200, cop: 139000, usd: 45 }, avanzado: { hasta: 400, cop: 240000, usd: 70 }, premium: { hasta: 800, cop: 450000, usd: 130 }, personalizado: { hasta: Infinity, cop: 0, usd: 0 } }
 const VIEJOS: Record<string, string> = { hasta100: 'basico', '101-200': 'esencial', '201-500': 'avanzado', mas1000: 'premium', intl_hasta50: 'basico', intl_51_100: 'basico', intl_101_200: 'esencial', intl_201_500: 'avanzado', intl_mas500: 'premium' }
+/** Paga por deportista, con un acuerdo propio. */
+const porDeportista = (c: Club) => c.planNegociadoActivo !== false && Number(c.deportistasPautados) > 0 && Number(c.valorPorDeportista) > 0
+const planDe = (c: Club) => { const n = Number(c.numSocios) || 0; return c.plan && PLANES[c.plan] ? c.plan : n > 0 ? Object.keys(PLANES).find((x) => n <= PLANES[x].hasta)! : VIEJOS[c.plan ?? ''] }
+/** Los campos de BioFutbol que hay que cambiar para que ese club pague `valor` cada mes. */
+export function ponerMensualidad(c: Club, valor: number): Partial<Club> {
+  if (porDeportista(c)) throw new Error('Este club paga por deportista. Cambia su acuerdo en BioFutbol.')
+  const k = planDe(c)
+  return !k || k === 'personalizado' ? { plan: 'personalizado', mensualidadPlan: valor } : { precioClub: valor }
+}
 export function mensualidad(c: Club, precios?: Precios): { valor: number; moneda: string } {
   const min = Number(c.deportistasPautados), uni = Number(c.valorPorDeportista), n = Number(c.numSocios) || 0
-  if (c.planNegociadoActivo !== false && min > 0 && uni > 0) return { valor: Math.max(min, n) * uni, moneda: 'COP' }
-  const k = c.plan && PLANES[c.plan] ? c.plan : n > 0 ? Object.keys(PLANES).find((x) => n <= PLANES[x].hasta)! : VIEJOS[c.plan ?? ''], enCop = !c.clubPais || c.clubPais === 'Colombia', m = enCop ? 'cop' : 'usd'
+  if (porDeportista(c)) return { valor: Math.max(min, n) * uni, moneda: 'COP' }
+  const k = planDe(c), enCop = !c.clubPais || c.clubPais === 'Colombia', m = enCop ? 'cop' : 'usd'
   const valor = k === 'personalizado' ? Number(c.mensualidadPlan) || 0 : Number(c.precioClub) || (k ? Number(precios?.[k]?.[m]) || PLANES[k][m] : 0)
   return { valor, moneda: enCop ? 'COP' : 'USD' }
 }

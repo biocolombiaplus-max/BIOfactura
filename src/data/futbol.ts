@@ -110,6 +110,12 @@ export async function crearAccesoFutbol(p: { uid: string; nombre: string; correo
 }
 export async function cambiarAccesoFutbol(u: string, activo: boolean) { if (listo && mem.propietario) await listo.cambiarComercial(u, activo) }
 
+/** Corrige lo que paga un club y cuándo. Queda en BioFutbol y aquí. */
+export async function ajustarClub(id: string, x: { valor?: number; corte?: string }) {
+  if (!listo || !mem.propietario) throw new Error('Conecta primero BioFutbol.')
+  await listo.ajustarClub(id, x); await actualizar(true)
+}
+
 export const useFutbol = () => useSyncExternalStore((f) => { oyentes.add(f); return () => oyentes.delete(f) }, () => mem)
 /** Se monta una vez, con la app abierta. */
 export function useEnlaceFutbol() {

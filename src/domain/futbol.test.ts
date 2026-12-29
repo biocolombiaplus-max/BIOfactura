@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { conciliar, embudo, mensualidad, type Club, type Origen } from './futbol'
+import { conciliar, embudo, mensualidad, ponerMensualidad, type Club, type Origen } from './futbol'
 import type { AppPropia, ClienteApp, PagoApp } from './types'
 
 const t = (d: string) => Date.parse(d + 'T12:00:00'), app = { id: 'a', empresaId: 'e', nombre: 'BioFutbol', marca: 'biofutbol', enlaces: [], planes: [] } as unknown as AppPropia
@@ -9,6 +9,10 @@ const mio: Club = { id: 'c2', clubNombre: 'Club Dos', plan: 'basico', estado: 'a
 const aplica = (r: ReturnType<typeof conciliar>, c: ClienteApp[] = [], p: PagoApp[] = []) => ({ c: [...c.filter((x) => !r.clientes.some((y) => y.id === x.id)), ...r.clientes], p: [...p.filter((x) => !r.pagos.some((y) => y.id === x.id) && !r.sobran.some((y) => y.id === x.id)), ...r.pagos] })
 
 describe('clubes de BioFutbol en BIOfactura', () => {
+  it('la mensualidad que pone el dueño es la que paga el club, tenga o no plan', () => {
+    for (const x of [{ plan: undefined }, { plan: 'personalizado' }, { plan: 'basico' }, { plan: 'hasta100' }, { plan: undefined, numSocios: 900 }, { plan: undefined, numSocios: 150 }, { clubPais: 'Venezuela' }]) { const c = { ...mio, ...x }; expect(mensualidad({ ...c, ...ponerMensualidad(c, 95000) }).valor).toBe(95000) }
+    expect(() => ponerMensualidad({ ...mio, deportistasPautados: 10, valorPorDeportista: 1500 }, 95000)).toThrow(/por deportista/)
+  })
   it('la primera venta cuenta como cliente nuevo y las demás como mensualidad', () => {
     const r = conciliar([suyo, mio], [], [], dueno, 'x')
     expect(r.clientes.map((c) => [c.id, c.encargado, c.mensual, c.corte, c.captado])).toEqual([['bf-c1', 'per', 139000, '2026-03-09', true], ['bf-c2', undefined, 79000, '2026-03-01', false]])

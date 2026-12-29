@@ -1,16 +1,16 @@
 /** Las apps en un solo lugar: resumen de cada una, lo que se gana con ella y la puerta para ir a trabajar allá. */
 import { useState } from 'react'
-import { ArrowRight, Bell, Check, ExternalLink, Link2, MessageCircle, RefreshCw, Unlink } from 'lucide-react'
+import { ArrowRight, Bell, Check, ExternalLink, Link2, MessageCircle, Pencil, RefreshCw, Unlink } from 'lucide-react'
 import type { AppPropia, ClienteApp, Persona } from '../domain/types'
 import { enlaceWhatsapp } from '../domain/documentos'
 import { resumen, type Periodo } from '../domain/equipo'
 import { esFutbol } from '../domain/futbol'
 import { fechaCorta, fechaLarga, hoy, numero, pesos } from '../domain/formato'
 import { metricas } from '../domain/ventas'
-import { abrirFutbol, actualizar, cambiarAccesoFutbol, conectar, crearAccesoFutbol, desconectar, useFutbol } from '../data/futbol'
+import { abrirFutbol, actualizar, ajustarClub, cambiarAccesoFutbol, conectar, crearAccesoFutbol, desconectar, useFutbol } from '../data/futbol'
 import { guardar, hayNube, useDatos } from '../data/store'
 import { colorApp, LogoApp, NombreApp } from './marca'
-import { aviso, Boton, Campo, Clave, Modal, Texto } from './kit'
+import { Numero, aviso, Boton, Campo, Clave, Modal, Texto } from './kit'
 
 /** Dónde se trabaja en cada app: su panel si lo publica; si no, su página. */
 export const entrada = (a: AppPropia) => [...a.enlaces.filter((x) => /ingresar|panel|portal/i.test(x.t)), ...a.enlaces, { t: '', url: a.web ?? '' }].find((x) => /^https?:/.test(x.url))?.url
@@ -54,12 +54,28 @@ export function BandaEmbudo() {
   return <div className="banda-app" style={colorApp(a)}><LogoApp a={a} t={40} /><p><b>Los interesados de BioFutbol están en su embudo</b><span>{r.abiertos ? `${r.abiertos} ${r.abiertos === 1 ? 'abierto' : 'abiertos'}, ${r.porEscribir ? `${r.porEscribir} por escribir hoy` : 'nadie por escribir hoy'}.` : 'Todavía no hay interesados.'}</span></p><Boton onClick={() => abrirFutbol('embudo.html')}>Abrir el embudo<ArrowRight size={16} /></Boton></div>
 }
 
-/** Un club que viene de BioFutbol: aquí se consulta, allá se maneja. */
+/** Lo que paga un club cada mes y cuándo. */
+function CobroClub({ c, cerrar }: { c: ClienteApp; cerrar: () => void }) {
+  const antes = c.original?.valor ?? c.mensual, moneda = c.original?.moneda ?? 'COP', [valor, setValor] = useState(antes), [corte, setCorte] = useState(c.corte ?? ''), [ocupado, setOcupado] = useState(false), [falla, setFalla] = useState('')
+  const ok = async () => {
+    if (!valor) return setFalla('Escribe cuánto paga al mes.')
+    if (!corte) return setFalla('Elige la fecha del próximo pago.')
+    setFalla(''); setOcupado(true)
+    try { await ajustarClub(c.enlazado!, { valor: valor !== antes ? valor : undefined, corte: corte !== c.corte ? corte : undefined }); aviso('Mensualidad guardada'); cerrar() } catch (e) { setFalla((e as Error).message) } finally { setOcupado(false) }
+  }
+  return <section className="bloque"><h3>Mensualidad del club</h3><form className="form" onSubmit={(e) => { e.preventDefault(); void ok() }}><div className="rejilla">
+    <Campo label={moneda === 'COP' ? 'Cuánto paga al mes' : `Cuánto paga al mes, en ${moneda}`}><Numero prefijo={moneda === 'COP' ? '$' : moneda} valor={valor} alCambiar={setValor} /></Campo>
+    <Campo label="Próximo pago" ayuda="Después de cada pago pasa sola al mes siguiente."><Texto type="date" valor={corte} alCambiar={setCorte} /></Campo></div>
+    {falla ? <p className="alerta" role="alert">{falla}</p> : null}<div className="grupo-bot"><Boton v="primario" type="submit" disabled={ocupado}>{ocupado ? 'Guardando…' : 'Guardar mensualidad'}</Boton><Boton onClick={cerrar}>Cancelar</Boton></div></form></section>
+}
+/** Un club que viene de BioFutbol: aquí se consulta y el dueño corrige su mensualidad; lo demás se maneja allá. */
 export function FichaEnlazada({ c, cerrar, pagos, estado }: { c: ClienteApp; cerrar: () => void; pagos: React.ReactNode; estado: { t: string; k: string } }) {
+  const f = useFutbol(), puede = f.estado === 'conectado' && !!f.propietario, [editar, setEditar] = useState(!c.mensual)
   const { apps, personas } = useDatos(), a = apps.find((x) => x.id === c.appId), quien = personas.find((x) => x.id === c.encargado)
   return <Modal titulo={c.nombre} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cerrar</Boton><Boton v="primario" onClick={() => abrirFutbol('cliente.html?id=' + c.enlazado)}>Abrir en BioFutbol<ArrowRight size={17} /></Boton></>}><div className="form">
     <section className="bloque de-app" style={colorApp(a)}><div className="saludo"><span className="titulo-app"><LogoApp a={a} t={44} /><NombreApp a={a} /></span><span className={'estado e-' + estado.k}>{estado.t}</span></div>
-      <dl className="datos-club"><div><dt>Mensualidad</dt><dd>{pesos(c.mensual)}{c.original ? <small>{c.original.moneda} {numero(c.original.valor)}</small> : null}</dd></div><div><dt>Próximo pago</dt><dd>{c.corte ? fechaLarga(c.corte) : 'Sin fecha'}</dd></div><div><dt>Contacto</dt><dd>{c.contacto || 'Sin nombre'}{c.telefono ? <small>{c.telefono}</small> : null}</dd></div><div><dt>Lo atiende</dt><dd>{quien?.nombre ?? 'Nadie de ventas'}</dd></div></dl></section>
+      <dl className="datos-club"><div><dt>Mensualidad</dt><dd>{pesos(c.mensual)}{c.original ? <small>{c.original.moneda} {numero(c.original.valor)}</small> : null}</dd></div><div><dt>Próximo pago</dt><dd>{c.corte ? fechaLarga(c.corte) : 'Sin fecha'}</dd></div><div><dt>Contacto</dt><dd>{c.contacto || 'Sin nombre'}{c.telefono ? <small>{c.telefono}</small> : null}</dd></div><div><dt>Lo atiende</dt><dd>{quien?.nombre ?? 'Nadie de ventas'}</dd></div></dl>{puede && !editar ? <Boton onClick={() => setEditar(true)}><Pencil size={17} />Editar mensualidad y fecha</Boton> : null}</section>
+    {puede && editar ? <CobroClub c={c} cerrar={() => setEditar(false)} /> : null}
     <p className="tenue">Los cobros, los pagos y los datos del club se manejan en BioFutbol. Aquí se actualizan solos.</p>{pagos}</div></Modal>
 }
 

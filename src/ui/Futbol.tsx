@@ -10,7 +10,7 @@ import { metricas } from '../domain/ventas'
 import { abrirFutbol, actualizar, cambiarAccesoFutbol, conectar, crearAccesoFutbol, desconectar, useFutbol } from '../data/futbol'
 import { guardar, hayNube, useDatos } from '../data/store'
 import { colorApp, LogoApp, NombreApp } from './marca'
-import { aviso, Boton, Campo, Modal, Texto } from './kit'
+import { aviso, Boton, Campo, Clave, Modal, Texto } from './kit'
 
 /** Dónde se trabaja en cada app: su panel si lo publica; si no, su página. */
 export const entrada = (a: AppPropia) => [...a.enlaces.filter((x) => /ingresar|panel|portal/i.test(x.t)), ...a.enlaces, { t: '', url: a.web ?? '' }].find((x) => /^https?:/.test(x.url))?.url
@@ -25,7 +25,7 @@ export function Conectar({ cerrar }: { cerrar: () => void }) {
   const ok = async () => { setFalla(''); setOcupado(true); try { await conectar(correo, clave); aviso('BioFutbol conectada'); cerrar() } catch (e) { setFalla((e as Error).message) } finally { setOcupado(false) } }
   return <Modal titulo="Conectar BioFutbol" cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" disabled={ocupado || !correo || !clave} onClick={ok}>{ocupado ? 'Conectando…' : 'Conectar'}</Boton></>}>
     <form className="form" onSubmit={(e) => { e.preventDefault(); void ok() }}><p>{yo ? 'Escribe el usuario y la clave de BioFutbol que te enviaron.' : 'Escribe tu usuario y tu clave de superadministrador de BioFutbol.'} Se pide una sola vez en este equipo.</p>
-      <Campo label="Usuario o correo de BioFutbol"><Texto autoComplete="off" autoCapitalize="none" valor={correo} alCambiar={setCorreo} /></Campo><Campo label="Clave de BioFutbol"><Texto type="password" autoComplete="off" valor={clave} alCambiar={setClave} /></Campo>
+      <Campo label="Usuario o correo de BioFutbol"><Texto autoComplete="off" autoCapitalize="none" valor={correo} alCambiar={setCorreo} /></Campo><Campo label="Clave de BioFutbol"><Clave etiqueta="Clave de BioFutbol" autoComplete="off" valor={clave} alCambiar={setClave} /></Campo>
       {falla ? <p className="alerta" role="alert">{falla}</p> : null}<button type="submit" className="oculto" /></form></Modal>
 }
 

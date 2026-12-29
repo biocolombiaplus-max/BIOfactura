@@ -2,7 +2,7 @@ import { useEffect, useState, type ReactNode } from 'react'
 import { Cloud, CloudOff, CloudUpload, LogOut } from 'lucide-react'
 import { descartarEquipo, hayNube, nube, subirEquipo, useDatos } from '../data/store'
 import { recordarIngreso } from '../data/futbol'
-import { aviso, Avisos, Boton, Campo, Texto } from './kit'
+import { aviso, Avisos, Boton, Campo, Clave, Texto } from './kit'
 
 export function useRed() {
   const [red, set] = useState(navigator.onLine)
@@ -12,7 +12,7 @@ export function useRed() {
 
 const TEXTOS = { entrar: ['Ingresa a tu cuenta', 'Ingresar'], crear: ['Crea tu cuenta', 'Crear cuenta'], recuperar: ['Recupera tu clave', 'Enviar enlace'] } as const
 export function Ingreso({ error }: { error: ReactNode }) {
-  const [modo, setModo] = useState<keyof typeof TEXTOS>('entrar'), [correo, setCorreo] = useState(''), [clave, setClave] = useState(''), [ver, setVer] = useState(false), [falla, setFalla] = useState(''), [ocupado, setOcupado] = useState(false)
+  const [modo, setModo] = useState<keyof typeof TEXTOS>('entrar'), [correo, setCorreo] = useState(''), [clave, setClave] = useState(''), [falla, setFalla] = useState(''), [ocupado, setOcupado] = useState(false)
   const pasar = (m: typeof modo) => { setModo(m); setFalla(''); setClave('') }
   const enviar = async () => {
     setFalla('')
@@ -28,8 +28,7 @@ export function Ingreso({ error }: { error: ReactNode }) {
   return <div className="puerta"><main className="ingreso"><img className="logo-ingreso" src="/marca/bio-plus-colombia.svg" alt="Bio Plus Colombia, insumos para la salud" /><h1>{TEXTOS[modo][0]}</h1>{error}
     <form onSubmit={(e) => { e.preventDefault(); void enviar() }}>
       <Campo label="Correo"><Texto type="email" name="email" autoComplete="username" required valor={correo} alCambiar={setCorreo} /></Campo>
-      {modo !== 'recuperar' ? <><Campo label="Clave" ayuda={modo === 'crear' ? 'Mínimo 10 caracteres. No uses la misma de tu correo o tu banco.' : undefined}><Texto type={ver ? 'text' : 'password'} name="password" autoComplete={modo === 'crear' ? 'new-password' : 'current-password'} required valor={clave} alCambiar={setClave} /></Campo>
-        <label className="check"><input type="checkbox" checked={ver} onChange={(e) => setVer(e.target.checked)} />Mostrar la clave</label></> : null}
+      {modo !== 'recuperar' ? <><Campo label="Clave" ayuda={modo === 'crear' ? 'Mínimo 10 caracteres. No uses la misma de tu correo o tu banco.' : undefined}><Clave etiqueta="Clave" name="password" autoComplete={modo === 'crear' ? 'new-password' : 'current-password'} required valor={clave} alCambiar={setClave} /></Campo></> : null}
       {falla ? <p className="alerta" role="alert">{falla}</p> : null}
       <Boton v="primario" type="submit" disabled={ocupado}>{ocupado ? 'Un momento…' : TEXTOS[modo][1]}</Boton>
     </form>

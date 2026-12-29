@@ -171,3 +171,5 @@ a.btn{text-decoration:none;color:var(--tinta)}.firma-dueno p{margin:0 0 10px}.fi
 .banda-app{display:flex;flex-wrap:wrap;align-items:center;gap:12px;background:color-mix(in srgb,var(--app) 9%,#fff);border-radius:12px;padding:14px 16px}.banda-app p{flex:1 1 220px;margin:0;max-width:none}.banda-app b,.banda-app span{display:block}.banda-app p span{color:var(--gris)}
 .datos-club{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin:14px 0 0}.datos-club dt{color:var(--gris);font-size:13.5px}.datos-club dd{margin:0;font-weight:600}.datos-club small{display:block;font-weight:400;color:var(--gris)}
 @media(max-width:760px){.mis-apps{grid-template-columns:minmax(0,1fr)}.banda-app .btn{width:100%}.cab-apps a{margin-left:auto}}
+
+.clave{position:relative;display:block}.clave input:not([type=checkbox]){padding-right:52px}.clave input::-ms-reveal{display:none}.clave button{position:absolute;right:1px;top:50%;transform:translateY(-50%);width:46px;height:40px;display:grid;place-items:center;border:0;background:none;color:var(--gris);border-radius:6px}.clave button:hover,.clave button[aria-pressed=true]{color:var(--morado)}

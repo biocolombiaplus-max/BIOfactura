@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
-import { ImagePlus, X } from 'lucide-react'
+import { Eye, EyeOff, ImagePlus, X } from 'lucide-react'
 import { MUNICIPIOS, municipio, numero } from '../domain/formato'
 
 export const ir = (r: string) => { location.hash = '#/' + r }
@@ -19,6 +19,11 @@ type I = Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange' | 'value'>
 export const Texto = ({ valor, alCambiar, ...p }: { valor?: string; alCambiar: (s: string) => void } & I) => <input value={valor ?? ''} onChange={(e) => alCambiar(e.target.value)} {...p} />
 export function Area({ valor, alCambiar, filas = 3, placeholder }: { valor?: string; alCambiar: (s: string) => void; filas?: number; placeholder?: string }) {
   return <textarea rows={filas} style={{ minHeight: `${filas * 1.5 + 1.2}em` }} value={valor ?? ''} placeholder={placeholder} onChange={(e) => alCambiar(e.target.value)} />
+}
+/** Clave con el ojo para verla. */
+export function Clave({ etiqueta, ...p }: { etiqueta: string } & Parameters<typeof Texto>[0]) {
+  const [ver, setVer] = useState(false), I = ver ? EyeOff : Eye
+  return <span className="clave"><Texto {...p} type={ver ? 'text' : 'password'} aria-label={etiqueta} autoCapitalize="none" spellCheck={false} /><button type="button" aria-label={ver ? 'Ocultar la clave' : 'Ver la clave'} aria-pressed={ver} onMouseDown={(e) => e.preventDefault()} onClick={() => setVer(!ver)}><I size={21} /></button></span>
 }
 /** Número con separador de miles; acepta coma decimal. */
 export function Numero({ valor, alCambiar, prefijo, sufijo, ...p }: { valor?: number; alCambiar: (n: number) => void; prefijo?: string; sufijo?: string } & I) {

@@ -7,7 +7,7 @@ import { combinarEmpresa, META, TIPOS_COMERCIALES } from '../domain/documentos'
 import { elegirEmpresa, exportar, guardar, hayNube, importar, useDatos } from '../data/store'
 import { empresaVacia } from '../data/empresa'
 import { CamposIdentidad } from './fichas'
-import { Area, aviso, Boton, Campo, descargar, Elegir, ir, SubirImagen, Texto } from './kit'
+import { Area, aviso, Boton, Campo, Clave, descargar, Elegir, ir, SubirImagen, Texto } from './kit'
 
 export const respaldar = () => { descargar(new Blob([exportar()], { type: 'application/json' }), `respaldo-biofactura-${hoy()}.json`); localStorage.setItem('respaldo', hoy()); aviso('Respaldo descargado. Guárdalo en un lugar seguro.') }
 
@@ -90,7 +90,7 @@ export function Dian() {
       <Campo label="Vigente hasta"><Texto type="date" valor={r.vigenciaHasta} alCambiar={(vigenciaHasta) => res({ vigenciaHasta })} /></Campo></div>
       <h2>Software</h2><p className="tenue">Se obtiene al registrar un software propio en el ambiente de habilitación.</p><div className="rejilla">
         <Campo label="Identificador del software"><Texto valor={dian.softwareId} alCambiar={(v) => setD({ ...dian, softwareId: v.trim() })} /></Campo>
-        <Campo label="PIN del software"><Texto type="password" autoComplete="off" valor={dian.pin} alCambiar={(v) => setD({ ...dian, pin: v.trim() })} /></Campo>
+        <Campo label="PIN del software"><Clave etiqueta="PIN del software" autoComplete="off" valor={dian.pin} alCambiar={(v) => setD({ ...dian, pin: v.trim() })} /></Campo>
         <Campo label="Ambiente"><Elegir valor={dian.ambiente} alCambiar={(v) => setD({ ...dian, ambiente: v as 'pruebas' })} opciones={[['pruebas', 'Pruebas (habilitación)'], ['produccion', 'Producción']]} /></Campo></div>
       <Boton v="primario" onClick={ok}>Guardar configuración</Boton></section>
   </div>

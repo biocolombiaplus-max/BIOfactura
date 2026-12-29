@@ -145,7 +145,7 @@ export interface Persona extends Base {
   /** Iniciales que distinguen sus consecutivos: COT-XX-0001. */
   serie: string
   inicio: string; fin?: string
-  /** Honorarios fijos de la etapa inicial y su duración en días. */
+  /** Básico de cada mes, y días de la etapa inicial, en la que no hay comisiones ni bonos. */
   basico: number; diasEtapa: number
   pctNuevo: number; pctRecaudo: number; gracia: number
   banco?: { banco: string; tipo: string; numero: string; llave?: string }

@@ -9,7 +9,7 @@ export const recomendado = (desde: string): Incentivos => ({ desde, activo: true
   niveles: [{ nombre: 'Bronce', ventas: 1500000, bono: 100000 }, { nombre: 'Plata', ventas: 3500000, bono: 200000 }, { nombre: 'Oro', ventas: 6000000, bono: 350000 }],
   cartera: { pct: 90, minimo: 5, bono: 0 }, apps: { cuantas: 3, bono: 0 } })
 
-/** Condiciones que rigen un periodo. La etapa inicial tiene honorario fijo y no lleva bonos. */
+/** Condiciones que rigen un periodo. En la etapa inicial solo se paga el básico. */
 export function vigente(p: Persona, per: Periodo): Incentivos | undefined {
   const x = per.inicial ? undefined : [...(p.incentivos ?? [])].sort((a, b) => a.desde.localeCompare(b.desde)).findLast((i) => i.desde <= per.hasta)
   return x?.activo ? x : undefined
@@ -50,8 +50,8 @@ export function bonosPorCobrar(p: Persona, per: Periodo, o: Datos & { documentos
 }
 
 /** Lo que cuesta cada nivel frente a lo que entra ese mes. */
-export const simular = (p: Pick<Persona, 'pctNuevo'>, inc: Incentivos) => inc.niveles.map((n) => {
-  const comision = r2(n.ventas * p.pctNuevo / 100), gana = comision + n.bono
+export const simular = (p: Pick<Persona, 'pctNuevo' | 'basico'>, inc: Incentivos) => inc.niveles.map((n) => {
+  const comision = r2(n.ventas * p.pctNuevo / 100), gana = p.basico + comision + n.bono
   return { ...n, comision, gana, queda: r2(n.ventas - gana), pct: n.ventas ? Math.round(n.bono / n.ventas * 1000) / 10 : 0 }
 })
 const USUAL: Record<string, number> = { socios: 80, ambulancias: 2, asesores: 5 }

@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import type { ClienteApp, Documento, Empresa, PagoApp, Persona } from './types'
 import { totales } from './calculo'
 import { nuevoDocumento, numeracionInicial } from './documentos'
-import { camposApp, comision, cuentaDeCobro, empresaPublica, finEtapa, iniciales, periodos, personaNueva, productoPublico, resumen, valorPlan } from './equipo'
+import { basicoDe, camposApp, comision, cuentaDeCobro, empresaPublica, finEtapa, iniciales, periodos, personaNueva, productoPublico, resumen, valorPlan } from './equipo'
 import { appDe, CATALOGO, marcaDe, modeloDe } from './catalogoApps'
 import { avance, bonosPorCobrar, clausula, conIncentivos, equivale, primerPago, recomendado, simular } from './incentivos'
 import { avanzarA, contactado, etapaDe, mensajeCobro, mensajeVenta, metricas, mover, nivelCobro, PASOS } from './ventas'
@@ -33,13 +33,19 @@ describe('equipo', () => {
     const [ini, seg] = periodos(p, '2027-02-20'), act = { id: 'a', empresaId: 'e', creado: '', actualizado: '', encargado: 'p', clase: 'publicacion' as const, titulo: 'Reel', fecha: '2027-02-05', estado: 'publicada', redes: ['tiktok' as const] }
     expect(totales(cuentaDeCobro(p, e, ini, nada, '2027-02-02').lineas).total).toBe(600000)
     const d = cuentaDeCobro(p, e, seg, { ...nada, pagos: [pago({}), pago({ clase: 'nuevo' }), pago({ confirmado: false })], actividades: [act, { ...act, estado: 'idea' }, { ...act, encargado: 'x' }] }, '2027-03-02')
-    expect(totales(d.lineas).total).toBe(40000); expect(d.informe!.map((x) => [x.titulo, x.items.length])).toEqual([['Publicaciones en redes sociales', 1], ['Clientes con pago recibido', 2]])
+    expect(totales(d.lineas).total).toBe(600000 + 40000); expect(d.informe!.map((x) => [x.titulo, x.items.length])).toEqual([['Publicaciones en redes sociales', 1], ['Clientes con pago recibido', 2]])
     expect(d.empresaSnap!.nombre).toBe(p.nombre); expect(d.terceroSnap!.nombre).toBe('Empresa'); expect(JSON.stringify(d)).not.toMatch(/secreto|mi-firma/)
+  })
+  it('el básico se paga todos los meses y en proporción si el contrato termina antes', () => {
+    const [ini, seg] = periodos(p, '2027-02-20'); expect([ini, seg].map((x) => totales(cuentaDeCobro(p, e, x, nada, '2027-03-03').lineas).total)).toEqual([600000, 600000])
+    expect(basicoDe({ ...p, fin: '2027-02-16' }, seg)).toBe(300000); expect(basicoDe({ ...p, fin: '2027-12-31' }, seg)).toBe(600000)
+    expect(totales(cuentaDeCobro(p, e, ini, { ...nada, pagos: [pago({ clase: 'nuevo', fecha: '2027-01-10' })] }, '2027-02-03').lineas).total).toBe(600000)
+    expect(simular(p, recomendado('')).map((x) => [x.gana, x.queda])).toEqual([[925000, 575000], [1325000, 2175000], [1850000, 4150000]])
   })
   it('una comisión confirmada tarde se cobra en el siguiente periodo y nunca dos veces', () => {
     const [, a, b] = periodos(p, '2027-03-10'), x = pago({}), y = pago({ fecha: '2027-02-12' }), z = pago({ fecha: '2027-03-10', corte: '2027-03-10' })
     const c = { ...cuentaDeCobro(p, e, a, { ...nada, pagos: [x, { ...y, confirmado: false }] }, '2027-03-03'), numero: 'CC-1', estado: 'emitido' as const }
-    const ids = (docs: Documento[]) => cuentaDeCobro(p, e, b, { ...nada, documentos: docs, pagos: [x, y, z] }, '2027-04-03').lineas.map((l) => l.productoId)
+    const ids = (docs: Documento[]) => cuentaDeCobro(p, e, b, { ...nada, documentos: docs, pagos: [x, y, z] }, '2027-04-03').lineas.flatMap((l) => l.productoId ?? [])
     expect(ids([c])).toEqual([y.id, z.id]); expect(ids([])).toEqual([z.id])
   })
   it('el equipo no recibe costos, firma ni datos de la DIAN', () => {
@@ -77,7 +83,7 @@ describe('incentivos', () => {
   it('el bono entra a la cuenta al terminar el periodo, y un pago confirmado tarde paga solo la diferencia', () => {
     const uno = n(1300000), dos = n(1300000, { confirmado: false }), o = { ...nada, pagos: [uno, dos] }
     expect(bonosPorCobrar(q, a, o, '2027-02-20')).toEqual([]); const c = { ...cuentaDeCobro(q, e, a, o, '2027-03-03'), numero: 'CC-1', estado: 'emitido' as const }
-    expect(totales(c.lineas).total).toBe(195000 + 60000)
+    expect(totales(c.lineas).total).toBe(600000 + 195000 + 60000)
     const tarde = { ...o, pagos: [uno, { ...dos, confirmado: true }], documentos: [c] }; expect(bonosPorCobrar(q, b, tarde, '2027-04-03').map((x) => x.valor)).toEqual([90000])
     const c2 = { ...cuentaDeCobro(q, e, b, tarde, '2027-04-03'), numero: 'CC-2', estado: 'emitido' as const }, d = periodos(q, '2027-04-10')[3]
     expect(bonosPorCobrar(q, d, { ...tarde, documentos: [c, c2] }, '2027-05-05')).toEqual([])

@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { AppWindow, CalendarDays, Clapperboard, ExternalLink, FileText, HandCoins, Home, Plus, Receipt, Target, Trophy, UserRound, Users, Video } from 'lucide-react'
 import type { Actividad, AppPropia, Persona } from '../domain/types'
 import { totales } from '../domain/calculo'
-import { cuentaDeCobro, finEtapa, informe, periodos, porCobrar, resumen, type Periodo } from '../domain/equipo'
+import { basicoDe, cuentaDeCobro, finEtapa, informe, periodos, porCobrar, resumen, type Periodo } from '../domain/equipo'
 import { bonosPorCobrar } from '../domain/incentivos'
 import { fechaCorta, fechaLarga, hoy, idTexto, pesos, sumarDias } from '../domain/formato'
 import { metricas, nivelCobro, type NivelCobro } from '../domain/ventas'
@@ -31,7 +31,7 @@ export function InicioEquipo({ crear }: { crear: () => void }) {
   return <div className="pagina inicio"><header className="saludo"><div><h1>Hola, {p.nombre.split(' ')[0]}</h1><p className="tenue sin">{fechaLarga(f)}</p></div><Boton v="primario" onClick={crear}><Plus size={18} />Crear documento</Boton></header>
     <Meta p={p} breve />
     <div className="rapidos">{([['Ventas', Target, () => ir('ventas')], ['Cobros', HandCoins, () => ir('cartera')], ['Publicación', CalendarDays, () => n('publicacion')], ['Reunión', Video, () => n('reunion')], ['Cuenta de cobro', Receipt, () => ir('cobro')]] as const).map(([t, I, k]) => <button key={t} onClick={k}><I size={24} color="var(--morado)" /><span>{t}</span></button>)}</div>
-    <dl className="cifras"><div><dt>{per.inicial ? 'Honorario de la etapa' : 'Comisiones ganadas'}</dt><dd>{pesos(per.inicial ? p.basico : R.ganado)}</dd></div><div><dt>Por confirmar</dt><dd>{pesos(R.porConfirmar)}</dd></div><div><dt>Clientes activos</dt><dd>{clientesApp.filter((c) => c.estado === 'activo').length}</dd></div><div><dt>Periodo</dt><dd className="menor">{rango(per)}</dd></div></dl>
+    <dl className="cifras"><div><dt>{per.inicial ? 'Básico del mes' : 'Básico y comisiones'}</dt><dd>{pesos(basicoDe(p, per) + R.ganado)}</dd></div><div><dt>Por confirmar</dt><dd>{pesos(R.porConfirmar)}</dd></div><div><dt>Clientes activos</dt><dd>{clientesApp.filter((c) => c.estado === 'activo').length}</dd></div><div><dt>Periodo</dt><dd className="menor">{rango(per)}</dd></div></dl>
     {seguir.length ? <section><h2>Contactar hoy ({seguir.length})</h2><ul className="filas">{seguir.slice(0, 6).map((c) => <FilaSeguimiento key={c.id} c={c} ver={ver} />)}</ul>{seguir.length > 6 ? <p className="arriba"><a href="#/ventas">Ver todos</a></p> : null}</section> : null}
     {cobrar.length ? <section><h2>Cobrar ({cobrar.length})</h2><ul className="filas">{cobrar.slice(0, 6).map((x) => <FilaCobro key={x.c.id} c={x.c} n={x.n} ver={ver} />)}</ul>{cobrar.length > 6 ? <p className="arriba"><a href="#/cartera">Ver todos</a></p> : null}</section> : null}
     <section><h2>Publicaciones y reuniones</h2>{pend.length ? <ul className="filas">{pend.map((a) => <FilaActividad key={a.id} a={a} abrir={abrir} />)}</ul> : <p className="vacio">No tienes pendientes. Buen momento para planear publicaciones de la semana.</p>}</section>
@@ -41,14 +41,14 @@ export function InicioEquipo({ crear }: { crear: () => void }) {
 const estadoPeriodo = (p: Persona, x: Periodo): [string, string] => (p.pagados?.includes(x.desde) ? ['verde', 'Pagado'] : x.hasta >= hoy() ? ['azul', 'En curso'] : ['ambar', 'Por cobrar'])
 export function Comisiones({ p }: { p: Persona }) {
   const { pagos } = useDatos(), l = periodos(p, hoy()), ahora = actual(p), [d, setD] = useState({ desde: ahora.desde, hasta: ahora.hasta }), R = resumen(p, pagos, d.desde, d.hasta), per = l.find((x) => x.desde === d.desde && x.hasta === d.hasta)
-  return <div className="form"><div className="rejilla tres"><Campo label="Periodo"><Elegir valor={per?.desde ?? ''} alCambiar={(v) => { const x = l.find((y) => y.desde === v); if (x) setD({ desde: x.desde, hasta: x.hasta }) }} opciones={[...(per ? [] : [['', 'Fechas elegidas'] as [string, string]]), ...[...l].reverse().map((x) => [x.desde, `${x.inicial ? 'Etapa inicial, ' : ''}${rango(x)}`] as [string, string])]} /></Campo>
+  return <div className="form"><div className="rejilla tres"><Campo label="Periodo"><Elegir valor={per?.desde ?? ''} alCambiar={(v) => { const x = l.find((y) => y.desde === v); if (x) setD({ desde: x.desde, hasta: x.hasta }) }} opciones={[...(per ? [] : [['', 'Fechas elegidas'] as [string, string]]), ...[...l].reverse().map((x) => [x.desde, `${x.inicial ? 'Primer mes, ' : ''}${rango(x)}`] as [string, string])]} /></Campo>
     <Campo label="Fecha de inicio"><Texto type="date" valor={d.desde} alCambiar={(desde) => desde && setD({ ...d, desde })} /></Campo><Campo label="Fecha de fin"><Texto type="date" valor={d.hasta} alCambiar={(hasta) => hasta && setD({ ...d, hasta })} /></Campo></div>
-    <dl className="cifras"><div><dt>{per?.inicial ? 'Honorario fijo' : 'Total ganado'}</dt><dd>{pesos(per?.inicial ? p.basico : R.ganado)}</dd></div><div><dt>Clientes nuevos</dt><dd>{pesos(R.nuevos)}</dd></div><div><dt>Recaudo a tiempo</dt><dd>{pesos(R.recaudo)}</dd></div><div><dt>Por confirmar</dt><dd>{pesos(R.porConfirmar)}</dd></div></dl>
+    <dl className="cifras"><div><dt>{!per ? 'Comisiones ganadas' : per.inicial ? 'Básico del mes' : 'Básico y comisiones'}</dt><dd>{pesos((per ? basicoDe(p, per) : 0) + R.ganado)}</dd></div><div><dt>Clientes nuevos</dt><dd>{pesos(R.nuevos)}</dd></div><div><dt>Recaudo a tiempo</dt><dd>{pesos(R.recaudo)}</dd></div><div><dt>Por confirmar</dt><dd>{pesos(R.porConfirmar)}</dd></div></dl>
     {R.lista.length ? <ul className="filas">{R.lista.map((c) => <FilaPago key={c.pago.id} p={c.pago} />)}</ul> : <p className="vacio">No hay pagos de clientes en estas fechas.</p>}</div>
 }
 export function PaginaComisiones() {
   const { yo } = useDatos(), p = yo!
-  return <div className="pagina"><h1>Metas y comisiones</h1><Meta p={p} /><p className="tenue sin">Hasta el {fechaLarga(finEtapa(p))}: honorario fijo de {pesos(p.basico)}. Después: {p.pctNuevo} % del primer pago de cada cliente nuevo que consigas y {p.pctRecaudo} % de cada mensualidad pagada en su fecha o hasta {p.gracia} días después.</p><Comisiones p={p} /></div>
+  return <div className="pagina"><h1>Metas y comisiones</h1><Meta p={p} /><p className="tenue sin">Ganas {pesos(p.basico)} de básico todos los meses. Desde el {fechaLarga(sumarDias(finEtapa(p), 1))} sumas {p.pctNuevo} % del primer pago de cada cliente nuevo que consigas y {p.pctRecaudo} % de cada mensualidad pagada en su fecha o hasta {p.gracia} días después.</p><Comisiones p={p} /></div>
 }
 
 /** Una cuenta por periodo: se arma con honorarios, comisiones confirmadas y lo registrado en la app. */
@@ -63,14 +63,14 @@ export function CuentasDeCobro({ p }: { p: Persona }) {
     abrirNuevo(guardar('documentos', c))
   }
   return <ul className="filas cobros">{[...periodos(p, hoy())].filter((x) => x.desde <= hoy()).reverse().map((x) => {
-    const bonos = bonosPorCobrar(p, x, todo, hoy()).reduce((s, b) => s + b.valor, 0), R = resumen(p, pagos, x.desde, x.hasta), total = (x.inicial ? p.basico : 0) + porCobrar(p, x, todo).reduce((s, c) => s + c.valor, 0) + bonos, d = hechas(x), [k, t] = estadoPeriodo(p, x), n = informe(p, todo, x.desde, x.hasta).reduce((s, y) => s + y.items.length, 0)
-    return <li key={x.desde} className="con-botones"><span className="f-prin libre"><b>{x.inicial ? 'Etapa inicial' : 'Comisiones'}: {fechaLarga(x.desde)} a {fechaLarga(x.hasta)}</b><small>{pesos(total)} {p.pagados?.includes(x.desde) ? 'cobrados' : 'por cobrar'}{bonos ? `, con ${pesos(bonos)} en bonos` : ''}{R.porConfirmar ? `, ${pesos(R.porConfirmar)} sin confirmar` : ''}. {n} actividades en el informe.</small></span><span className={'estado e-' + k}>{t}</span>
+    const bonos = bonosPorCobrar(p, x, todo, hoy()).reduce((s, b) => s + b.valor, 0), R = resumen(p, pagos, x.desde, x.hasta), total = basicoDe(p, x) + porCobrar(p, x, todo).reduce((s, c) => s + c.valor, 0) + bonos, d = hechas(x), [k, t] = estadoPeriodo(p, x), n = informe(p, todo, x.desde, x.hasta).reduce((s, y) => s + y.items.length, 0)
+    return <li key={x.desde} className="con-botones"><span className="f-prin libre"><b>{x.inicial ? 'Primer mes' : 'Básico y comisiones'}: {fechaLarga(x.desde)} a {fechaLarga(x.hasta)}</b><small>{pesos(total)} {p.pagados?.includes(x.desde) ? 'cobrados' : 'por cobrar'}{bonos ? `, con ${pesos(bonos)} en bonos` : ''}{R.porConfirmar ? `, ${pesos(R.porConfirmar)} sin confirmar` : ''}. {n} actividades en el informe.</small></span><span className={'estado e-' + k}>{t}</span>
       <div className="grupo-bot">{d ? <Boton onClick={() => ir('documento/' + d.id)}>{d.numero ? `Ver ${d.numero}` : 'Abrir borrador'} ({pesos(totales(d.lineas).total)})</Boton> : null}{yo && !d?.firmado ? <Boton v={d ? 'normal' : 'primario'} onClick={() => generar(x)}>{d ? 'Actualizar con lo último' : 'Generar cuenta de cobro'}</Boton> : null}</div></li>
   })}</ul>
 }
 export function PaginaCobro() {
   const { yo } = useDatos(), p = yo!, falta = [!p.numeroId && 'cédula', !p.banco?.numero && 'cuenta bancaria', !p.firma && 'firma'].filter(Boolean)
-  return <div className="pagina"><h1>Cuenta de cobro</h1><p className="tenue sin">Un clic y queda lista: toma tus honorarios, tus comisiones confirmadas, tus bonos y todo lo que registraste en la app. Al terminarla, la empresa la recibe para pagarla.</p>
+  return <div className="pagina"><h1>Cuenta de cobro</h1><p className="tenue sin">Un clic y queda lista: toma tu básico, tus comisiones confirmadas, tus bonos y todo lo que registraste en la app. Al terminarla, la empresa la recibe para pagarla.</p>
     {falta.length ? <p className="alerta">Para que salga completa falta tu {falta.join(', tu ')}. <a href="#/perfil">Completar mi perfil</a></p> : null}<CuentasDeCobro p={p} /></div>
 }
 

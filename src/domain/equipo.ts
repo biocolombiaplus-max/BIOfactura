@@ -23,12 +23,18 @@ export function periodos(p: Persona, hoy: string): Periodo[] {
   return l
 }
 
+/** Básico de un periodo: completo, o en proporción a los días si el contrato termina antes. */
+export const basicoDe = (p: Persona, per: Periodo) => {
+  const dias = (a: string, b: string) => diasPara(b, a) + 1
+  return p.fin && p.fin < per.hasta ? Math.round(p.basico * dias(per.desde, p.fin) / dias(per.desde, per.hasta)) : p.basico
+}
+
 export interface Comision { pago: PagoApp; pct: number; valor: number; motivo: string }
 /** Se calcula sobre el dinero realmente recibido. Un pago sin confirmar muestra lo que ganaría, pero no suma. */
 export function comision(x: PagoApp, p: Persona): Comision {
   const nada = (motivo: string) => ({ pago: x, pct: 0, valor: 0, motivo })
   if (x.fecha < p.inicio || (p.fin && x.fecha > p.fin)) return nada('Fuera de la vigencia')
-  if (x.fecha <= finEtapa(p)) return nada('Etapa inicial: honorario fijo')
+  if (x.fecha <= finEtapa(p)) return nada('Primer mes: solo básico')
   if (x.clase === 'nuevo') return { pago: x, pct: p.pctNuevo, valor: r2(x.valor * p.pctNuevo / 100), motivo: 'Cliente nuevo' }
   if (x.fecha > sumarDias(x.corte, p.gracia)) return nada(`Pagó después de ${p.gracia} días del corte`)
   return { pago: x, pct: p.pctRecaudo, valor: r2(x.valor * p.pctRecaudo / 100), motivo: 'Recaudo a tiempo' }
@@ -77,7 +83,7 @@ export function cuentaDeCobro(p: Persona, e: Empresa, per: Periodo, o: Parameter
   const base = nuevoDocumento(e, 'cuenta_cobro')
   return { ...base, fecha: hoy, encargado: p.id, emisor: p.id, periodo: per.desde, elaboradoPor: p.nombre, empresaSnap: empresaDePersona(p, e), terceroSnap: empresaComoTercero(e),
     asunto: `Servicios prestados del ${fechaLarga(per.desde)} al ${fechaLarga(per.hasta)}`,
-    lineas: [...(per.inicial && p.basico ? [linea('Honorarios de la etapa inicial', p.cargo, p.basico)] : []),
+    lineas: [...(p.basico ? [linea('Honorarios mensuales', p.cargo, basicoDe(p, per))] : []),
       ...porCobrar(p, per, o).map((c) => linea(`Comisión del ${c.pct} %: ${c.motivo.toLowerCase()}`, `${c.pago.cliente}, ${c.pago.app}. Pagó ${pesos(c.pago.valor)} el ${fechaCorta(c.pago.fecha)}${c.pago.clase === 'mensualidad' ? `, corte del ${fechaCorta(c.pago.corte)}` : ''}.`, c.valor, c.pago.id)),
       ...bonosPorCobrar(p, per, o, hoy).map((b) => linea(b.nombre, b.detalle, b.valor, b.clave))],
     informe: informe(p, o, per.desde, per.hasta),

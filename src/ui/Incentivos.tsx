@@ -14,7 +14,7 @@ const primerPeriodo = (p: Persona): Periodo => { const x = enCurso(p); return x.
 
 export function Meta({ p, per = enCurso(p), breve }: { p: Persona; per?: Periodo; breve?: boolean }) {
   const datos = useDatos(), x = avance(p, per, datos, hoy()), prox = p.incentivos?.at(-1)
-  if (per.inicial) return prox?.activo && per.hasta >= hoy() ? <section className="meta"><div className="meta-top"><Trophy size={26} /><div><h2>Tus bonos empiezan el {fechaLarga(sumarDias(per.hasta, 1))}</h2><p>Este primer mes tienes honorario fijo. Los clientes que dejes por cerrar te ayudan a llegar a la meta: hasta {pesos(Math.max(...prox.niveles.map((n) => n.bono)) + prox.cartera.bono + prox.apps.bono)} adicionales a tus comisiones.</p></div></div></section> : null
+  if (per.inicial) return prox?.activo && per.hasta >= hoy() ? <section className="meta"><div className="meta-top"><Trophy size={26} /><div><h2>Tus bonos empiezan el {fechaLarga(sumarDias(per.hasta, 1))}</h2><p>Este primer mes ganas tu básico. Los clientes que dejes por cerrar te ayudan a llegar a la meta: hasta {pesos(Math.max(...prox.niveles.map((n) => n.bono)) + prox.cartera.bono + prox.apps.bono)} adicionales a tu básico y tus comisiones.</p></div></div></section> : null
   if (!x) return null
   const { niveles } = x.inc, tope = niveles.at(-1)!.ventas || 1, sig = niveles[x.nivel + 1], quedan = Math.max(0, Math.round((Date.parse(per.hasta) - Date.parse(hoy())) / 864e5)) + 1, cerrado = per.hasta < hoy()
   // Los niveles se reparten a igual distancia para que el primero no se vea pegado al inicio.
@@ -36,7 +36,7 @@ export function Meta({ p, per = enCurso(p), breve }: { p: Persona; per?: Periodo
 }
 
 function Tabla({ p, inc }: { p: Persona; inc: Incentivos }) {
-  return <div className="tabla-caja"><table className="tabla"><thead><tr><th>Meta</th><th>Entra de clientes nuevos</th><th>Comisión ({p.pctNuevo} %)</th><th>Bono</th><th>Gana {p.nombre.split(" ")[0]}</th><th>Te queda</th></tr></thead><tbody>{simular(p, inc).map((n) => <tr key={n.nombre}><th scope="row">{n.nombre}</th><td>{pesos(n.ventas)}</td><td>{pesos(n.comision)}</td><td><b>{pesos(n.bono)}</b> <small>({numero(n.pct)} %)</small></td><td>{pesos(n.gana)}</td><td>{pesos(n.queda)}</td></tr>)}</tbody></table></div>
+  return <div className="tabla-caja"><table className="tabla"><thead><tr><th>Meta</th><th>Entra de clientes nuevos</th><th>Básico</th><th>Comisión ({p.pctNuevo} %)</th><th>Bono</th><th>Gana {p.nombre.split(" ")[0]}</th><th>Te queda</th></tr></thead><tbody>{simular(p, inc).map((n) => <tr key={n.nombre}><th scope="row">{n.nombre}</th><td>{pesos(n.ventas)}</td><td>{pesos(p.basico)}</td><td>{pesos(n.comision)}</td><td><b>{pesos(n.bono)}</b> <small>({numero(n.pct)} %)</small></td><td>{pesos(n.gana)}</td><td>{pesos(n.queda)}</td></tr>)}</tbody></table></div>
 }
 function Editar({ p, inicial, cerrar }: { p: Persona; inicial: Incentivos; cerrar: () => void }) {
   const [x, setX] = useState(inicial), nivel = (i: number, y: object) => setX({ ...x, niveles: x.niveles.map((n, k) => (k === i ? { ...n, ...y } : n)) })

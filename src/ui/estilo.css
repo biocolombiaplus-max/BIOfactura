@@ -116,5 +116,6 @@ a.btn{text-decoration:none;color:var(--tinta)}.firma-dueno p{margin:0 0 10px}.fi
 @media(prefers-reduced-motion:reduce){.meta-barra i{transition:none}}
 .tarjeta-pie svg{flex:none}.pasos+.grupo-bot{margin-top:14px}
 .pub .logo-app img{width:100%;height:100%;border-radius:0}.fila-abrir>b,.meta b span{white-space:nowrap}
-@media(max-width:760px){.tabla th:nth-child(3),.tabla td:nth-child(3){display:none}.tabla th,.tabla td,.tabla thead th{padding:9px 3px;font-size:12px}.tabla td small{display:block}.meta-niveles b span{display:block}}
+@media(max-width:760px){.tabla :is(th,td):is(:nth-child(3),:nth-child(4)){display:none}.tabla th,.tabla td,.tabla thead th{padding:9px 3px;font-size:12px}.tabla td small{display:block}.meta-niveles b span{display:block}}
 .pub .logo-app{flex:none}
+@media(max-width:760px){.tabla-caja{margin-inline:-14px}.tabla :is(th,td){padding-inline:2px!important}}

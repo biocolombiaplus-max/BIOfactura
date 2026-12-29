@@ -219,7 +219,7 @@ ${terminacion}
 ${cierre}` },
 
   { id: 'ops', nombre: 'Contrato de prestación de servicios (OPS)', grupo: 'Contratos', ayuda: 'Para tu equipo, con comisiones y sin vínculo laboral', firmas: 'ambas', partes: ['EL CONTRATANTE', 'EL CONTRATISTA'],
-    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de la etapa inicial', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'quince por ciento (15%)'), f('pct_recaudo', 'Comisión por recaudo a tiempo', 'cinco por ciento (5%)'), f('gracia', 'Días de gracia después del corte', 'tres (3) días calendario'), L('incentivos', 'Bonos por cumplimiento', 'No se pactan bonos adicionales.'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf, ciu],
+    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de cada mes', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'quince por ciento (15%)'), f('pct_recaudo', 'Comisión por recaudo a tiempo', 'cinco por ciento (5%)'), f('gracia', 'Días de gracia después del corte', 'tres (3) días calendario'), L('incentivos', 'Bonos por cumplimiento', 'No se pactan bonos adicionales.'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf, ciu],
     cuerpo: `${comparecen('EL CONTRATANTE', 'EL CONTRATISTA')}
 ## Objeto
 EL CONTRATISTA prestará a EL CONTRATANTE, de forma independiente y con autonomía técnica y administrativa, los siguientes servicios: {{objeto}}.
@@ -233,10 +233,10 @@ EL CONTRATISTA prestará a EL CONTRATANTE, de forma independiente y con autonom�
 EL CONTRATISTA define cómo, cuándo y dónde presta el servicio. No cumple horario, no está sujeto a subordinación y puede prestar servicios a otras personas, siempre que respete la confidencialidad y no use la información de EL CONTRATANTE para competir con sus aplicaciones. Las fechas de entrega acordadas y las reuniones con clientes son compromisos de resultado, no un horario de trabajo.
 ## Duración y etapa inicial
 El contrato inicia el {{inicio}} y dura {{plazo}}. Los primeros {{etapa}} son una etapa inicial de evaluación comercial de los resultados. Durante esa etapa cualquiera de las partes puede terminar el contrato con aviso escrito, sin indemnización, y se pagará lo ejecutado. Esta etapa no es un periodo de prueba laboral.
-## Honorarios de la etapa inicial
-Por los servicios de la etapa inicial EL CONTRATANTE pagará **{{honorarios}}** ({{honorarios_letras}}), una sola vez. En esta etapa no se causan comisiones.
+## Honorarios mensuales
+EL CONTRATANTE pagará **{{honorarios}}** ({{honorarios_letras}}) por cada periodo mensual, desde la etapa inicial y mientras dure el contrato. En la etapa inicial este es el único pago: no se causan comisiones ni bonos. Si el contrato termina antes de completar un periodo, se paga en proporción a los días ejecutados.
 ## Comisiones desde el segundo periodo
-Terminada la etapa inicial, los honorarios de EL CONTRATISTA serán únicamente las comisiones y los bonos que se causen. Las comisiones son:
+Terminada la etapa inicial, EL CONTRATISTA recibe estas comisiones, además de los honorarios mensuales:
 - **Cliente nuevo:** {{pct_nuevo}} del primer pago que haga cada cliente conseguido por EL CONTRATISTA, incluida la implementación si se cobra.
 - **Recaudo a tiempo:** {{pct_recaudo}} de cada pago posterior de los clientes a su cargo, cuando el cliente pague a más tardar {{gracia}} después de su fecha de corte.
 - Las comisiones se calculan sobre el dinero efectivamente recibido por EL CONTRATANTE. Un mismo pago no genera las dos comisiones.

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Ban, Copy, Download, FileCode2, Mail, MessageCircle, Pencil, Plus, Trash2, Share2 } from 'lucide-react'
+import { Ban, Copy, Download, FileCode2, Mail, MessageCircle, Minus, Package, Pencil, Plus, Trash2, Share2 } from 'lucide-react'
 import type { Documento, Linea, Producto, Retencion, Tercero, TipoComercial } from '../domain/types'
 import { r2, saldo, totales, totalLinea, usaValor, valorDoc } from '../domain/calculo'
 import { bloqueado, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nombreDoc, nuevoDocumento, pagoTexto, pideCobro, sinTercero } from '../domain/documentos'
@@ -222,12 +222,15 @@ function CondicionesEntrega({ d, set, t }: { d: Documento; set: Poner; t?: Terce
 const Interruptor = ({ texto, valor, set }: { texto: string; valor?: boolean; set: (b: boolean) => void }) => <label className="check"><input type="checkbox" checked={!!valor} onChange={(x) => set(x.target.checked)} />{texto}</label>
 
 function Lineas({ d, set }: { d: Documento; set: Poner }) {
-  const { empresa, productos, yo } = useDatos(), e = empresa!, [ficha, setFicha] = useState<Producto>()
+  const { empresa, productos, yo } = useDatos(), e = empresa!, [ficha, setFicha] = useState<Producto>(), [elegir, setElegir] = useState(false)
   const compra = d.tipo === 'orden_compra', sinIva = e.responsableIva === 'no' && !compra, legal = d.tipo === 'legal', sinPrecio = d.tipo === 'remision' || (legal && preciosOcultos(d) && d.plantilla !== 'comodato')
-  const agregar = (p: Producto) => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), productoId: p.id, codigo: p.codigo, nombre: p.nombre, detalle: detalleDe(p), unidad: p.unidad, cantidad: 1, precio: compra ? p.costo ?? 0 : p.precio, descuento: 0, iva: sinIva ? 'EXC' : p.iva, imagen: p.imagen, condicion: p.condicion, condicionNota: p.condicionNota }] })
+  const agregar = (p: Producto) => set((d) => ({ lineas: [...d.lineas, { id: crypto.randomUUID(), productoId: p.id, codigo: p.codigo, nombre: p.nombre, detalle: detalleDe(p), unidad: p.unidad, cantidad: 1, precio: compra ? p.costo ?? 0 : p.precio, descuento: 0, iva: sinIva ? 'EXC' : p.iva, imagen: p.imagen, condicion: p.condicion, condicionNota: p.condicionNota }] }))
+  const libre = () => set((d) => ({ lineas: [...d.lineas, { id: crypto.randomUUID(), nombre: '', unidad: 'Unidad', cantidad: 1, precio: 0, descuento: 0, iva: sinIva ? 'EXC' : 19 }] }))
+  /** Suma o resta uno desde la lista. Si el producto ya está, cambia su cantidad y no repite el renglón. */
+  const contar = (p: Producto, n: 1 | -1) => { const l = d.lineas.findLast((x) => x.productoId === p.id); if (!l) return n > 0 ? agregar(p) : undefined; if (l.cantidad + n > 0) cambiar(l.id, { cantidad: l.cantidad + n }); else set((d) => ({ lineas: d.lineas.filter((x) => x.id !== l.id) })) }
   const cambiar = (id: string, x: Partial<Linea>) => set((d) => ({ lineas: d.lineas.map((l) => (l.id === id ? { ...l, ...x } : l)) }))
   const T = totales(d.lineas, d.retenciones), pactado = valorNumero(d.campos?.valor), suma = Math.round(T.total)
-  return <section><h2>Productos y servicios</h2>
+  return <section><div className="saludo"><h2>Productos y servicios{d.lineas.length ? ` (${d.lineas.length})` : ''}</h2>{d.lineas.length && !(yo && !productos.length) ? <Boton onClick={() => setElegir(true)}><Plus size={18} />Agregar</Boton> : null}</div>
     {legal && !d.lineas.length ? <p className="tenue">Elige los productos de tu catálogo: salen en el documento con foto y características.</p> : null}
     {d.lineas.map((l, i) => <article className="linea" key={l.id}>
       <div className="linea-top">{d.mostrarImagenes ? <Foto chica valor={l.imagen ?? productos.find((p) => p.id === l.productoId)?.imagen} alCambiar={(imagen) => cambiar(l.id, { imagen: imagen ?? '' })} /> : null}<Texto aria-label={`Nombre del ítem ${i + 1}`} valor={l.nombre} alCambiar={(nombre) => cambiar(l.id, { nombre })} /><button type="button" className="icono" aria-label={`Quitar ${l.nombre}`} onClick={() => set({ lineas: d.lineas.filter((x) => x.id !== l.id) })}><Trash2 size={17} /></button></div>
@@ -240,11 +243,22 @@ function Lineas({ d, set }: { d: Documento; set: Poner }) {
       {l.unidad !== 'Servicio' ? <EstadoEquipo x={l} set={(c) => cambiar(l.id, c)} /> : null}
       <details><summary>Descripción{!sinPrecio ? <b>{pesos(totalLinea(l).base)}</b> : null}</summary><Area valor={l.detalle} alCambiar={(detalle) => cambiar(l.id, { detalle })} /></details>
     </article>)}
-    <Buscador etiqueta="Agregar producto o servicio" placeholder="+ Agregar producto o servicio" opciones={productos.map((p) => ({ id: p.id, titulo: p.nombre, img: p.imagen, sub: pesos(compra ? p.costo ?? 0 : p.precio), busca: p.codigo + ' ' + p.categoria }))} alElegir={(id) => agregar(productos.find((p) => p.id === id)!)} crear={yo ? undefined : (q) => setFicha(productoNuevo(e.id, q))} />
-    <button type="button" className="enlace" onClick={() => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), nombre: '', unidad: 'Unidad', cantidad: 1, precio: 0, descuento: 0, iva: sinIva ? 'EXC' : 19 }] })}><Plus size={15} />Escribir un ítem libre</button>
+    <div className="agregar-linea">{yo && !productos.length ? null : <Boton className="agregar-otro" onClick={() => setElegir(true)}><Plus size={20} />{d.lineas.length ? 'Agregar otro producto o servicio' : 'Agregar producto o servicio'}</Boton>}
+      <button type="button" className="enlace" onClick={libre}><Plus size={15} />Escribir un ítem libre</button></div>
     {!sinPrecio ? <dl className="sumas"><div><dt>Subtotal</dt><dd>{pesos(T.subtotal)}</dd></div>{T.iva ? <div><dt>IVA</dt><dd>{pesos(T.iva)}</dd></div> : null}<div className="gran"><dt>Total</dt><dd>{pesos(T.total)}</dd></div>{T.retenido ? <div><dt>Neto con retenciones</dt><dd>{pesos(T.neto)}</dd></div> : null}</dl> : null}
     {legal && d.lineas.length && valorSumaProductos(d) && suma > 0 && pactado !== suma ? <p className="alerta">El valor del documento es {pesos(pactado)} y los productos suman {pesos(suma)}. <button type="button" className="enlace" onClick={() => set((x) => ({ campos: { ...x.campos, valor: String(suma) } }))}>Usar {pesos(suma)}</button></p> : null}
     {legal && d.lineas.length ? <><Interruptor texto="Mostrar fotos" valor={d.mostrarImagenes} set={(mostrarImagenes) => set({ mostrarImagenes })} /><Interruptor texto="Mostrar precios en la tabla" valor={!preciosOcultos(d)} set={(v) => set({ ocultarPrecios: !v })} /></> : null}
+    {elegir ? <ElegirProductos productos={productos} lineas={d.lineas} precio={(p) => (sinPrecio ? '' : pesos(compra ? p.costo ?? 0 : p.precio))} contar={contar} crear={yo ? undefined : (q) => setFicha(productoNuevo(e.id, q))} cerrar={() => setElegir(false)} /> : null}
     {ficha ? <FichaProducto inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={agregar} /> : null}
   </section>
+}
+/** El catálogo con fotos: se agregan varios productos seguidos, sin salir de la lista. */
+function ElegirProductos({ productos, lineas, precio, contar, crear, cerrar }: { productos: Producto[]; lineas: Linea[]; precio: (p: Producto) => string; contar: (p: Producto, n: 1 | -1) => void; crear?: (q: string) => void; cerrar: () => void }) {
+  const [q, setQ] = useState(''), plano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(), partes = plano(q).split(/\s+/).filter(Boolean)
+  const l = productos.filter((p) => { const t = plano([p.nombre, p.codigo, p.categoria, p.marca, p.modelo].join(' ')); return partes.every((x) => t.includes(x)) }).sort((a, b) => a.nombre.localeCompare(b.nombre))
+  return <Modal grande titulo="Agregar productos" cerrar={cerrar} pie={<Boton v="primario" onClick={cerrar}>{lineas.length ? `Listo, ${lineas.length} ${lineas.length === 1 ? 'producto' : 'productos'}` : 'Cerrar'}</Boton>}><div className="form elegir-prod">
+    <div className="busca-prod"><Texto type="search" aria-label="Buscar en el catálogo" placeholder="Buscar por nombre, marca o código" valor={q} alCambiar={setQ} />{crear ? <Boton onClick={() => crear(q.trim())}><Plus size={17} />{l.length ? 'Crear uno nuevo' : q.trim() ? `Crear “${q.trim()}”` : 'Crear uno nuevo'}</Boton> : null}</div>
+    {l.length ? <ul className="filas">{l.map((p) => { const n = lineas.findLast((x) => x.productoId === p.id)?.cantidad ?? 0; return <li key={p.id} className={n ? 'puesto' : ''}><button type="button" onClick={() => contar(p, 1)} aria-label={`Agregar ${p.nombre}`}>{p.imagen ? <img src={p.imagen} alt="" loading="lazy" /> : <span className="sin-foto"><Package size={22} /></span>}<span className="f-prin libre"><b>{p.nombre}</b><small>{[precio(p), p.condicion === 'usado' ? 'Usado' : ''].filter(Boolean).join(' · ')}</small></span>{n ? null : <i className="mas-prod"><Plus size={20} /></i>}</button>
+      {n ? <span className="cuenta-prod"><button type="button" aria-label={`Quitar uno de ${p.nombre}`} onClick={() => contar(p, -1)}>{n > 1 ? <Minus size={18} /> : <Trash2 size={17} />}</button><b aria-live="polite">{n}</b><button type="button" aria-label={`Sumar uno de ${p.nombre}`} onClick={() => contar(p, 1)}><Plus size={18} /></button></span> : null}</li> })}</ul>
+      : <p className="vacio">{q ? 'No hay productos con ese nombre.' : 'Tu catálogo está vacío. Crea el primero.'}</p>}</div></Modal>
 }

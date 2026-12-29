@@ -1,4 +1,4 @@
-/** BioFutbol visto desde BIOfactura: sus clubes y pagos pasan a clientes y pagos de aquí, para el resumen y las comisiones. */
+/** BioFutbol visto desde aquí: sus clubes y pagos pasan a clientes y pagos de aquí, para el resumen y las comisiones. */
 import type { AppPropia, ClienteApp, PagoApp } from './types'
 import { r2 } from './calculo'
 import { modeloDe } from './catalogoApps'

@@ -225,7 +225,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
         <View style={{ flex: 1, fontSize: 7.4, gap: 2 }}>
           <Text style={{ fontWeight: 600, fontSize: 8, color: '#A2461A' }}>Documento sin validación previa de la DIAN: no es una factura electrónica de venta ni sirve como soporte fiscal.</Text>
           {tipo === 'factura' && r?.numero ? <Text>Autorización de numeración DIAN N.º {r.numero} del {fechaLarga(r.fecha)}. Rango {r.prefijo}{r.desde} a {r.prefijo}{r.hasta}. Vigencia hasta el {fechaLarga(r.vigenciaHasta)}.</Text> : tipo === 'factura' ? <Text>Numeración interna, sin resolución de la DIAN registrada.</Text> : null}
-          <Text>{e.responsableIva === 'si' ? 'Responsable de IVA' : 'No responsable de IVA'}{e.responsabilidades.includes('O-13') ? ' · Gran contribuyente' : ''}{e.responsabilidades.includes('O-15') ? ' · Autorretenedor' : ''}{e.responsabilidades.includes('O-23') ? ' · Agente de retención de IVA' : ''}{e.responsabilidades.includes('O-47') ? ' · Régimen simple de tributación' : ''} · Generado con BIOfactura.</Text>
+          <Text>{e.responsableIva === 'si' ? 'Responsable de IVA' : 'No responsable de IVA'}{e.responsabilidades.includes('O-13') ? ' · Gran contribuyente' : ''}{e.responsabilidades.includes('O-15') ? ' · Autorretenedor' : ''}{e.responsabilidades.includes('O-23') ? ' · Agente de retención de IVA' : ''}{e.responsabilidades.includes('O-47') ? ' · Régimen simple de tributación' : ''} · Generado con BIO Colombia Plus.</Text>
           {x.codigo ? <Text>{tipo === 'factura' ? 'CUFE' : 'CUDE'} preliminar: {x.codigo.match(/.{1,48}/g)!.join('\n')}</Text> : null}
         </View>
       </View> : null}

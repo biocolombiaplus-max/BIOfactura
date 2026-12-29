@@ -17,6 +17,8 @@ import { Calendario, FilaActividad, useFicha } from './Contenido'
 import { abrirNuevo } from './Editor'
 import { cambiarAccesoFutbol, crearAccesoFutbol, useFutbol } from '../data/futbol'
 import { AccesoFutbol } from './Futbol'
+import { Filas, recientes } from './Inicio'
+import { espacioDoc } from '../domain/espacios'
 import { ProgramaBonos } from './Incentivos'
 import { LogoApp, LogoMarca } from './marca'
 import { Comisiones, CuentasDeCobro, PaginaApps } from './Modulo'
@@ -110,8 +112,8 @@ function Acceso({ p }: { p: Persona }) {
     if (!correoValido(correo)) throw new Error('Escribe el correo con el que va a ingresar.')
     if (clave.length < 10) throw new Error('Usa una clave de al menos 10 caracteres.')
     const uid = await (await nube()).crearAcceso(p.id, correo, clave)
-    // BioFutbol queda enlazada: ahí entra sola desde BIOfactura, sin otra clave.
-    const futbolUid = puede && conFutbol ? await crearAccesoFutbol({ uid, nombre: p.nombre, correo, telefono: p.telefono ?? '' }).catch((e) => { aviso('BIOfactura quedó lista, pero BioFutbol no: ' + (e as Error).message, true); return undefined }) : undefined
+    // BioFutbol queda enlazada: ahí entra sola desde aquí, sin otra clave.
+    const futbolUid = puede && conFutbol ? await crearAccesoFutbol({ uid, nombre: p.nombre, correo, telefono: p.telefono ?? '' }).catch((e) => { aviso('Su acceso quedó listo, pero BioFutbol no: ' + (e as Error).message, true); return undefined }) : undefined
     guardar('personas', { ...p, uid, correoAcceso: correo.trim(), activo: true, ...(futbolUid ? { futbolUid, futbolPase: true } : {}) }); setListo(`${bienvenida(p, empresa)}\n\n*Usuario:* ${correo.trim()}\n*Clave temporal:* ${clave}\n\nCámbiala en Mi perfil la primera vez que entres.`); setAbierto(false)
   })
   const cambiar = (activo: boolean) => hacer(async () => { await (await nube()).cambiarAcceso(p.uid!, activo); if (p.futbolUid) await cambiarAccesoFutbol(p.futbolUid, activo).catch(() => aviso('En BioFutbol no se pudo cambiar. Hazlo desde su equipo comercial.', true)); guardar('personas', { ...p, activo }); aviso(activo ? 'Acceso activado' : 'Acceso retirado') })
@@ -120,15 +122,16 @@ function Acceso({ p }: { p: Persona }) {
       : !hayNube ? <p className="tenue">El acceso con usuario y clave funciona en la versión en la nube.</p>
       : p.uid ? <><p>Ingresa con <b>{p.correoAcceso}</b>. <span className={'estado ' + (p.activo ? 'e-verde' : 'e-rojo')}>{p.activo ? 'Acceso activo' : 'Acceso retirado'}</span></p><div className="grupo-bot"><Boton v="primario" onClick={() => window.open(enlaceWhatsapp(p.telefono, `${bienvenida(p, empresa)}\n\nEntra con tu usuario: ${p.correoAcceso}`), '_blank', 'noopener')}>Enviar guía por WhatsApp</Boton><Boton disabled={ocupado} onClick={() => hacer(async () => { await (await nube()).recuperar(p.correoAcceso!); aviso('Se envió un correo para cambiar la clave.') })}>Enviar cambio de clave</Boton><Boton disabled={ocupado} onClick={() => cambiar(!p.activo)}>{p.activo ? 'Retirar acceso' : 'Activar acceso'}</Boton></div></>
       : abierto && !reglasViejas ? <div className="form"><p className="tenue">Revisa el correo y toca <b>Crear acceso</b>. Después le envías todo por WhatsApp.</p><div className="rejilla"><Campo label="Correo con el que ingresa"><Texto type="email" autoComplete="off" autoCapitalize="none" valor={correo} alCambiar={setCorreo} /></Campo><Campo label="Clave temporal"><Texto autoComplete="off" autoCapitalize="none" valor={clave} alCambiar={setClave} /></Campo></div>{puede ? <label className="check"><input type="checkbox" checked={conFutbol} onChange={(e) => setConFutbol(e.target.checked)} />También atiende clubes en BioFutbol, sin otra clave</label> : null}<div className="grupo-bot"><Boton v="primario" disabled={ocupado} onClick={crear}>{ocupado ? 'Creando…' : 'Crear acceso'}</Boton><Boton onClick={() => setAbierto(false)}>Cancelar</Boton></div></div>
-      : <><p className="tenue">Verá solo su módulo: sus clientes, documentos, calendario y comisiones. No ve tus costos, facturas, proveedores, datos de la DIAN ni los documentos que haces tú.</p><Boton v="primario" disabled={reglasViejas} onClick={() => setAbierto(true)}><KeyRound size={17} />Crear usuario y clave</Boton></>}
+      : <><p className="tenue">Verá solo su módulo de las apps: sus clientes, documentos, calendario y comisiones. No ve nada de BIO Colombia: ni equipos, ni precios, ni clientes, ni documentos.</p><Boton v="primario" disabled={reglasViejas} onClick={() => setAbierto(true)}><KeyRound size={17} />Crear usuario y clave</Boton></>}
   </section>
 }
 
 export function PaginaEquipo() {
-  const { personas, empresa, pagos, actividades, documentos } = useDatos(), [f, setF] = useState<Persona>()
+  const { personas, empresa, pagos, actividades, documentos } = useDatos(), [f, setF] = useState<Persona>(), contratos = recientes(documentos.filter((d) => d.tipo === 'legal' && espacioDoc(d) === 'empresa'))
   const pend = (p: Persona) => [[pagos.filter((x) => x.encargado === p.id && !x.confirmado).length, 'pagos por confirmar'], [actividades.filter((x) => x.encargado === p.id && x.estado === 'revision').length, 'publicaciones por aprobar'], [documentos.filter((d) => d.encargado === p.id && !d.firmado && d.estado === 'emitido' && (d.emisor || d.tipo === 'legal')).length, 'documentos por firmar o pagar']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(', ')
   return <div className="pagina"><header className="saludo"><h1>Mi equipo</h1><Boton v="primario" onClick={() => setF(personaNueva(empresa!.id, hoy()))}><Plus size={18} />Agregar persona</Boton></header><AvisoReglas />
     {personas.length ? <ul className="filas">{personas.map((p) => <li key={p.id}><a href={'#/equipo/' + p.id}><span className="inicial">{p.nombre[0]}</span><span className="f-prin"><b>{p.nombre}</b><small>{pend(p) || p.cargo}</small></span>{pend(p) ? <span className="estado e-ambar">Pendiente</span> : null}</a></li>)}</ul> : <p className="vacio">Agrega a quien te presta servicios. Desde aquí creas su contrato, su usuario y su clave, y revisas sus comisiones.</p>}
+    {contratos.length ? <section><h2>Contratos del equipo</h2><Filas docs={contratos} /></section> : null}
     {f ? <FichaPersona inicial={f} cerrar={() => setF(undefined)} /> : null}</div>
 }
 export function PaginaPersona({ id }: { id: string }) {
@@ -142,12 +145,6 @@ export function PaginaPersona({ id }: { id: string }) {
     {revisar.length ? <section><h2>Publicaciones por aprobar</h2><ul className="filas">{revisar.map((a) => <FilaActividad key={a.id} a={a} abrir={abrir} />)}</ul></section> : null}
     <ProgramaBonos p={p} /><section><h2>Comisiones</h2><Comisiones p={p} /></section><section><h2>Cuentas de cobro</h2><CuentasDeCobro p={p} /></section><section><h2>Calendario de redes</h2><Calendario de={p.id} /></section>
     {editar ? <FichaPersona inicial={p} cerrar={() => setEditar(false)} /> : null}{ficha}</div>
-}
-/** En el inicio del dueño: lo que su equipo necesita de él. */
-export function PendientesEquipo() {
-  const { pagos, actividades, documentos } = useDatos(), de = (x: { encargado?: string }) => !!x.encargado
-  const l = [[pagos.filter((p) => de(p) && !p.confirmado).length, 'pagos por confirmar'], [actividades.filter((a) => de(a) && a.estado === 'revision').length, 'publicaciones por aprobar'], [documentos.filter((d) => de(d) && !d.firmado && d.estado === 'emitido' && (d.emisor || d.tipo === 'legal')).length, 'documentos por firmar o pagar']].filter(([n]) => n)
-  return l.length ? <p className="alerta">Tu equipo te espera: {l.map(([n, t]) => `${n} ${t}`).join(', ')}. <a href="#/equipo">Revisar</a></p> : null
 }
 
 function FichaApp({ inicial, cerrar }: { inicial: AppPropia; cerrar: () => void }) {

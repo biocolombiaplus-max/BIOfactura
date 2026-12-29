@@ -1,4 +1,4 @@
-# BIOfactura
+# BIO Colombia Plus
 
 Cotizaciones, facturas, órdenes de compra, contratos y actas en PDF, para empresas colombianas.
 Multiempresa: cada una con su logo, colores, contactos, productos y numeración.

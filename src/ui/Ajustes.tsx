@@ -9,7 +9,7 @@ import { empresaVacia } from '../data/empresa'
 import { CamposIdentidad } from './fichas'
 import { Area, aviso, Boton, Campo, Clave, descargar, Elegir, ir, SubirImagen, Texto } from './kit'
 
-export const respaldar = () => { descargar(new Blob([exportar()], { type: 'application/json' }), `respaldo-biofactura-${hoy()}.json`); localStorage.setItem('respaldo', hoy()); aviso('Respaldo descargado. Guárdalo en un lugar seguro.') }
+export const respaldar = () => { descargar(new Blob([exportar()], { type: 'application/json' }), `respaldo-bio-colombia-plus-${hoy()}.json`); localStorage.setItem('respaldo', hoy()); aviso('Respaldo descargado. Guárdalo en un lugar seguro.') }
 
 export function FormEmpresa({ nueva }: { nueva?: boolean }) {
   const { empresa, empresas } = useDatos(), [e, setE] = useState<Empresa>(() => (nueva ? empresaVacia() : empresa!)), inicio = useRef(e)

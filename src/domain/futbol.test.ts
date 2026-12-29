@@ -8,7 +8,7 @@ const suyo: Club = { id: 'c1', clubNombre: 'Club Uno', repTelefono: '57300111223
 const mio: Club = { id: 'c2', clubNombre: 'Club Dos', plan: 'basico', estado: 'activo', proximoPago: t('2026-03-01'), pagos: [{ fecha: t('2026-02-01'), valor: 79000 }] }
 const aplica = (r: ReturnType<typeof conciliar>, c: ClienteApp[] = [], p: PagoApp[] = []) => ({ c: [...c.filter((x) => !r.clientes.some((y) => y.id === x.id)), ...r.clientes], p: [...p.filter((x) => !r.pagos.some((y) => y.id === x.id) && !r.sobran.some((y) => y.id === x.id)), ...r.pagos] })
 
-describe('clubes de BioFutbol en BIOfactura', () => {
+describe('clubes de BioFutbol en la app', () => {
   it('la mensualidad que pone el dueño es la que paga el club, tenga o no plan', () => {
     for (const x of [{ plan: undefined }, { plan: 'personalizado' }, { plan: 'basico' }, { plan: 'hasta100' }, { plan: undefined, numSocios: 900 }, { plan: undefined, numSocios: 150 }, { clubPais: 'Venezuela' }]) { const c = { ...mio, ...x }; expect(mensualidad({ ...c, ...ponerMensualidad(c, 95000) }).valor).toBe(95000) }
     expect(() => ponerMensualidad({ ...mio, deportistasPautados: 10, valorPorDeportista: 1500 }, 95000)).toThrow(/por deportista/)

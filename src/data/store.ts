@@ -6,7 +6,7 @@ import { ordenar } from '../domain/catalogoApps'
 import { useSyncExternalStore } from 'react'
 import type { Actividad, AppPropia, ClienteApp, Documento, Empresa, PagoApp, Persona, Producto, Tercero } from '../domain/types'
 import { bloqueado, numeracionInicial, siguienteNumero } from '../domain/documentos'
-import { empresaPublica, productoPublico } from '../domain/equipo'
+import { empresaPublica } from '../domain/equipo'
 import { empresaLocal } from './empresa'
 import { crearDemo } from './demo'
 import { configNube } from './nube.config'
@@ -75,14 +75,14 @@ async function cargarDeNube() {
   } catch (e) { iniciada = false; modulo = undefined; publicar({ error: `No se pudo abrir la nube: ${e instanceof Error ? e.message : e}` }) }
 }
 let espera: ReturnType<typeof setTimeout> | undefined
-/** El equipo recibe una copia de la empresa y del catálogo, sin costos ni datos reservados. */
+/** El equipo recibe una copia de la empresa, sin datos reservados. El catálogo es de BIO Colombia y no se comparte: lo que se había publicado se retira solo. */
 function vitrina() {
   if (!hayNube) return
   clearTimeout(espera)
   espera = setTimeout(() => {
     const con = new Set(mem.personas.filter((p) => p.uid).map((p) => p.empresaId))
     if (!mem.listo || mem.miembro || mem.reglasViejas || !con.size) return
-    nube().then((n) => n.publicarVitrina([...mem.empresas.filter((e) => con.has(e.id)).map((e) => ({ id: 'e-' + e.id, clase: 'e' as const, dato: empresaPublica(e) })), ...mem.productos.filter((p) => con.has(p.empresaId)).map((p) => ({ id: 'p-' + p.id, clase: 'p' as const, dato: productoPublico(p) }))])).catch(falloNube)
+    nube().then((n) => n.publicarVitrina([...mem.empresas.filter((e) => con.has(e.id)).map((e) => ({ id: 'e-' + e.id, clase: 'e' as const, dato: empresaPublica(e) }))])).catch(falloNube)
   }, 1200)
 }
 /** Datos creados en este navegador antes de tener cuenta. Se ofrecen una sola vez. */
@@ -189,7 +189,7 @@ export const exportar = () => JSON.stringify({ app: 'biofactura', version: 1, fe
 export async function importar(texto: string) {
   const j = JSON.parse(texto)
   if (j?.app === 'biofactura') TABLAS.forEach((t) => { if (!BASICAS.includes(t)) j[t] ??= [] })
-  if (j?.app !== 'biofactura' || !TABLAS.every((t) => Array.isArray(j[t]) && j[t].every((r: { id?: unknown }) => typeof r?.id === 'string'))) throw new Error('El archivo no es un respaldo de BIOfactura.')
+  if (j?.app !== 'biofactura' || !TABLAS.every((t) => Array.isArray(j[t]) && j[t].every((r: { id?: unknown }) => typeof r?.id === 'string'))) throw new Error('El archivo no es un respaldo de esta app.')
   const r = conciliar(hayNube ? sinEjemplo(j) : j, mem)
   if (hayNube) return subirRespaldo(r)
   await tx((s) => TABLAS.forEach((t) => r[t].forEach((x) => s(t).put(x))))
@@ -214,5 +214,5 @@ export function useDatos() {
   const mio = <T extends { empresaId: string }>(l: T[]) => l.filter((x) => x.empresaId === m.empresaId)
   // En el módulo de una persona solo aparece lo que tiene a su cargo, también cuando el dueño lo está mirando.
   const suyo = <T extends { empresaId: string; encargado?: string }>(l: T[]) => (id ? mio(l).filter((x) => x.encargado === id) : mio(l))
-  return { ...m, yo, empresa: id && empresa ? empresaPublica(empresa) : empresa, terceros: suyo(m.terceros), productos: id ? mio(m.productos).map(productoPublico) : mio(m.productos), documentos: suyo(m.documentos), personas: mio(m.personas), apps: ordenar(mio(m.apps)), clientesApp: suyo(m.clientesApp), pagos: suyo(m.pagos), actividades: suyo(m.actividades) }
+  return { ...m, yo, empresa: id && empresa ? empresaPublica(empresa) : empresa, terceros: suyo(m.terceros), productos: id ? [] : mio(m.productos), documentos: suyo(m.documentos), personas: mio(m.personas), apps: ordenar(mio(m.apps)), clientesApp: suyo(m.clientesApp), pagos: suyo(m.pagos), actividades: suyo(m.actividades) }
 }

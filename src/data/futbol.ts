@@ -55,7 +55,7 @@ export async function actualizar(ya = false) {
   trabajando = true; publicar({ ocupado: true })
   try {
     const d = await listo.leer(!!mem.propietario), m = leerDatos(), pagan = d.clubes.filter(paga), h = new Date().setHours(0, 0, 0, 0)
-    publicar({ resumen: { clubes: pagan.length, vencidos: pagan.filter((c) => c.proximoPago && c.proximoPago < h).length, ...embudo(d.prospectos, d.clubes, Date.now()) }, equipo: d.equipo, leido: new Date().toTimeString().slice(0, 5), error: undefined })
+    publicar({ resumen: { clubes: pagan.length, vencidos: pagan.filter((c) => c.proximoPago && c.proximoPago < h).length, ...embudo(d.prospectos, d.clubes, Date.now(), !mem.propietario) }, equipo: d.equipo, leido: new Date().toTimeString().slice(0, 5), error: undefined })
     ultima = Date.now()
     await copiar(d, m)
   } catch (e) { publicar({ error: (e as Error).message }) } finally { trabajando = false; publicar({ ocupado: false }) }

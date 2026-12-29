@@ -41,13 +41,13 @@ export function mensualidad(c: Club, precios?: Precios): { valor: number; moneda
 
 /** Interesados abiertos y a cuántos toca escribirles ya. Sigue el mismo orden que el embudo de BioFutbol (js/embudo.js). */
 const MENSAJES = { nuevo: 10, registrado: 7, volver: 6 }
-export function embudo(docs: Prospecto[], clubes: Club[], ahora: number): { abiertos: number; porEscribir: number } {
+export function embudo(docs: Prospecto[], clubes: Club[], ahora: number, deVentas = false): { abiertos: number; porEscribir: number } {
   const num = (t?: string) => String(t ?? '').replace(/\D/g, ''), porId = new Map(clubes.map((c) => [c.id, c])), porTel = new Map<string, Club>(), grupos = new Map<string, { club?: Club; docs: Prospecto[] }>()
   clubes.forEach((c) => { const t = num(c.repTelefono); if (t && (!porTel.has(t) || paga(c))) porTel.set(t, c) })
   const esCli = (d: Prospecto) => d.id.startsWith('cli_')
   docs.forEach((d) => {
     const suyo = esCli(d) ? d.id.slice(4) : d.clienteId, tel = num(d.telefono), c = suyo ? porId.get(suyo) : porTel.get(tel)
-    if (esCli(d) && !c) return
+    if (suyo && !c && (deVentas || esCli(d))) return // de un club borrado, o que solo ve el propietario
     const k = c ? 'c' + c.id : tel ? 't' + tel : 'd' + d.id, g = grupos.get(k) ?? { club: c, docs: [] }
     g.docs.push(d); grupos.set(k, g)
   })
@@ -101,16 +101,18 @@ export function conciliar(clubes: Club[], yaClientes: ClienteApp[], yaPagos: Pag
       implementacion: 0, mensual: eq.valor, original: eq.original, corte: dia(c.proximoPago), estado: !l.length || c.estado === 'inactivo' ? 'retirado' : c.accesoSuspendido ? 'suspendido' : 'activo', captado: !!c.vendidoPor && c.vendidoPor === c.comercial }
     if (distinto(antes, cli)) r.clientes.push({ ...cli, actualizado: ahora })
     l.forEach((p, i) => {
-      const mon = p.moneda || 'COP', fecha = dia(p.fecha)!, pid = `${CLI}${c.id}-${ms(p.fecha)}-${mon}${Number(p.valor)}`
+      // Ningún plan vale menos de mil pesos: un pago así son dólares guardados sin su moneda.
+      const dicha = p.moneda || 'COP', mon = dicha === 'COP' && Number(p.valor) < 1000 ? 'USD' : dicha, fecha = dia(p.fecha)!, pid = `${CLI}${c.id}-${ms(p.fecha)}-${dicha}${Number(p.valor)}`
       const y = yaPagos.find((x) => x.id === pid) ?? yaPagos.find((x) => !x.enlazado && x.clienteId === id && x.fecha === fecha && mon === 'COP' && x.valor === Number(p.valor))
       vivos.add(y?.id ?? pid)
       const nuevo = i === 0 && cli.captado, deVentas = !!c.comercial && (nuevo || (!!c.comercialDesde && fecha >= dia(c.comercialDesde)!)), suyo = deVentas ? quien : undefined, porDueno = !!p.por && p.por !== c.comercial && o.propietario && !o.persona(p.por)
+      const errado = !!y && mon !== dicha && !y.original && y.valor === Number(p.valor) // se copió como pesos
       // Confirmado o ya contado a alguien: queda como está.
-      if (y?.confirmado && (y.encargado || !suyo)) return
+      if (y?.confirmado && !errado && (y.encargado || !suyo)) return
       if (!o.propietario && !suyo) return
-      const e = enPesos(Number(p.valor), mon, y, y?.valor)
+      const e = enPesos(Number(p.valor), mon, y, errado ? undefined : y?.valor)
       const x: PagoApp = { ...(y ?? { id: pid, creado: ahora, actualizado: ahora }), empresaId: o.app.empresaId, enlazado: c.id, encargado: y?.encargado || suyo, clienteId: id, cliente: cli.nombre, app: o.app.nombre, clase: nuevo ? 'nuevo' : 'mensualidad', valor: e.valor, original: e.original, fecha, corte: dia(p.corte) ?? fecha,
-        confirmado: !!y?.confirmado || (mon === 'COP' && o.propietario && (porDueno || !deVentas)) }
+        confirmado: (!!y?.confirmado && !errado) || (mon === 'COP' && o.propietario && (porDueno || !deVentas)) }
       if (distinto(y, x)) r.pagos.push({ ...x, actualizado: ahora })
     })
   }

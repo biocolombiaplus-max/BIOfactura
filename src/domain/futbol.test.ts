@@ -35,6 +35,16 @@ describe('clubes de BioFutbol en BIOfactura', () => {
     expect([a.c[0].mensual, a.p[0].valor, a.p[0].confirmado]).toEqual([280000, 280000, false])
     expect(conciliar([v], a.c, a.p, { ...dueno, cambio: () => 4500 }, 'y').pagos).toEqual([])
   })
+  it('un pago en dólares guardado sin moneda no se suma como pesos, y corrige el que ya se copió', () => {
+    const v: Club = { ...mio, id: 'v', pagos: [{ fecha: t('2026-02-01'), valor: 30 }] }, a = aplica(conciliar([v], [], [], dueno, 'x'))
+    expect([a.p[0].valor, a.p[0].original, a.p[0].confirmado]).toEqual([120000, { valor: 30, moneda: 'USD' }, false])
+    const mala = { ...a.p[0], valor: 30, original: undefined, confirmado: true }, r = conciliar([v], a.c, [mala], dueno, 'y')
+    expect(r.pagos.map((p) => [p.id, p.valor, p.confirmado])).toEqual([[mala.id, 120000, false]])
+    const lista = { ...r.pagos[0], valor: 118000, confirmado: true }; expect(conciliar([v], a.c, [lista], dueno, 'z').pagos).toEqual([])
+  })
+  it('una persona de ventas no cuenta interesados de clubes que solo ve el propietario', () => {
+    expect(embudo([{ id: 'p', telefono: '573110000000', clienteId: 'ajeno', creado: 1 }], [], 9, true).abiertos).toBe(0)
+  })
   it('enlaza el cliente que ya se había registrado a mano', () => {
     const c = { id: 'm', empresaId: 'e', appId: 'a', nombre: 'Club 1', telefono: '300 111 2233', estado: 'activo', encargado: 'per', mensual: 1, implementacion: 0, creado: '', actualizado: '' } as ClienteApp, p = { id: 'pm', empresaId: 'e', clienteId: 'm', fecha: '2026-01-08', valor: 139000, clase: 'nuevo', confirmado: true, encargado: 'per' } as PagoApp
     const r = conciliar([suyo], [c], [p], dueno, 'x')

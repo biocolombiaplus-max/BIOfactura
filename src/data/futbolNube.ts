@@ -4,7 +4,7 @@
  */
 import { deleteApp, initializeApp, type FirebaseApp } from 'firebase/app'
 import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, inMemoryPersistence, indexedDBLocalPersistence, initializeAuth, signInWithEmailAndPassword, signOut, type Auth } from 'firebase/auth'
-import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, initializeFirestore, serverTimestamp, setDoc, updateDoc, type Firestore } from 'firebase/firestore'
+import { collection, connectFirestoreEmulator, doc, getDoc, getDocs, initializeFirestore, query, serverTimestamp, setDoc, updateDoc, where, type Firestore } from 'firebase/firestore'
 import { FUTBOL, sinFechas, type Club, type Prospecto } from '../domain/futbol'
 
 const config = { apiKey: 'AIzaSyCGr1nNlrTRm6NTJvu88zNveSY_z5zG9zQ', authDomain: 'biofutbol-9f7c1.firebaseapp.com', projectId: 'biofutbol-9f7c1', appId: '1:32468508546:web:c71f4960b6402fa04e799b' }
@@ -48,8 +48,10 @@ export const cerrar = async () => { const a = abrir(); await a.authStateReady();
 
 export async function leer(propietario: boolean) {
   try {
-    const todo = async <T>(c: string) => (await getDocs(collection(fs, c))).docs.map((d) => ({ ...(sinFechas(d.data({ serverTimestamps: 'estimate' })) as object), id: d.id }) as T)
-    const [clubes, prospectos, precios, equipo] = await Promise.all([todo<Club>('clientes'), todo<Prospecto>('prospectos').catch(() => []), getDoc(doc(fs, 'config', 'planes')).then((d) => d.data(), () => undefined),
+    const uid = auth!.currentUser!.uid
+    // Una persona de ventas pide solo lo que le toca: sus clubes y lo que está en venta. Los demás son del propietario.
+    const todo = async <T>(c: string, ...suyo: [string, unknown][]) => [...new Map((await Promise.all((propietario || !suyo.length ? [collection(fs, c)] : suyo.map(([k, v]) => query(collection(fs, c), where(k, '==', v)))).map((q) => getDocs(q)))).flatMap((r) => r.docs).map((d) => [d.id, d])).values()].map((d) => ({ ...(sinFechas(d.data({ serverTimestamps: 'estimate' })) as object), id: d.id }) as T)
+    const [clubes, prospectos, precios, equipo] = await Promise.all([todo<Club>('clientes', ['comercial', uid], ['porVender', true]), todo<Prospecto>('prospectos', ['acepta', true], ['venta', true], ['comercial', uid]).catch(() => []), getDoc(doc(fs, 'config', 'planes')).then((d) => d.data(), () => undefined),
       propietario ? todo<{ id: string; rol?: string; correo?: string; activo?: boolean }>('admins').catch(() => []) : []])
     return { clubes, prospectos, precios: precios as Record<string, { cop?: number; usd?: number }> | undefined, equipo: equipo.filter((x) => x.rol === 'comercial') }
   } catch (e) { if (!propietario && codigo(e) === 'permission-denied') throw new Error('Tu acceso a BioFutbol está cerrado. Habla con la empresa.'); throw claro(e) }

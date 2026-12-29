@@ -1,6 +1,6 @@
 /** Clientes de las apps: planes, fechas de pago, pagos reportados y documentos listos. */
 import { useState } from 'react'
-import { Check, MessageCircle, Plus } from 'lucide-react'
+import { Check, MessageCircle, Plus, ArrowLeft } from 'lucide-react'
 import type { AppPropia, ClienteApp, Documento, Empresa, Etapa, Linea, PagoApp } from '../domain/types'
 import { colorDoc, META, nuevoDocumento } from '../domain/documentos'
 import { camposApp, comision, diasPara, valorPlan } from '../domain/equipo'
@@ -52,11 +52,18 @@ export function crearDocApp(tipo: DocApp, a: AppPropia, c: ClienteApp | undefine
   return abrirNuevo({ ...d, marca, campos: { ...d.campos, ...Object.fromEntries(Object.entries(camposApp(a, c)).filter(([k, v]) => k in d.campos! && v)) } } as Documento)
 }
 const DOCS: [DocApp, string, string, string][] = [['cotizacion', 'Cotización', 'Precio de implementación y mensualidad', META.cotizacion.color], ['app', 'Contrato', 'Uso de la app por suscripción', colorDoc('legal')], ['convenio_app', 'Convenio', 'Alianza o beneficio especial', colorDoc('legal')], ['recibo', 'Recibo de pago', 'Constancia del dinero recibido', META.recibo.color]]
+/** Un paso a la vez: qué documento, de cuál app y, si esa app ya tiene clientes, para quién. */
 export function CrearParaApp({ cerrar }: { cerrar: () => void }) {
-  const { apps, clientesApp, empresa } = useDatos(), [appId, setApp] = useState(apps[0]?.id ?? ''), [cid, setC] = useState(''), a = apps.find((x) => x.id === appId), suyos = clientesApp.filter((c) => c.appId === appId)
-  if (!a) return <p>Todavía no hay apps registradas. El administrador las agrega en la sección Apps.</p>
-  return <div className="form"><ElegirApp valor={appId} alCambiar={(x) => { setApp(x); setC('') }} /><div className="rejilla"><Campo label={`¿Para cuál cliente de ${a.nombre}?`}><Elegir valor={cid} alCambiar={setC} opciones={[['', 'Lo elijo después'], ...suyos.map((c) => [c.id, c.nombre] as [string, string])]} /></Campo></div>
-    <div className="crear-lista de-app" style={colorApp(a)}>{DOCS.map(([k, t, s, color]) => <button key={k} onClick={() => { cerrar(); crearDocApp(k, a, suyos.find((c) => c.id === cid), empresa!) }}><Petalo color={color} alto={30} /><span><b>{t}</b><small>{s}</small></span></button>)}</div></div>
+  const { apps, clientesApp, empresa } = useDatos(), [tipo, setTipo] = useState<DocApp>(), [appId, setApp] = useState<string>()
+  if (!apps.length) return <p>Todavía no hay apps registradas. El administrador las agrega en la sección Apps.</p>
+  const a = apps.find((x) => x.id === appId), de = (id: string) => clientesApp.filter((c) => c.appId === id && !['retirado', 'perdido'].includes(c.estado))
+  const listo = (t: DocApp, x: AppPropia, c?: ClienteApp) => { cerrar(); crearDocApp(t, x, c, empresa!) }
+  const elegir = (t: DocApp, id: string) => { const x = apps.find((y) => y.id === id)!; if (de(id).length) setApp(id); else listo(t, x) }
+  if (!tipo) return <div className="crear-lista">{DOCS.map(([k, t, s, color]) => <button key={k} onClick={() => { setTipo(k); if (apps.length === 1) elegir(k, apps[0].id) }}><Petalo color={color} alto={30} /><span><b>{t}</b><small>{s}</small></span></button>)}</div>
+  const volver = () => { if (a && apps.length > 1) return setApp(undefined); setApp(undefined); setTipo(undefined) }
+  return <div className="form"><div className="paso-crear"><button type="button" className="icono" aria-label="Volver" autoFocus onClick={volver}><ArrowLeft size={20} /></button>{a ? <LogoApp a={a} t={32} /> : null}<b>{DOCS.find(([k]) => k === tipo)![1]}{a ? ` de ${a.nombre}` : ''}</b></div>
+    {a ? <section><h3 className="pregunta">¿Para quién?</h3><ul className="filas">{de(a.id).map((c) => <li key={c.id}><button onClick={() => listo(tipo, a, c)}><span className="inicial">{c.nombre[0]}</span><span className="f-prin libre"><b>{c.nombre}</b><small>{c.estado === 'prospecto' ? pasoDe(c).nombre : 'Cliente'}</small></span></button></li>)}<li><button onClick={() => listo(tipo, a)}><span className="inicial"><Plus size={18} /></span><span className="f-prin libre"><b>Otra persona</b><small>La escribes en el documento</small></span></button></li></ul></section>
+      : <ElegirApp alCambiar={(id) => elegir(tipo, id)} />}</div>
 }
 
 function RegistrarPago({ c, cerrar }: { c: ClienteApp; cerrar: () => void }) {

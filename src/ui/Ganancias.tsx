@@ -1,6 +1,6 @@
 /** Lo que gana la persona, para entenderlo de un vistazo: cuánto lleva, qué premio sigue, cómo se calcula y qué pasaría si vende más. */
 import { useState } from 'react'
-import { Minus, Plus } from 'lucide-react'
+import { Minus, Plus, ChevronRight } from 'lucide-react'
 import type { Persona } from '../domain/types'
 import { type Periodo } from '../domain/equipo'
 import { avance, calcular, equivale, ganancias, primerPago, vigente, type Avance, type Ganancia } from '../domain/incentivos'
@@ -34,6 +34,15 @@ function BonoCartera({ p, x }: { p: Persona; x: Avance }) {
   return <div className={'bono-cartera' + (c.cumple ? ' si' : '')}><div className="bono-top"><div><b>Bono por cartera al día</b><small>{c.cumple ? 'Vas cumpliendo la meta. Mantenla hasta el cierre.' : c.total < m.minimo ? `Van ${c.total} de mínimo ${m.minimo} mensualidades del mes.` : `${c.aTiempo} de ${c.total} mensualidades pagadas a tiempo.`}</small></div><strong>+{pesos(m.bono)}</strong></div>
     <div className="bono-barra" role="progressbar" aria-label="Mensualidades pagadas a tiempo" aria-valuemin={0} aria-valuemax={100} aria-valuenow={v}><i style={{ width: v + '%' }} /><u style={{ left: m.pct + '%' }} /></div>
     <p><b>{c.total ? `${v} % a tiempo` : 'Aún sin mensualidades'}</b><span>Meta: {m.pct} %</span></p><small>Cuenta a tiempo si el cliente paga máximo {p.gracia} días después de su fecha.</small></div>
+}
+
+/** Las ganancias en corto, para Mi día. El detalle queda en Metas y comisiones. */
+export function ResumenGanado({ p, per }: { p: Persona; per: Periodo }) {
+  const datos = useDatos(), f = hoy(), g = ganancias(p, per, datos, f), x = avance(p, per, datos, f), quedan = Math.max(0, Math.round((Date.parse(per.hasta) - Date.parse(f)) / 864e5)) + 1, sig = x?.inc.niveles[x.nivel + 1]
+  return <a className="meta corta" href="#/comisiones"><span className="gan-top"><span><span>Este mes llevas ganados</span><strong className="gan-total">{pesos(g.total)}</strong></span><span className="gan-dias"><b>{quedan}</b> {quedan === 1 ? 'día' : 'días'} para el cierre</span></span>
+    {g.potencial > g.total ? <span className="gan-espera"><b>+ {pesos(g.potencial - g.total)}</b> por confirmar</span> : null}
+    {x && sig ? <><span className="corta-barra"><i style={{ width: Math.min(100, x.ventas / sig.ventas * 100) + '%' }} /></span><span>Te faltan <b>{pesos(x.falta)}</b> en ventas nuevas para el bono de <b>{pesos(sig.bono)}</b></span></> : x ? <span>Lograste la meta más alta del mes.</span> : per.inicial ? <span>El primer mes se paga solo el básico.</span> : null}
+    <span className="corta-mas">Ver metas y comisiones<ChevronRight size={17} /></span></a>
 }
 
 export function Panel({ p, per, dueno }: { p: Persona; per: Periodo; dueno?: boolean }) {

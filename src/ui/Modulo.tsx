@@ -1,15 +1,17 @@
 /** Módulo de la persona del equipo: su día, sus comisiones, su cuenta de cobro, sus apps y su perfil. */
 import { useState } from 'react'
-import { AppWindow, CalendarDays, Clapperboard, ExternalLink, FileText, HandCoins, Home, Plus, Receipt, Target, Trophy, UserRound, Users, Video } from 'lucide-react'
+import { AppWindow, CalendarDays, Check, ChevronDown, ChevronRight, Clapperboard, ExternalLink, FileText, HandCoins, Home, Plus, Receipt, Target, Trophy, UserRound, Users, Video } from 'lucide-react'
 import type { Actividad, AppPropia, Persona } from '../domain/types'
 import { totales } from '../domain/calculo'
 import { basicoDe, cuentaDeCobro, informe, periodos, porCobrar, resumen, type Periodo } from '../domain/equipo'
 import { bonosPorCobrar, ganancias } from '../domain/incentivos'
 import { fechaCorta, fechaLarga, hoy, idTexto, pesos, sumarDias } from '../domain/formato'
 import { metricas, nivelCobro, type NivelCobro } from '../domain/ventas'
+import { esFutbol } from '../domain/futbol'
+import { abrirFutbol, useFutbol } from '../data/futbol'
 import { guardar, hayNube, nube, useDatos } from '../data/store'
 import { crearDocApp, FilaPago } from './Clientes'
-import { Cuenta, Panel, Puntualidad, Simulador } from './Ganancias'
+import { Cuenta, Panel, Puntualidad, ResumenGanado, Simulador } from './Ganancias'
 import { colorApp, LogoApp } from './marca'
 import { FilaCobro, FilaSeguimiento, seguimientosDeHoy, useCliente } from './Ventas'
 import { AbrirApp, ConexionFutbol, MisApps } from './Futbol'
@@ -24,17 +26,20 @@ const actual = (p: Persona) => { const l = periodos(p, hoy()); return l.findLast
 const rango = (x: { desde: string; hasta: string }) => `${fechaCorta(x.desde)} a ${fechaCorta(x.hasta)}`
 
 export function InicioEquipo({ crear }: { crear: () => void }) {
-  const { empresa, yo, actividades, clientesApp } = useDatos(), p = yo!, f = hoy(), { abrir, ficha } = useFicha(), per = actual(p)
+  const { empresa, yo, actividades, clientesApp, apps } = useDatos(), p = yo!, f = hoy(), { abrir, ficha } = useFicha(), per = actual(p)
   const pend = actividades.filter((a) => (a.clase === 'publicacion' && !['publicada', 'programada'].includes(a.estado) && a.fecha <= sumarDias(f, 2)) || (a.clase === 'publicacion' && a.estado === 'programada' && a.fecha < f) || (a.clase === 'reunion' && a.estado === 'agendada' && a.fecha <= sumarDias(f, 7))).sort((a, b) => (a.fecha + (a.hora ?? '')).localeCompare(b.fecha + (b.hora ?? '')))
   const seguir = seguimientosDeHoy(clientesApp), { ver, ficha: fichaCliente } = useCliente()
   const cobrar = clientesApp.map((c) => ({ c, n: nivelCobro(c, f, p.gracia) })).filter((x): x is { c: typeof x.c; n: NivelCobro } => !!x.n && x.n !== 'dia').sort((a, b) => a.c.corte!.localeCompare(b.c.corte!))
+  const f2 = useFutbol(), fut = apps.find(esFutbol), escribir = fut && f2.estado === 'conectado' ? f2.resumen?.porEscribir ?? 0 : 0
   const n = (clase: Actividad['clase'], x: Partial<Actividad> = {}) => abrir(actividadNueva(empresa!.id, clase, x))
   return <div className="pagina inicio"><header className="saludo"><div><h1>Hola, {p.nombre.split(' ')[0]}</h1><p className="tenue sin">{fechaLarga(f)}</p></div><Boton v="primario" onClick={crear}><Plus size={18} />Crear documento</Boton></header>
-    <Panel p={p} per={per} /><MisApps p={p} per={per} />
-    <div className="rapidos">{([['Ventas', Target, () => ir('ventas')], ['Cobros', HandCoins, () => ir('cartera')], ['Publicación', CalendarDays, () => n('publicacion')], ['Reunión', Video, () => n('reunion')], ['Cuenta de cobro', Receipt, () => ir('cobro')]] as const).map(([t, I, k]) => <button key={t} onClick={k}><I size={24} color="var(--morado)" /><span>{t}</span></button>)}</div>
-    {seguir.length ? <section><h2>Contactar hoy ({seguir.length})</h2><ul className="filas">{seguir.slice(0, 6).map((c) => <FilaSeguimiento key={c.id} c={c} ver={ver} />)}</ul>{seguir.length > 6 ? <p className="arriba"><a href="#/ventas">Ver todos</a></p> : null}</section> : null}
-    {cobrar.length ? <section><h2>Cobrar ({cobrar.length})</h2><ul className="filas">{cobrar.slice(0, 6).map((x) => <FilaCobro key={x.c.id} c={x.c} n={x.n} ver={ver} />)}</ul>{cobrar.length > 6 ? <p className="arriba"><a href="#/cartera">Ver todos</a></p> : null}</section> : null}
-    <section><h2>Publicaciones y reuniones</h2>{pend.length ? <ul className="filas">{pend.map((a) => <FilaActividad key={a.id} a={a} abrir={abrir} />)}</ul> : <p className="vacio">No tienes pendientes. Buen momento para planear publicaciones de la semana.</p>}</section>
+    {seguir.length || escribir ? <section><h2>Contactar hoy ({seguir.length + escribir})</h2><ul className="filas">{escribir && fut ? <li><button onClick={() => abrirFutbol('embudo.html')}><LogoApp a={fut} t={40} /><span className="f-prin libre"><b>{escribir} {escribir === 1 ? 'mensaje' : 'mensajes'} de venta por enviar</b><small>Interesados de BioFutbol, en su embudo</small></span><ChevronRight size={18} className="tenue" /></button></li> : null}{seguir.slice(0, 4).map((c) => <FilaSeguimiento key={c.id} c={c} ver={ver} />)}</ul>{seguir.length > 4 ? <p className="arriba"><a href="#/ventas">Ver todos</a></p> : null}</section> : null}
+    {cobrar.length ? <section><h2>Cobrar ({cobrar.length})</h2><ul className="filas">{cobrar.slice(0, 4).map((x) => <FilaCobro key={x.c.id} c={x.c} n={x.n} ver={ver} />)}</ul>{cobrar.length > 4 ? <p className="arriba"><a href="#/cartera">Ver todos</a></p> : null}</section> : null}
+    {pend.length ? <section><h2>Publicaciones y reuniones ({pend.length})</h2><ul className="filas">{pend.slice(0, 5).map((a) => <FilaActividad key={a.id} a={a} abrir={abrir} />)}</ul>{pend.length > 5 ? <p className="arriba"><a href="#/contenido">Ver el calendario</a></p> : null}</section> : null}
+    {seguir.length || escribir || cobrar.length || pend.length ? null : <p className="al-dia"><Check size={20} />Estás al día. Buen momento para buscar interesados o planear publicaciones.</p>}
+    <ResumenGanado p={p} per={per} />
+    <div className="rapidos">{([['Ventas', Target, () => ir('ventas')], ['Publicación', CalendarDays, () => n('publicacion')], ['Reunión', Video, () => n('reunion')], ['Cuenta de cobro', Receipt, () => ir('cobro')]] as const).map(([t, I, k]) => <button key={t} onClick={k}><I size={24} color="var(--morado)" /><span>{t}</span></button>)}</div>
+    <MisApps p={p} per={per} />
     {fichaCliente}{ficha}</div>
 }
 
@@ -64,7 +69,7 @@ export function CuentasDeCobro({ p }: { p: Persona }) {
   }
   return <ul className="filas cobros">{[...periodos(p, hoy())].filter((x) => x.desde <= hoy()).reverse().map((x) => {
     const bonos = bonosPorCobrar(p, x, todo, hoy()).reduce((s, b) => s + b.valor, 0), R = resumen(p, pagos, x.desde, x.hasta), total = basicoDe(p, x) + porCobrar(p, x, todo).reduce((s, c) => s + c.valor, 0) + bonos, d = hechas(x), [k, t] = estadoPeriodo(p, x), n = informe(p, todo, x.desde, x.hasta).reduce((s, y) => s + y.items.length, 0)
-    return <li key={x.desde} className="con-botones"><span className="f-prin libre"><b>{x.inicial ? 'Primer mes' : 'Básico y comisiones'}: {fechaLarga(x.desde)} a {fechaLarga(x.hasta)}</b><small>{pesos(total)} {p.pagados?.includes(x.desde) ? 'cobrados' : 'por cobrar'}{bonos ? `, con ${pesos(bonos)} en bonos y comisión adicional` : ''}{R.porConfirmar ? `, ${pesos(R.porConfirmar)} sin confirmar` : ''}. {n} actividades en el informe.</small></span><span className={'estado e-' + k}>{t}</span>
+    return <li key={x.desde} className="con-botones"><span className="f-prin libre"><b>{x.inicial ? 'Primer mes' : 'Básico y comisiones'}: {fechaLarga(x.desde)} a {fechaLarga(x.hasta)}</b><small>{pesos(total)} {p.pagados?.includes(x.desde) ? 'cobrados' : 'por cobrar'}{bonos ? `, con ${pesos(bonos)} en bonos y comisión adicional` : ''}{R.porConfirmar ? `, ${pesos(R.porConfirmar)} sin confirmar` : ''}. {n} {n === 1 ? 'actividad' : 'actividades'} en el informe.</small></span><span className={'estado e-' + k}>{t}</span>
       <div className="grupo-bot">{d ? <Boton onClick={() => ir('documento/' + d.id)}>{d.numero ? `Ver ${d.numero}` : 'Abrir borrador'} ({pesos(totales(d.lineas).total)})</Boton> : null}{yo && !d?.firmado ? <Boton v={d ? 'normal' : 'primario'} onClick={() => generar(x)}>{d ? 'Actualizar con lo último' : 'Generar cuenta de cobro'}</Boton> : null}</div></li>
   })}</ul>
 }
@@ -85,14 +90,18 @@ export function PaginaPerfil() {
     <ConexionFutbol />{hayNube ? <section className="bloque"><h2>Mi cuenta</h2><p>Ingresaste como <b>{usuario}</b>.</p><div className="grupo-bot"><Boton onClick={clave}>Cambiar mi clave</Boton><Salir /></div></section> : null}</div>
 }
 
+const desdeCuanto = (a: AppPropia) => { const mes = a.planes.map((x) => x.mensual).filter(Boolean), uno = a.planes.map((x) => x.implementacion).filter(Boolean); return mes.length ? `Desde ${pesos(Math.min(...mes))} al mes` : uno.length ? `Desde ${pesos(Math.min(...uno))}` : 'Valor por definir' }
+/** El dueño ve cada app completa, para editarla. Su equipo ve una lista corta y abre la que necesita. */
 export function PaginaApps({ alEditar }: { alEditar?: (a: AppPropia) => void }) {
   const { apps, yo, clientesApp, pagos, empresa } = useDatos(), f = hoy(), mes = f.slice(0, 8) + '01'
-  return <>{apps.map((a) => { const m = metricas(clientesApp.filter((c) => c.appId === a.id), pagos.filter((x) => x.app === a.nombre), mes, f, f); return <section className="ficha-app" key={a.id} style={colorApp(a)}><header><LogoApp a={a} t={64} /><div><h2>{a.nombre}</h2><p>{a.publico}</p></div>{alEditar ? <Boton onClick={() => alEditar(a)}>Editar</Boton> : null}</header>
-    <div className="ficha-app-cuerpo">{a.descripcion ? <p>{a.descripcion}.</p> : null}
-    {m.activos || m.interesados ? <dl className="cifras"><div><dt>Clientes activos</dt><dd>{m.activos}</dd></div><div><dt>Recaudo mensual</dt><dd>{pesos(m.mensual)}</dd></div><div><dt>Nuevos este mes</dt><dd>{m.nuevos}</dd></div><div className={m.vencido ? 'mal' : ''}><dt>Vencido</dt><dd>{pesos(m.vencido)}</dd></div></dl> : null}
+  if (!apps.length) return <p className="vacio">{yo ? 'Aún no hay apps asignadas.' : 'Agrega tus apps con un clic: vienen con su logo, sus colores, sus planes y sus enlaces.'}</p>
+  const cuerpo = (a: AppPropia) => { const m = metricas(clientesApp.filter((c) => c.appId === a.id), pagos.filter((x) => x.app === a.nombre), mes, f, f), enlaces = a.enlaces.filter((x) => /^https?:/.test(x.url)); return <div className="ficha-app-cuerpo">{a.descripcion ? <p>{a.descripcion}.</p> : null}
+    {alEditar && (m.activos || m.interesados) ? <dl className="cifras"><div><dt>Clientes activos</dt><dd>{m.activos}</dd></div><div><dt>Recaudo mensual</dt><dd>{pesos(m.mensual)}</dd></div><div><dt>Nuevos este mes</dt><dd>{m.nuevos}</dd></div><div className={m.vencido ? 'mal' : ''}><dt>Vencido</dt><dd>{pesos(m.vencido)}</dd></div></dl> : null}
     {a.planes.length ? <ul className="planes">{a.planes.map((p) => <li key={p.id}><b>{p.nombre}</b><span>{p.mensual ? `${pesos(p.mensual)} ${p.porUnidad ? `al mes, por cada uno de los ${p.porUnidad}`.replace(/uno de los (ambulancias|sedes)/, 'una de las $1') : 'al mes'}` : p.implementacion ? `${pesos(p.implementacion)}, pago único` : 'Valor por definir'}</span><span>{p.mensual && p.implementacion ? `${pesos(p.implementacion)} de implementación` : ''}</span></li>)}</ul> : null}
     {a.nota ? <p className="tenue">{a.nota}</p> : null}
-    <div className="grupo-bot"><AbrirApp a={a} /><Boton onClick={() => crearDocApp('cotizacion', a, undefined, empresa!)}><FileText size={16} />Cotizar</Boton>{a.enlaces.filter((x) => /^https?:/.test(x.url)).map((x) => <a className="btn btn-normal" key={x.t} href={x.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />{x.t}</a>)}</div></div></section> })}
-    {!apps.length ? <p className="vacio">{yo ? 'Aún no hay apps asignadas.' : 'Agrega tus apps con un clic: vienen con su logo, sus colores, sus planes y sus enlaces.'}</p> : null}</>
+    <div className="grupo-bot"><AbrirApp a={a} /><Boton onClick={() => crearDocApp('cotizacion', a, undefined, empresa!)}><FileText size={16} />Cotizar</Boton>{alEditar ? enlaces.map((x) => <a className="btn btn-normal" key={x.t} href={x.url} target="_blank" rel="noopener noreferrer"><ExternalLink size={16} />{x.t}</a>) : null}</div>
+    {!alEditar && enlaces.length ? <ul className="enlaces-app">{enlaces.map((x) => <li key={x.t}><a href={x.url} target="_blank" rel="noopener noreferrer">{x.t}<ExternalLink size={16} /></a></li>)}</ul> : null}</div> }
+  if (!alEditar) return <div className="apps-lista">{apps.map((a) => <details key={a.id} name="apps" style={colorApp(a)}><summary><LogoApp a={a} t={44} /><span><b>{a.nombre}</b><small>{a.publico}</small><small className="desde">{desdeCuanto(a)}</small></span><ChevronDown size={20} /></summary>{cuerpo(a)}</details>)}</div>
+  return <>{apps.map((a) => <section className="ficha-app" key={a.id} style={colorApp(a)}><header><LogoApp a={a} t={64} /><div><h2>{a.nombre}</h2><p>{a.publico}</p></div><Boton onClick={() => alEditar(a)}>Editar</Boton></header>{cuerpo(a)}</section>)}</>
 }
 export const Preparando = ({ texto, children }: { texto: string; children?: React.ReactNode }) => <main className="bienvenida"><h1>{texto}</h1>{children}<Salir /></main>

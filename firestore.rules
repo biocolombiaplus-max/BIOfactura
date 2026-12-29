@@ -1,38 +1,101 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Cada cuenta solo ve y cambia su propio espacio. Todo lo demás queda cerrado.
+    // Acceso de una persona del equipo al espacio de su empresa. Solo lo da, cambia o quita el dueño de ese espacio.
+    match /accesos/{persona} {
+      function suyo(d) { return request.auth != null && d.espacio == request.auth.uid; }
+      allow get: if request.auth != null && (request.auth.uid == persona || resource == null || suyo(resource.data));
+      allow create: if suyo(request.resource.data) && persona != request.auth.uid
+        && !exists(/databases/$(database)/documents/accesos/$(request.auth.uid));
+      allow update: if suyo(resource.data) && suyo(request.resource.data);
+      allow delete: if suyo(resource.data);
+    }
+
+    // Cada cuenta ve y cambia su propio espacio. Una persona del equipo solo ve lo que tiene a su cargo. Todo lo demás queda cerrado.
     match /espacios/{uid} {
       function dueno() { return request.auth != null && request.auth.uid == uid; }
       function idIgual(id) { return request.resource.data.id == id; }
+      function acceso() { return get(/databases/$(database)/documents/accesos/$(request.auth.uid)).data; }
+      function miembro() { return request.auth != null && request.auth.uid != uid
+        && exists(/databases/$(database)/documents/accesos/$(request.auth.uid)) && acceso().espacio == uid && acceso().activo == true; }
+      function mio(d) { return miembro() && d.get('encargado', '') == acceso().persona; }
+      function queda() { return mio(request.resource.data); }
 
       match /empresas/{id} {
         allow read: if dueno();
-        allow create, update: if dueno() && idIgual(id);
-      }
-      match /terceros/{id} {
-        allow read, delete: if dueno();
         allow create, update: if dueno() && idIgual(id);
       }
       match /productos/{id} {
         allow read, delete: if dueno();
         allow create, update: if dueno() && idIgual(id);
       }
+      // Copia de la empresa y el catálogo para el equipo: sin costos, sin firma y sin datos de la DIAN.
+      match /vitrina/{id} {
+        allow read: if dueno() || miembro();
+        allow write: if dueno();
+      }
+      match /terceros/{id} {
+        allow get: if dueno() || (miembro() && (resource == null || mio(resource.data)));
+        allow list, delete: if dueno() || mio(resource.data);
+        allow create: if idIgual(id) && (dueno() || queda());
+        allow update: if idIgual(id) && (dueno() || (mio(resource.data) && queda()));
+      }
       match /documentos/{id} {
         // Una factura o nota emitida no se edita ni se borra: se corrige con una nota.
         function fiscalEmitido() { return resource.data.estado != 'borrador' && resource.data.tipo in ['factura', 'nota_credito', 'nota_debito']; }
         // Un documento numerado conserva su número.
         function mismoNumero() { return resource.data.get('numero', '') == '' || request.resource.data.get('numero', '') == resource.data.numero; }
-        allow read: if dueno();
-        allow create: if dueno() && idIgual(id);
-        allow update: if dueno() && idIgual(id) && mismoNumero()
+        // El equipo solo maneja estos documentos, y solo los suyos.
+        function permitido() { return queda() && request.resource.data.tipo in ['cotizacion', 'legal', 'recibo', 'cuenta_cobro']
+          && request.resource.data.get('firmado', false) == false; }
+        allow get: if dueno() || (miembro() && (resource == null || mio(resource.data)));
+        allow list: if dueno() || mio(resource.data);
+        allow create: if idIgual(id) && (dueno() || permitido());
+        allow update: if idIgual(id) && mismoNumero()
+          && (dueno() || (mio(resource.data) && resource.data.get('firmado', false) == false && permitido() && request.resource.data.tipo == resource.data.tipo))
           && (!fiscalEmitido() || request.resource.data.diff(resource.data).affectedKeys().hasOnly(['actualizado']));
-        allow delete: if dueno() && !fiscalEmitido();
+        allow delete: if (dueno() && !fiscalEmitido()) || (mio(resource.data) && resource.data.get('numero', '') == '');
       }
-      // Imágenes: se crean una vez y no cambian.
+      // Consecutivos de cada persona del equipo.
+      match /series/{persona} {
+        allow read, write: if dueno() || (miembro() && acceso().persona == persona);
+      }
+      // Condiciones de cada persona. Ella ve las suyas y solo cambia sus datos de contacto y de pago.
+      match /personas/{id} {
+        allow get: if dueno() || (miembro() && acceso().persona == id);
+        allow list, delete: if dueno();
+        allow create: if dueno() && idIgual(id);
+        allow update: if idIgual(id) && (dueno() || (miembro() && acceso().persona == id
+          && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['banco', 'telefono', 'direccion', 'municipio', 'firma', 'actualizado'])));
+      }
+      match /apps/{id} {
+        allow read: if dueno() || miembro();
+        allow create, update: if dueno() && idIgual(id);
+        allow delete: if dueno();
+      }
+      match /clientesApp/{id} {
+        allow read: if dueno() || mio(resource.data);
+        allow create: if idIgual(id) && (dueno() || queda());
+        allow update: if idIgual(id) && (dueno() || (mio(resource.data) && queda()));
+        allow delete: if dueno();
+      }
+      // Pagos de clientes: el equipo los reporta y solo el dueño los confirma. Sin confirmar no hay comisión.
+      match /pagos/{id} {
+        allow read: if dueno() || mio(resource.data);
+        allow create: if idIgual(id) && (dueno() || (queda() && request.resource.data.confirmado == false));
+        allow update: if idIgual(id) && (dueno() || (mio(resource.data) && queda() && resource.data.confirmado == false && request.resource.data.confirmado == false));
+        allow delete: if dueno() || (mio(resource.data) && resource.data.confirmado == false);
+      }
+      match /actividades/{id} {
+        allow read, delete: if dueno() || mio(resource.data);
+        allow create: if idIgual(id) && (dueno() || queda());
+        allow update: if idIgual(id) && (dueno() || (mio(resource.data) && queda()));
+      }
+      // Imágenes: se crean una vez y no cambian. El equipo solo abre las que aparecen en sus documentos.
       match /archivos/{id} {
-        allow read: if dueno();
-        allow create: if dueno() && request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
+        allow get: if dueno() || miembro();
+        allow list: if dueno();
+        allow create: if (dueno() || miembro()) && request.resource.data.keys().hasOnly(['d']) && request.resource.data.d is string && request.resource.data.d.size() < 1000000;
       }
     }
   }

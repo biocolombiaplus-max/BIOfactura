@@ -165,6 +165,19 @@ function Fichas({ d, e }: { d: Documento; e: Empresa }) {
   </>
 }
 
+/** Lo que hizo la persona en el periodo; acompaña su cuenta de cobro. */
+function Informe({ d, e }: { d: Documento; e: Empresa }) {
+  const l = d.informe!.map((x) => ({ ...x, items: x.items.filter((i) => i.trim()) })).filter((x) => x.items.length)
+  // Va en su propia hoja, como anexo de la cuenta.
+  return <>
+    <Text break style={{ fontFamily: 'Garamond', fontSize: 23, color: e.colorPrimario, lineHeight: 1.1, marginTop: 8 }}>Informe de actividades</Text>
+    <Text style={{ color: GRIS, marginBottom: 14, marginTop: 3 }}>{[d.elaboradoPor, d.asunto, d.numero && `Cuenta de cobro ${d.numero}`].filter(Boolean).join('  ·  ')}</Text>
+    {l.flatMap((x) => [
+      <View key={x.titulo} wrap={false} style={{ marginTop: 9 }}><Text style={{ fontWeight: 700, fontSize: 9.6, color: e.colorPrimario, marginBottom: 4 }}>{x.titulo} ({x.items.length})</Text><Vineta t={x.items[0]} color={e.colorAcento} /></View>,
+      ...x.items.slice(1).map((i, n) => <Vineta key={x.titulo + n} t={i} color={e.colorAcento} />)])}
+  </>
+}
+
 const RECIBE: Partial<Record<TipoComercial, string>> = { cotizacion: 'Acepta el cliente (nombre, documento y fecha)', remision: 'Recibí conforme (nombre, documento y fecha)', orden_compra: 'Acepta el proveedor', recibo: 'Entregó', egreso: 'Recibí (nombre y documento)', factura: 'Recibido (nombre, documento y fecha)' }
 
 export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero; x: Extras }) {
@@ -174,7 +187,8 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
   // Con un plazo definido, la frase de fábrica "por confirmar" lo contradiría.
   const condiciones = d.entrega?.plazo?.trim() ? d.condiciones?.replace(/^Tiempo de entrega: por confirmar según disponibilidad\.?\n?/m, '') : d.condiciones
   const alLado = !valor && !sinPrecios && (condiciones ?? '').length < 330 && (condiciones ?? '').split('\n').length < 7
-  const firma = d.sinFirma ? undefined : e.firma, altoFirma = firma ? 41 : 32
+  const firma = d.sinFirma || (d.elaboradoPor && !d.emisor && !d.firmado) ? undefined : e.firma, altoFirma = firma ? 41 : 32
+  const equipo = !d.emisor && !!d.elaboradoPor && (tipo === 'cotizacion' || tipo === 'recibo')
   const aNombre = tipo === 'orden_compra' || tipo === 'egreso' ? 'Proveedor' : 'Cliente'
   const filas = filasEntrega(d)
   const parrafos = (t: string, x?: string): Pieza[] => enParrafos(x).map((texto, i, l) => ({ titulo: i ? undefined : t, largo: texto.length, nodo: l.length > 1 ? <Vineta t={texto} color={e.colorAcento} /> : <Text style={{ marginBottom: 4 }}>{texto}</Text> }))
@@ -217,7 +231,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
       </View> : null}
 
       <View wrap={false} style={[s.fila, { gap: 40, marginTop: 6 }]}>
-        <Firma nombre={e.representante || nombreVisible(e)} linea2={nombreVisible(e)} rol={{ recibo: 'Recibió', remision: 'Entregó', egreso: 'Autorizó' }[tipo as string] ?? 'Elaborado por'} imagen={firma} alto={altoFirma} />
+        <Firma nombre={equipo ? d.elaboradoPor : e.representante || nombreVisible(e)} linea2={d.emisor ? idTexto(e) : nombreVisible(e)} rol={d.emisor ? 'Firma de quien cobra' : { recibo: 'Recibió', remision: 'Entregó', egreso: 'Autorizó' }[tipo as string] ?? 'Elaborado por'} imagen={firma} alto={altoFirma} />
         {RECIBE[tipo] && !sinTercero(d, t) ? <Firma rol={RECIBE[tipo]!} alto={altoFirma} /> : <View style={{ flex: 1 }} />}
       </View>
   </>
@@ -253,6 +267,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
       {/* La firma nunca queda sola en una hoja: la acompaña el total o el último texto. */}
       {ultima ? <>{bloqueTotal}{piezas.slice(0, -1).map(pintar)}<View wrap={ultima.largo > 2400}>{pintar(ultima, -1)}{cierre}</View></> : <View wrap={false}>{bloqueTotal}{cierre}</View>}
       {pideCobro(tipo) && !d.ocultarPago && e.cuentas?.length ? <Pago e={e} qr={x.qrSoporte} /> : null}
+      {d.informe?.some((x) => x.items.some((i) => i.trim())) ? <Informe d={d} e={e} /> : null}
       {tipo === 'cotizacion' && d.fichas ? <Fichas d={d} e={e} /> : null}
       </View>
       <Pie e={e} />

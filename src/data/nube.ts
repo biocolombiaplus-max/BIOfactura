@@ -1,7 +1,10 @@
-/** Nube: cuentas y datos en Firebase. Cada cuenta tiene su espacio privado `/espacios/{uid}`; lo exige `firestore.rules`. */
-import { initializeApp } from 'firebase/app'
-import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth'
-import { clearIndexedDbPersistence, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromCache, initializeFirestore, onSnapshot, persistentLocalCache, persistentMultipleTabManager, runTransaction, terminate, waitForPendingWrites, writeBatch, type DocumentReference } from 'firebase/firestore'
+/**
+ * Nube: cuentas y datos en Firebase. Cada cuenta tiene su espacio privado `/espacios/{uid}`; lo exige `firestore.rules`.
+ * Una persona del equipo entra al espacio de su empresa por `/accesos/{uid}` y solo recibe lo que tiene a su cargo.
+ */
+import { deleteApp, initializeApp } from 'firebase/app'
+import { browserLocalPersistence, connectAuthEmulator, createUserWithEmailAndPassword, deleteUser, inMemoryPersistence, indexedDBLocalPersistence, initializeAuth, onAuthStateChanged, sendPasswordResetEmail, signInWithEmailAndPassword, signOut } from 'firebase/auth'
+import { clearIndexedDbPersistence, collection, connectFirestoreEmulator, deleteDoc, deleteField, doc, FieldPath, getDoc, getDocFromCache, getDocs, initializeFirestore, limit, onSnapshot, persistentLocalCache, persistentMultipleTabManager, query, runTransaction, setDoc, terminate, updateDoc, waitForPendingWrites, where, writeBatch, type DocumentReference, type Query } from 'firebase/firestore'
 import type { Documento, Empresa } from '../domain/types'
 import { siguienteNumero } from '../domain/documentos'
 import { ponerImagenes, refsDe, sacarImagenes } from './archivos'
@@ -15,7 +18,9 @@ const fs = initializeFirestore(app, { ignoreUndefinedProperties: true, localCach
 if (import.meta.env.VITE_NUBE_EMULADOR) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true }); connectFirestoreEmulator(fs, '127.0.0.1', 8080) }
 
 let uid = ''
-const ref = (t: Tabla | 'archivos', id: string) => doc(fs, 'espacios', uid, t, id)
+/** Espacio donde se trabaja: el propio o, para una persona del equipo, el de su empresa. */
+let espacio = '', persona = ''
+const ref = (t: Tabla | 'archivos' | 'series' | 'vitrina', id: string) => doc(fs, 'espacios', espacio, t, id)
 const codigo = (e: unknown) => String((e as { code?: string })?.code ?? '')
 const espera = <T>(ms: number, v: T) => new Promise<T>((ok) => setTimeout(() => ok(v), ms))
 
@@ -64,41 +69,108 @@ function traer(r: string) {
 }
 
 // Lectura en vivo
-const COLECCIONES: Tabla[] = ['empresas', 'terceros', 'productos', 'documentos']
+const BASICAS: Tabla[] = ['empresas', 'terceros', 'productos', 'documentos'], EQUIPO: Tabla[] = ['personas', 'apps', 'clientesApp', 'pagos', 'actividades']
 export interface Oyente {
-  usuario: (correo: string | null) => void
+  usuario: (correo: string | null, persona?: string) => void
   cambios: (t: Tabla, ponen: Tablas[Tabla][], quitan: string[]) => void
   listo: () => void
   pendiente: (si: boolean) => void
   error: (m: string) => void
+  /** Las reglas publicadas en Firebase son anteriores al módulo de equipo. */
+  reglasViejas: () => void
+  sinAcceso: () => void
 }
 let parar: (() => void)[] = []
+/** Quien tiene empresa propia es dueño, aunque alguien le haya creado un acceso. */
+async function buscarAcceso() {
+  if (localStorage.getItem('rol:' + uid) === 'dueno') return undefined
+  const q = doc(fs, 'accesos', uid)
+  const [propias, a] = await Promise.all([getDocs(query(collection(fs, 'espacios', uid, 'empresas'), limit(1))).catch(() => undefined), getDoc(q).catch(() => getDocFromCache(q)).catch(() => undefined)])
+  if (propias?.size) { localStorage.setItem('rol:' + uid, 'dueno'); return undefined }
+  return a?.data() as { espacio: string; persona: string; activo: boolean } | undefined
+}
 export function iniciar(o: Oyente) {
   let habia = false
-  onAuthStateChanged(auth, (u) => {
+  onAuthStateChanged(auth, async (u) => {
     if (habia && u?.uid !== uid) return location.reload() // Se cerró o cambió la sesión, quizá en otra pestaña.
     if (!u) return o.usuario(null)
     if (habia) return
-    habia = true; uid = u.uid; o.usuario(u.email)
-    const listas = new Set<Tabla>(), pend = new Set<Tabla>(), version = new Map<string, number>()
-    parar = COLECCIONES.map((t) => onSnapshot(collection(fs, 'espacios', uid, t), { includeMetadataChanges: true }, async (s) => {
-      if (s.metadata.hasPendingWrites) pend.add(t); else pend.delete(t)
-      o.pendiente(pend.size > 0)
-      const quitan: string[] = [], ponen: [string, number, Tablas[Tabla]][] = []
-      s.docChanges().forEach((c) => {
-        const k = t + c.doc.id, v = (version.get(k) ?? 0) + 1; version.set(k, v)
-        if (c.type === 'removed') quitan.push(c.doc.id); else ponen.push([k, v, c.doc.data() as Tablas[Tabla]])
+    habia = true; uid = espacio = u.uid
+    const acceso = await buscarAcceso()
+    if (acceso && !acceso.activo) { o.usuario(u.email); return o.sinAcceso() }
+    if (acceso) { espacio = acceso.espacio; persona = acceso.persona }
+    o.usuario(u.email, persona || undefined)
+    const listas = new Set<string>(), pend = new Set<string>(), version = new Map<string, number>()
+    const en = (t: string) => collection(fs, 'espacios', espacio, t)
+    const fuentes: [string, Query][] = persona
+      ? [['vitrina', en('vitrina')], ['apps', en('apps')], ...['terceros', 'documentos', 'clientesApp', 'pagos', 'actividades'].map((t): [string, Query] => [t, query(en(t), where('encargado', '==', persona))])]
+      : [...BASICAS, ...EQUIPO].map((t): [string, Query] => [t, en(t)])
+    const total = fuentes.length + (persona ? 1 : 0)
+    const lista = (t: string) => { listas.add(t); if (listas.size === total) o.listo() }
+    const recibir = async (t: string, cambios: { id: string; quita: boolean; dato: object }[]) => {
+      const quitan: string[] = [], ponen: [string, number, object][] = []
+      cambios.forEach((c) => {
+        const k = t + c.id, v = (version.get(k) ?? 0) + 1; version.set(k, v)
+        if (c.quita) quitan.push(c.id); else ponen.push([k, v, c.dato])
       })
       const faltan = refsDe(ponen.map((p) => p[2])).filter((r) => !porRef.has(r))
       if (faltan.length && (await Promise.allSettled(faltan.map(traer))).some((r) => r.status === 'rejected')) o.error('Algunas fotos no se pudieron cargar. Revisa la conexión y recarga la página.')
       // Mientras bajaban las fotos pudo llegar una versión más nueva: esa manda.
       const vigentes = ponen.filter(([k, v]) => version.get(k) === v).map((p) => ponerImagenes(p[2], (r) => porRef.get(r)))
-      if (vigentes.length || quitan.length) o.cambios(t, vigentes, quitan)
+      if (t !== 'vitrina') { if (vigentes.length || quitan.length) o.cambios(t as Tabla, vigentes as Tablas[Tabla][], quitan); return }
+      // La vitrina trae la empresa (e-…) y el catálogo (p-…) sin los datos reservados.
+      const v = vigentes as { clase: string; dato: Tablas[Tabla] }[]
+      for (const [c, tabla] of [['e', 'empresas'], ['p', 'productos']] as const) {
+        const l = v.filter((x) => x.clase === c).map((x) => x.dato), q = quitan.filter((x) => x.startsWith(c + '-')).map((x) => x.slice(2))
+        if (l.length || q.length) o.cambios(tabla, l, q)
+      }
+    }
+    const fallo = (t: string) => (e: unknown) => {
+      const negado = codigo(e) === 'permission-denied'
+      if (persona) return negado ? o.sinAcceso() : o.error(explicar(e))
+      if (negado && EQUIPO.includes(t as Tabla)) { o.reglasViejas(); return lista(t) }
+      o.error(negado ? 'La nube no permitió leer tus datos. Falta publicar las reglas de seguridad en Firebase.' : explicar(e))
+    }
+    parar = fuentes.map(([t, q]) => onSnapshot(q, { includeMetadataChanges: true }, async (s) => {
+      if (s.metadata.hasPendingWrites) pend.add(t); else pend.delete(t)
+      o.pendiente(pend.size > 0)
+      if (!persona && t === 'empresas' && !s.empty) localStorage.setItem('rol:' + uid, 'dueno')
+      await recibir(t, s.docChanges().map((c) => ({ id: c.doc.id, quita: c.type === 'removed', dato: c.doc.data() })))
       // Vacío y sin haber hablado con el servidor no significa "cuenta nueva".
-      if (t !== 'empresas' || !s.empty || !s.metadata.fromCache) listas.add(t)
-      if (listas.size === COLECCIONES.length) o.listo()
-    }, (e) => o.error(codigo(e) === 'permission-denied' ? 'La nube no permitió leer tus datos. Falta publicar las reglas de seguridad en Firebase.' : explicar(e))))
+      if (!['empresas', 'vitrina'].includes(t) || !s.empty || !s.metadata.fromCache) lista(t)
+    }, fallo(t)))
+    if (persona) parar.push(onSnapshot(ref('personas', persona), async (s) => { if (s.exists()) await recibir('personas', [{ id: s.id, quita: false, dato: s.data() }]); lista('personas') }, fallo('personas')))
   })
+}
+
+// Equipo
+/** Crea la cuenta de la persona sin cerrar la sesión del dueño, y le da acceso a su módulo. */
+export async function crearAcceso(personaId: string, correo: string, clave: string): Promise<string> {
+  const otra = initializeApp(configNube!, 'alta-' + Date.now()), a = initializeAuth(otra, { persistence: inMemoryPersistence })
+  if (import.meta.env.VITE_NUBE_EMULADOR) connectAuthEmulator(a, 'http://127.0.0.1:9099', { disableWarnings: true })
+  try {
+    const { user } = await claro(createUserWithEmailAndPassword(a, correo.trim(), clave))
+    try { await setDoc(doc(fs, 'accesos', user.uid), { espacio: uid, persona: personaId, activo: true, correo: correo.trim(), creado: new Date().toISOString() }) }
+    catch (e) { await deleteUser(user).catch(() => {}); throw new Error(codigo(e) === 'permission-denied' ? 'Falta publicar las reglas nuevas en Firebase. La cuenta no se creó.' : explicar(e)) }
+    return user.uid
+  } finally { await deleteApp(otra).catch(() => {}) }
+}
+export const cambiarAcceso = (uidPersona: string, activo: boolean) => claro(updateDoc(doc(fs, 'accesos', uidPersona), { activo }))
+
+const estable = (x: unknown): string => JSON.stringify(x, (_, v) => (v && typeof v === 'object' && !Array.isArray(v) ? Object.fromEntries(Object.entries(v).filter(([, y]) => y !== undefined).sort(([a], [b]) => (a < b ? -1 : 1))) : v))
+let publicada: Map<string, string> | undefined
+/** Mantiene al día la copia que ve el equipo: escribe solo lo que cambió y retira lo que ya no está. */
+export async function publicarVitrina(items: { id: string; clase: 'e' | 'p'; dato: object }[]) {
+  if (persona || !navigator.onLine) return
+  publicada ??= new Map((await claro(getDocs(collection(fs, 'espacios', espacio, 'vitrina')))).docs.map((d) => [d.id, estable(d.data())]))
+  const vivos = new Set(items.map((x) => x.id))
+  for (const x of items) {
+    const { y, subidas, olvidar } = preparar(x), t = estable(y)
+    if (publicada.get(x.id) === t) continue
+    const b = writeBatch(fs); subidas.forEach((s) => b.set(s.ref, { d: s.d })); b.set(ref('vitrina', x.id), y)
+    try { await b.commit(); publicada.set(x.id, t) } catch (e) { olvidar(); throw new Error(explicar(e)) }
+  }
+  for (const id of [...publicada.keys()].filter((k) => !vivos.has(k))) { await claro(deleteDoc(ref('vitrina', id))); publicada.delete(id) }
 }
 
 // Escritura
@@ -134,6 +206,26 @@ export async function emitir(d: Documento, armar: (e: Pick<Empresa, 'numeracion'
       p.subidas.forEach((s) => tx.set(s.ref, { d: s.d }))
       tx.set(ref('documentos', d.id), p.y)
       if (numerado) tx.update(ref('empresas', d.empresaId), new FieldPath('numeracion', d.tipo), numerado.empresa.numeracion[d.tipo], 'actualizado', listo.actualizado)
+      return listo
+    })
+  } catch (e) { olvidar(); throw new Error(explicar(e)) }
+}
+
+/** Numera con el consecutivo propio de una persona del equipo. */
+export async function emitirSerie(d: Documento, dePersona: string, armar: (n: number) => Documento): Promise<Documento> {
+  if (!navigator.onLine) throw new Error('Necesitas internet para terminar y numerar. El borrador queda guardado.')
+  await Promise.race([waitForPendingWrites(fs), espera(6000, undefined)])
+  let olvidar = () => {}
+  try {
+    return await runTransaction(fs, async (tx) => {
+      olvidar()
+      const s = await tx.get(ref('series', dePersona)), previo = await tx.get(ref('documentos', d.id))
+      if (previo.exists() && previo.data().numero && previo.data().numero !== d.numero) throw new Error('Este documento ya se numeró en otro equipo. Vuelve a abrirlo.')
+      const n = Number(s.data()?.[d.tipo] ?? 0) + 1, listo = armar(n), p = preparar(listo)
+      olvidar = p.olvidar
+      p.subidas.forEach((x) => tx.set(x.ref, { d: x.d }))
+      tx.set(ref('documentos', d.id), p.y)
+      if (!d.numero) tx.set(ref('series', dePersona), { [d.tipo]: n }, { merge: true })
       return listo
     })
   } catch (e) { olvidar(); throw new Error(explicar(e)) }

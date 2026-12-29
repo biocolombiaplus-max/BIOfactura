@@ -5,12 +5,14 @@ import { r2, saldo, totales, totalLinea, usaValor, valorDoc } from '../domain/ca
 import { bloqueado, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nombreDoc, nuevoDocumento, pagoTexto, pideCobro, sinTercero } from '../domain/documentos'
 import { admiteEntrega, camposEntrega, entregaInicial, filasEntrega, ladoEntrega } from '../domain/entrega'
 import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
-import { idTexto, nombreVisible, pesos } from '../domain/formato'
+import { periodos } from '../domain/equipo'
+import { fechaLarga, hoy, idTexto, nombreVisible, pesos } from '../domain/formato'
 import { conLineas, conTabla, legalDesde, plantilla, PLANTILLAS, pendientes, preciosOcultos, valorNumero, valorSumaProductos, variables } from '../domain/plantillas'
 import { borrar, emitir, guardar, useDatos } from '../data/store'
 import { generarPdf, nombreArchivo } from '../pdf/generar'
 import { aIva, detalleDe, EstadoEquipo, FichaProducto, FichaTercero, IVAS, productoNuevo, terceroNuevo } from './fichas'
 import { Area, aviso, Boton, Buscador, Campo, descargar, Elegir, Foto, ir, Modal, Numero, Petalo, Texto } from './kit'
+import { terceroDePersona } from '../data/equipo'
 import { Vista } from './Vista'
 
 /** Documentos recién creados que aún no tienen contenido: no ensucian la base hasta el primer cambio. */
@@ -26,8 +28,8 @@ export function Editor({ id }: { id: string }) {
 
 type Poner = (p: Partial<Documento> | ((d: Documento) => Partial<Documento>)) => void
 function Hoja({ inicial }: { inicial: Documento }) {
-  const { empresa: actual, terceros, documentos, productos } = useDatos()
-  const [d, setD] = useState<Documento>(() => (['orden_compra', 'legal'].includes(inicial.tipo) && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' ? 'form' : 'pdf')
+  const { empresa: actual, terceros, documentos, productos, yo, personas } = useDatos(), dueno = !yo
+  const [d, setD] = useState<Documento>(() => (['orden_compra', 'legal'].includes(inicial.tipo) && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' || (dueno && inicial.encargado && !inicial.firmado && inicial.estado === 'emitido' && (inicial.emisor || inicial.tipo === 'legal')) ? 'form' : 'pdf')
   const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'borrar' | 'anular' | 'emitir'>(), [ocupado, setOcupado] = useState(false)
   const pend = useRef<Documento>(undefined)
   const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
@@ -36,10 +38,11 @@ function Hoja({ inicial }: { inicial: Documento }) {
   useEffect(() => { addEventListener('pagehide', persistir); return () => { removeEventListener('pagehide', persistir); persistir() } }, [])
 
   const fijo = d.estado !== 'borrador' && !editando
-  const base = (fijo ? d.empresaSnap : undefined) ?? actual!
+  // La cuenta de cobro del equipo sale a nombre de la persona: nunca toma datos de la empresa.
+  const base = (fijo || d.emisor ? d.empresaSnap : undefined) ?? actual!
   // Los documentos emitidos antes de registrar las cuentas o la firma muestran las actuales.
-  const e = useMemo(() => ({ ...base, ...(base.cuentas?.length ? {} : { cuentas: actual!.cuentas, notaPago: actual!.notaPago }), ...(base.firma ? {} : { firma: actual!.firma }) }), [base, actual])
-  const t = (fijo ? d.terceroSnap : undefined) ?? terceros.find((x) => x.id === d.terceroId)
+  const e = useMemo(() => (d.emisor ? base : { ...base, ...(base.cuentas?.length ? {} : { cuentas: actual!.cuentas, notaPago: actual!.notaPago }), ...(base.firma || d.encargado ? {} : { firma: actual!.firma }) }), [base, actual, d.emisor, d.encargado])
+  const t = (fijo || d.emisor ? d.terceroSnap : undefined) ?? terceros.find((x) => x.id === d.terceroId)
   const origen = documentos.find((x) => x.id === d.origenId)
   // En un borrador, los ítems sin foto propia toman la que tenga hoy el catálogo.
   const vista = useMemo<Documento>(() => (fijo ? d : { ...d, lineas: d.lineas.map((l) => ({ ...l, imagen: l.imagen ?? productos.find((p) => p.id === l.productoId)?.imagen })) }), [d, fijo, productos])
@@ -49,6 +52,9 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const errores = () => {
     if (esElectronico(d)) return validarFiscal(d, actual!, t)
     const m: string[] = []
+    // Una cuenta de comisiones se cierra cuando termina el periodo: así no se queda ninguna por fuera.
+    const per = yo && d.emisor ? periodos(yo, hoy()).find((x) => x.desde === d.periodo) : undefined
+    if (per && !per.inicial && per.hasta >= hoy()) m.push(`Este periodo termina el ${fechaLarga(per.hasta)}. Tu borrador queda guardado; desde el día siguiente lo actualizas y lo terminas.`)
     if (!t && d.tipo !== 'orden_compra') m.push(meta?.tercero === 'proveedor' ? 'Elige el proveedor: escribe su nombre para buscarlo o crearlo.' : 'Elige el cliente o la otra parte: escribe su nombre para buscarlo o crearlo.')
     if (usaValor(d) ? !(d.valor && d.valor > 0) : d.tipo !== 'legal' && !d.lineas.length) m.push(usaValor(d) ? 'Escribe el valor.' : 'Agrega al menos un ítem.')
     if (d.lineas.some((l) => !l.nombre.trim() || !(l.cantidad > 0))) m.push('Cada ítem necesita nombre y cantidad.')
@@ -85,6 +91,14 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const xml = async () => { if (t) descargar(new Blob([await generarXml(d, e, t, origen)], { type: 'application/xml' }), nombreArchivo(d, t).replace(/pdf$/, 'xml')) }
   const pendiente = d.tipo === 'factura' ? saldo(d, documentos) : 0
   const pasarA = (tipo: TipoComercial) => abrirNuevo(convertir(d, tipo, actual!, tipo === 'recibo' ? pendiente : r2(valorDoc(d))))
+  // El dueño firma o paga lo que preparó su equipo; desde ese momento la persona ya no lo puede cambiar.
+  const autor = dueno ? personas.find((p) => p.id === d.encargado) : undefined
+  const firmar = () => { setD(guardar('documentos', { ...d, firmado: true, empresaSnap: { ...(d.empresaSnap ?? actual!), firma: actual!.firma } })); aviso(`Firmado. ${autor?.nombre.split(' ')[0]} ya lo puede descargar.`) }
+  const pagar = () => {
+    const p = autor!, terceroId = terceroDePersona(p)
+    guardar('documentos', { ...d, firmado: true }); guardar('personas', { ...p, terceroId, pagados: [...new Set([...(p.pagados ?? []), d.periodo!])] })
+    abrirNuevo({ ...nuevoDocumento(actual!, 'egreso'), terceroId, valor: r2(valorDoc(d)), asunto: `Pago de cuenta de cobro ${d.numero}` })
+  }
   const derivados = documentos.filter((x) => x.origenId === d.id)
 
   return <div className={'editor ver-' + panel}>
@@ -100,17 +114,20 @@ function Hoja({ inicial }: { inicial: Documento }) {
           <Boton v="normal" onClick={whatsapp}><MessageCircle size={17} />WhatsApp</Boton><Boton onClick={correo}><Mail size={17} />Correo</Boton><Boton onClick={compartir}><Share2 size={17} />Compartir</Boton>
           {pideCobro(d.tipo) && e.cuentas?.length ? <Boton onClick={() => navigator.clipboard.writeText(pagoTexto(e)).then(() => aviso('Datos de pago copiados. Pégalos en el chat.'), () => aviso('No se pudo copiar.', true))}><Copy size={17} />Copiar datos de pago</Boton> : null}
         </div>
+        {autor && d.estado !== 'anulado' ? <div className="bloque firma-dueno"><p>{d.emisor ? 'Cuenta de cobro de' : 'Preparado por'} <b>{autor.nombre}</b>.</p>
+          {d.emisor ? d.firmado ? <p className="tenue">Ya registraste este pago.</p> : <Boton v="primario" onClick={pagar}>Aprobar y registrar el pago</Boton> : d.tipo !== 'legal' ? null : d.firmado ? <p className="tenue">Ya lo firmaste. No se puede cambiar.</p> : actual!.firma ? <Boton v="primario" onClick={firmar}>Firmar y devolver</Boton> : <p className="tenue">Sube tu firma en Mi empresa para firmarlo desde aquí.</p>}</div> : null}
+        {yo && d.tipo === 'legal' && d.estado !== 'anulado' ? <p className={d.firmado ? 'tenue' : 'alerta'}>{d.firmado ? 'Firmado por la empresa. Ya lo puedes enviar.' : 'Pendiente de la firma de la empresa. Aparece aquí cuando esté firmado.'}</p> : null}
         {d.tipo === 'factura' && d.estado === 'emitido' ? <p className="saldo"><span>Saldo por cobrar</span><b>{pesos(pendiente)}</b></p> : null}
         {d.tipo === 'cotizacion' && d.estado !== 'anulado' ? <Campo label="Respuesta del cliente"><Elegir valor={d.estado} alCambiar={(v) => setD(guardar('documentos', { ...d, estado: v as Documento['estado'] }))} opciones={[['emitido', 'Esperando respuesta'], ['aceptado', 'Aceptada'], ['rechazado', 'Rechazada']]} /></Campo> : null}
-        {d.estado !== 'anulado' && CONVERSIONES[d.tipo] ? <><h2>Crear a partir de {meta?.femenino === false ? 'este' : 'esta'}</h2><div className="lista-acc">
+        {dueno && d.estado !== 'anulado' && CONVERSIONES[d.tipo] ? <><h2>Crear a partir de {meta?.femenino === false ? 'este' : 'esta'}</h2><div className="lista-acc">
           {CONVERSIONES[d.tipo]!.filter((x) => x !== 'recibo' || pendiente > 0).map((x) => <button key={x} onClick={() => pasarA(x)}><Petalo color={META[x].color} alto={20} />{META[x].nombre}</button>)}</div></> : null}
-        {['cotizacion', 'factura', 'remision'].includes(d.tipo) && d.estado !== 'anulado' ? <><h2>Contrato, acta o garantía</h2><Buscador etiqueta="Plantilla" placeholder="Buscar plantilla" opciones={PLANTILLAS.map((p) => ({ id: p.id, titulo: p.nombre, sub: p.ayuda }))} alElegir={(pid) => abrirNuevo(legalDesde(plantilla(pid)!, nuevoDocumento(actual!, 'legal'), d, t))} /></> : null}
+        {dueno && ['cotizacion', 'factura', 'remision'].includes(d.tipo) && d.estado !== 'anulado' ? <><h2>Contrato, acta o garantía</h2><Buscador etiqueta="Plantilla" placeholder="Buscar plantilla" opciones={PLANTILLAS.map((p) => ({ id: p.id, titulo: p.nombre, sub: p.ayuda }))} alElegir={(pid) => abrirNuevo(legalDesde(plantilla(pid)!, nuevoDocumento(actual!, 'legal'), d, t))} /></> : null}
         {derivados.length ? <><h2>Documentos relacionados</h2><div className="lista-acc">{derivados.map((x) => <button key={x.id} onClick={() => ir('documento/' + x.id)}><Petalo color={colorDoc(x.tipo)} alto={20} />{nombreDoc(x)} {x.numero ?? '(borrador)'}</button>)}</div></> : null}
         <h2>Más</h2><div className="lista-acc">
-          {!bloqueado(d) && d.estado !== 'anulado' ? <button onClick={() => { setEditando(true); setPanel('form') }}><Pencil size={17} />Editar</button> : null}
-          <button onClick={() => { const n = nuevoDocumento(actual!, d.tipo); abrirNuevo({ ...d, id: n.id, creado: n.creado, actualizado: '', fecha: n.fecha, vence: n.vence, estado: 'borrador', numero: undefined, consecutivo: undefined, hora: undefined, terceroSnap: undefined, empresaSnap: undefined, lineas: d.lineas.map((l) => ({ ...l, id: crypto.randomUUID() })) }) }}><Copy size={17} />Duplicar</button>
+          {!bloqueado(d) && !d.firmado && d.estado !== 'anulado' ? <button onClick={() => { setEditando(true); setPanel('form') }}><Pencil size={17} />Editar</button> : null}
+          {d.emisor ? null : <button onClick={() => { const n = nuevoDocumento(actual!, d.tipo); abrirNuevo({ ...d, encargado: undefined, elaboradoPor: undefined, firmado: undefined, id: n.id, creado: n.creado, actualizado: '', fecha: n.fecha, vence: n.vence, estado: 'borrador', numero: undefined, consecutivo: undefined, hora: undefined, terceroSnap: undefined, empresaSnap: undefined, lineas: d.lineas.map((l) => ({ ...l, id: crypto.randomUUID() })) }) }}><Copy size={17} />Duplicar</button>}
           {esElectronico(d) ? <button onClick={xml}><FileCode2 size={17} />XML para DIAN (sin firmar)</button> : null}
-          {!bloqueado(d) && d.estado !== 'anulado' ? <button className="rojo" onClick={() => setConfirmar('anular')}><Ban size={17} />Anular</button> : null}
+          {!bloqueado(d) && !(yo && d.firmado) && d.estado !== 'anulado' ? <button className="rojo" onClick={() => setConfirmar('anular')}><Ban size={17} />Anular</button> : null}
         </div>
         {bloqueado(d) ? <p className="tenue">Las facturas y notas emitidas no se editan. Si hay un error, corrígelo con una nota crédito o débito.</p> : null}
       </div>
@@ -129,7 +146,9 @@ function Hoja({ inicial }: { inicial: Documento }) {
 export const Estado = ({ d, documentos }: { d: Documento; documentos?: Documento[] }) => {
   const fem = d.tipo !== 'legal' && META[d.tipo].femenino
   let [k, x]: [string, string] = { borrador: ['gris', 'Borrador'], emitido: ['azul', d.tipo === 'cotizacion' ? 'Por responder' : fem ? 'Emitida' : 'Emitido'], aceptado: ['verde', 'Aceptada'], rechazado: ['rojo', 'Rechazada'], anulado: ['rojo', fem ? 'Anulada' : 'Anulado'] }[d.estado] as [string, string]
-  if (documentos && d.tipo === 'factura' && d.estado === 'emitido') { const s = saldo(d, documentos), hoy = new Date().toLocaleDateString('sv'); [k, x] = s <= 0 ? ['verde', 'Pagada'] : d.vence && d.vence < hoy ? ['rojo', 'Vencida'] : ['ambar', 'Por cobrar'] }
+  if (documentos && d.tipo === 'factura' && d.estado === 'emitido') { const s = saldo(d, documentos); [k, x] = s <= 0 ? ['verde', 'Pagada'] : d.vence && d.vence < hoy() ? ['rojo', 'Vencida'] : ['ambar', 'Por cobrar'] }
+  if (d.emisor && d.estado === 'emitido') [k, x] = d.firmado ? ['verde', 'Pagada'] : ['ambar', 'Por pagar']
+  if (d.tipo === 'legal' && d.encargado && d.estado === 'emitido') [k, x] = d.firmado ? ['verde', 'Firmado'] : ['ambar', 'Por firmar']
   return <span className={'estado e-' + k}>{x}</span>
 }
 
@@ -143,11 +162,13 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
   const faltan = legal ? pendientes(d.cuerpo ?? '', variables(d, e, t)) : []
   const RET: [Retencion['tipo'], string][] = [['fuente', 'Retefuente %'], ['iva', 'ReteIVA %'], ['ica', 'ReteICA por mil']]
   return <div className="form">
-    <section><h2>{d.tipo === 'orden_compra' ? 'Proveedor (opcional)' : rol === 'proveedor' ? 'Proveedor' : legal ? 'Otra parte' : 'Cliente'}</h2>
+    {d.emisor ? <section><h2>Informe de actividades</h2><p className="tenue">Se armó con lo que registraste en la app. Puedes ajustar el texto, un renglón por actividad.</p>
+      {(d.informe ?? []).map((s, i) => <Campo key={s.titulo} label={s.titulo}><Area valor={s.items.join('\n')} alCambiar={(v) => set((x) => ({ informe: x.informe!.map((y, k) => (k === i ? { ...y, items: v.split('\n') } : y)) }))} /></Campo>)}</section>
+    : <section><h2>{d.tipo === 'orden_compra' ? 'Proveedor (opcional)' : rol === 'proveedor' ? 'Proveedor' : legal ? 'Otra parte' : 'Cliente'}</h2>
       <Buscador etiqueta="Contacto" placeholder="Buscar o crear" valor={t?.nombre} opciones={opciones} alElegir={(id) => set({ terceroId: id })} crear={(q) => abrirFicha(terceroNuevo(e.id, rol ?? 'cliente', q))} />
       {t ? <p className="tenue">{[idTexto(t) || 'Sin identificación', t.correo, t.telefono].filter(Boolean).join(' · ')} <button type="button" className="enlace" onClick={() => abrirFicha(t)}>Completar datos</button>{d.tipo === 'orden_compra' ? <> <button type="button" className="enlace" onClick={() => set({ terceroId: undefined })}>Quitar</button></> : null}</p> : d.tipo === 'orden_compra' ? <p className="tenue">Sin proveedor, ese dato no aparece en el documento.</p> : null}
       {d.tipo === 'orden_compra' && t ? <Interruptor texto="Ocultar el proveedor en el PDF" valor={d.ocultarTercero} set={(ocultarTercero) => set({ ocultarTercero })} /> : null}
-    </section>
+    </section>}
     {nota || d.tipo === 'recibo' ? <section><Campo label={nota ? 'Factura que corrige' : 'Factura que paga (opcional)'}><Elegir valor={d.origenId} alCambiar={(id) => {
       const f = facturas.find((x) => x.id === id)
       set({ origenId: id || undefined, ...(f ? { terceroId: f.terceroId, ...(nota ? { lineas: f.lineas.map((l) => ({ ...l, id: crypto.randomUUID() })), retenciones: f.retenciones } : { valor: saldo(f, documentos), asunto: `Pago de factura ${f.numero}` }) } : {}) })
@@ -165,7 +186,7 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
     {!valor && !legal ? <section><Campo label="Condiciones"><Area valor={d.condiciones} alCambiar={(condiciones) => set({ condiciones })} /></Campo></section> : null}
     {admiteEntrega(d) ? <CondicionesEntrega d={d} set={set} t={t} /> : null}
     {!legal ? <section><Campo label="Observaciones"><Area valor={d.notas} alCambiar={(notas) => set({ notas })} filas={2} /></Campo></section> : null}
-    {empresa!.firma && p?.firmas !== 'tercero' ? <section><Interruptor texto="Incluir mi firma" valor={!d.sinFirma} set={(v) => set({ sinFirma: !v })} /></section> : null}
+    {(empresa!.firma || d.empresaSnap?.firma) && p?.firmas !== 'tercero' ? <section><Interruptor texto="Incluir mi firma" valor={!d.sinFirma} set={(v) => set({ sinFirma: !v })} /></section> : null}
     {!valor ? <details open={d.tipo === 'cotizacion'}><summary>{legal ? 'Editar el texto completo' : 'Más opciones'}</summary><div>
       {legal ? <><Campo label="Título"><Texto valor={d.titulo} alCambiar={(titulo) => set({ titulo })} /></Campo><Campo label="Texto" ayuda="“## ” inicia una cláusula y “- ” una viñeta. Lo que está entre {{llaves}} se reemplaza por los datos."><Area filas={22} valor={d.cuerpo} alCambiar={(cuerpo) => set({ cuerpo })} /></Campo></> : null}
       {d.tipo === 'cotizacion' ? <Interruptor texto="Portada premium" valor={d.portada} set={(portada) => set({ portada })} /> : null}
@@ -178,7 +199,7 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
   </div>
 }
 function CondicionesEntrega({ d, set, t }: { d: Documento; set: Poner; t?: Tercero }) {
-  const { empresa } = useDatos(), e = empresa!, lado = ladoEntrega(d), hay = filasEntrega(d).length > 0, [abierta, setAbierta] = useState(hay)
+  const { empresa, yo } = useDatos(), e = empresa!, lado = ladoEntrega(d), hay = filasEntrega(d).length > 0, [abierta, setAbierta] = useState(hay)
   const guardarBase = () => {
     // El lugar cambia con cada cliente; las demás condiciones se repiten.
     const { lugar: _, ...base } = d.entrega ?? {}
@@ -188,14 +209,14 @@ function CondicionesEntrega({ d, set, t }: { d: Documento; set: Poner; t?: Terce
     {!abierta && !hay ? <div className="grupo-bot"><Boton onClick={() => { set({ entrega: entregaInicial(d, e, t) }); setAbierta(true) }}><Plus size={17} />Agregar condiciones</Boton></div> : <>
       <p className="tenue">Ajusta el texto a lo que acordaste. Lo que dejes vacío no sale en el documento.</p>
       <div className="rejilla">{camposEntrega(d).map((c) => <Campo key={c.k} label={c.label} ancho={c.largo}>{c.largo ? <Area valor={d.entrega?.[c.k]} alCambiar={(v) => set((x) => ({ entrega: { ...x.entrega, [c.k]: v } }))} filas={2} /> : <Texto valor={d.entrega?.[c.k]} alCambiar={(v) => set((x) => ({ entrega: { ...x.entrega, [c.k]: v } }))} placeholder={c.k === 'plazo' ? '30 días calendario desde el anticipo' : 'Dirección y ciudad'} />}</Campo>)}</div>
-      <div className="grupo-bot">{hay ? <Boton onClick={guardarBase}>Usar siempre estas condiciones</Boton> : null}<Boton v="peligro" onClick={() => { set({ entrega: {} }); setAbierta(false) }}>Quitar</Boton></div></>}
+      <div className="grupo-bot">{hay && !yo ? <Boton onClick={guardarBase}>Usar siempre estas condiciones</Boton> : null}<Boton v="peligro" onClick={() => { set({ entrega: {} }); setAbierta(false) }}>Quitar</Boton></div></>}
   </section>
 }
 
 const Interruptor = ({ texto, valor, set }: { texto: string; valor?: boolean; set: (b: boolean) => void }) => <label className="check"><input type="checkbox" checked={!!valor} onChange={(x) => set(x.target.checked)} />{texto}</label>
 
 function Lineas({ d, set }: { d: Documento; set: Poner }) {
-  const { empresa, productos } = useDatos(), e = empresa!, [ficha, setFicha] = useState<Producto>()
+  const { empresa, productos, yo } = useDatos(), e = empresa!, [ficha, setFicha] = useState<Producto>()
   const compra = d.tipo === 'orden_compra', sinIva = e.responsableIva === 'no' && !compra, legal = d.tipo === 'legal', sinPrecio = d.tipo === 'remision' || (legal && preciosOcultos(d) && d.plantilla !== 'comodato')
   const agregar = (p: Producto) => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), productoId: p.id, codigo: p.codigo, nombre: p.nombre, detalle: detalleDe(p), unidad: p.unidad, cantidad: 1, precio: compra ? p.costo ?? 0 : p.precio, descuento: 0, iva: sinIva ? 'EXC' : p.iva, imagen: p.imagen, condicion: p.condicion, condicionNota: p.condicionNota }] })
   const cambiar = (id: string, x: Partial<Linea>) => set((d) => ({ lineas: d.lineas.map((l) => (l.id === id ? { ...l, ...x } : l)) }))
@@ -210,10 +231,10 @@ function Lineas({ d, set }: { d: Documento; set: Poner }) {
           <Campo label="Dto. %"><Numero valor={l.descuento} alCambiar={(x) => cambiar(l.id, { descuento: Math.min(x, 100) })} /></Campo>
           {!sinIva || l.iva !== 'EXC' ? <Campo label="IVA"><Elegir valor={String(l.iva)} alCambiar={(v) => cambiar(l.id, { iva: aIva(v) })} opciones={IVAS} /></Campo> : null}</> : null}
       </div>
-      <EstadoEquipo x={l} set={(c) => cambiar(l.id, c)} />
+      {l.unidad !== 'Servicio' ? <EstadoEquipo x={l} set={(c) => cambiar(l.id, c)} /> : null}
       <details><summary>Descripción{!sinPrecio ? <b>{pesos(totalLinea(l).base)}</b> : null}</summary><Area valor={l.detalle} alCambiar={(detalle) => cambiar(l.id, { detalle })} /></details>
     </article>)}
-    <Buscador etiqueta="Agregar producto o servicio" placeholder="+ Agregar producto o servicio" opciones={productos.map((p) => ({ id: p.id, titulo: p.nombre, img: p.imagen, sub: pesos(compra ? p.costo ?? 0 : p.precio), busca: p.codigo + ' ' + p.categoria }))} alElegir={(id) => agregar(productos.find((p) => p.id === id)!)} crear={(q) => setFicha(productoNuevo(e.id, q))} />
+    <Buscador etiqueta="Agregar producto o servicio" placeholder="+ Agregar producto o servicio" opciones={productos.map((p) => ({ id: p.id, titulo: p.nombre, img: p.imagen, sub: pesos(compra ? p.costo ?? 0 : p.precio), busca: p.codigo + ' ' + p.categoria }))} alElegir={(id) => agregar(productos.find((p) => p.id === id)!)} crear={yo ? undefined : (q) => setFicha(productoNuevo(e.id, q))} />
     <button type="button" className="enlace" onClick={() => set({ lineas: [...d.lineas, { id: crypto.randomUUID(), nombre: '', unidad: 'Unidad', cantidad: 1, precio: 0, descuento: 0, iva: sinIva ? 'EXC' : 19 }] })}><Plus size={15} />Escribir un ítem libre</button>
     {!sinPrecio ? <dl className="sumas"><div><dt>Subtotal</dt><dd>{pesos(T.subtotal)}</dd></div>{T.iva ? <div><dt>IVA</dt><dd>{pesos(T.iva)}</dd></div> : null}<div className="gran"><dt>Total</dt><dd>{pesos(T.total)}</dd></div>{T.retenido ? <div><dt>Neto con retenciones</dt><dd>{pesos(T.neto)}</dd></div> : null}</dl> : null}
     {legal && d.lineas.length && valorSumaProductos(d) && suma > 0 && pactado !== suma ? <p className="alerta">El valor del documento es {pesos(pactado)} y los productos suman {pesos(suma)}. <button type="button" className="enlace" onClick={() => set((x) => ({ campos: { ...x.campos, valor: String(suma) } }))}>Usar {pesos(suma)}</button></p> : null}

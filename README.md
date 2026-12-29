@@ -58,3 +58,11 @@ Prueba de las reglas (necesita Java):
 ```bash
 npx firebase-tools emulators:exec --project demo-bio "node scripts/probar-reglas.mjs"
 ```
+
+## Equipo por prestación de servicios
+
+- **Mi equipo**: datos y condiciones de cada persona, contrato OPS, usuario y clave, pagos por confirmar, contenido por aprobar, comisiones y cuentas de cobro.
+- **Módulo de la persona**: su día, calendario de redes, guiones, reuniones, clientes de apps, documentos, comisiones y cuenta de cobro con informe automático.
+- **Qué ve**: solo los registros con su `encargado`. La empresa y el catálogo le llegan por `/espacios/{uid}/vitrina`, sin costos, firma ni datos de la DIAN. Su acceso está en `/accesos/{uid}` y solo lo cambia el dueño.
+- **Comisiones** (`src/domain/equipo.ts`): se calculan sobre pagos confirmados por el dueño.
+- Al cambiar `firestore.rules` hay que publicarlas en la consola de Firebase. Se prueban con `scripts/probar-reglas.mjs`.

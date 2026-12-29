@@ -1,0 +1,117 @@
+/** Clientes de las apps: planes, fechas de pago, pagos reportados y documentos listos. */
+import { useState } from 'react'
+import { Check, MessageCircle, Plus } from 'lucide-react'
+import type { AppPropia, ClienteApp, Documento, Empresa, Linea, PagoApp } from '../domain/types'
+import { colorDoc, enlaceWhatsapp, META, nuevoDocumento, pagoTexto } from '../domain/documentos'
+import { camposApp, comision, diasPara, valorPlan } from '../domain/equipo'
+import { fechaCorta, fechaLarga, hoy, numero, pesos, sumarMes } from '../domain/formato'
+import { legalDesde, plantilla } from '../domain/plantillas'
+import { terceroDeCliente } from '../data/equipo'
+import { borrar, guardar, leer, useDatos } from '../data/store'
+import { actividadNueva, useFicha } from './Contenido'
+import { abrirNuevo } from './Editor'
+import { Area, aviso, Boton, Campo, Elegir, ir, Modal, Municipio, Numero, Petalo, Texto } from './kit'
+
+const nuevo = (e: Empresa, app?: AppPropia): ClienteApp => ({ id: crypto.randomUUID(), empresaId: e.id, creado: new Date().toISOString(), actualizado: '', appId: app?.id ?? '', planId: app?.planes[0]?.id, nombre: '', implementacion: 0, mensual: 0, estado: 'prospecto', captado: true })
+
+export function pago(c: ClienteApp, hoy: string): { t: string; k: string; dias?: number } {
+  if (c.estado !== 'activo') return { prospecto: { t: 'Interesado', k: 'gris' }, suspendido: { t: 'Suspendido', k: 'rojo' }, retirado: { t: 'Retirado', k: 'gris' } }[c.estado]
+  if (!c.corte) return { t: 'Sin fecha de pago', k: 'gris' }
+  const d = diasPara(c.corte, hoy)
+  return d < 0 ? { t: `Venció hace ${-d} ${d === -1 ? 'día' : 'días'}`, k: 'rojo', dias: d } : d === 0 ? { t: 'Paga hoy', k: 'ambar', dias: d } : d <= 5 ? { t: `Paga en ${d} ${d === 1 ? 'día' : 'días'}`, k: 'ambar', dias: d } : { t: `Al día, paga el ${fechaCorta(c.corte)}`, k: 'verde', dias: d }
+}
+
+export type DocApp = 'cotizacion' | 'app' | 'convenio_app' | 'recibo'
+const lineasDe = (a: AppPropia, c: ClienteApp | undefined, e: Empresa): Linea[] => {
+  const p = a.planes.find((x) => x.id === c?.planId) ?? a.planes[0], iva = e.responsableIva === 'si' ? 19 as const : 'EXC' as const
+  const l = (nombre: string, detalle: string, unidad: string, cantidad: number, precio: number): Linea => ({ id: crypto.randomUUID(), nombre, detalle, unidad, cantidad, precio, descuento: 0, iva })
+  const impl = c?.implementacion ?? p?.implementacion ?? 0, uni = p?.porUnidad ? c?.unidades || 1 : 1, mes = c ? c.mensual : p?.mensual ?? 0
+  return [...(impl ? [l(`Implementación de ${a.nombre}`, 'Pago único. Configuración inicial, carga de información y capacitación del equipo.', 'Servicio', 1, impl)] : []),
+    l(`Suscripción mensual ${a.nombre}`, [p?.nombre && `Plan: ${p.nombre}${p.porUnidad && c?.unidades ? ` (${numero(c.unidades)} ${p.porUnidad})` : ''}.`, a.descripcion && a.descripcion + '.'].filter(Boolean).join('\n'), 'Mes', 1, c ? mes : mes * uni)]
+}
+/** Documento listo para la app elegida, con el cliente, el plan y los valores ya puestos. */
+export function crearDocApp(tipo: DocApp, a: AppPropia, c: ClienteApp | undefined, e: Empresa) {
+  const terceroId = c ? terceroDeCliente(c) : undefined, t = leer().terceros.find((x) => x.id === terceroId)
+  if (tipo === 'recibo') return abrirNuevo({ ...nuevoDocumento(e, 'recibo'), terceroId, valor: c?.mensual, asunto: `Pago de suscripción de ${a.nombre}` })
+  if (tipo === 'cotizacion') return abrirNuevo({ ...nuevoDocumento(e, 'cotizacion'), entrega: undefined, terceroId, asunto: `${a.nombre} para ${c?.nombre ?? 'tu organización'}`, lineas: lineasDe(a, c, e), condiciones: 'La implementación se paga una sola vez y la suscripción, cada mes.\nLa cotización incluye el primer mes de servicio.', mostrarImagenes: false })
+  const d = legalDesde(plantilla(tipo)!, nuevoDocumento(e, 'legal'), undefined, t)
+  return abrirNuevo({ ...d, campos: { ...d.campos, ...Object.fromEntries(Object.entries(camposApp(a, c)).filter(([k, v]) => k in d.campos! && v)) } } as Documento)
+}
+const DOCS: [DocApp, string, string, string][] = [['cotizacion', 'Cotización', 'Precio de implementación y mensualidad', META.cotizacion.color], ['app', 'Contrato', 'Uso de la app por suscripción', colorDoc('legal')], ['convenio_app', 'Convenio', 'Alianza o beneficio especial', colorDoc('legal')], ['recibo', 'Recibo de pago', 'Constancia del dinero recibido', META.recibo.color]]
+export function CrearParaApp({ cerrar }: { cerrar: () => void }) {
+  const { apps, clientesApp, empresa } = useDatos(), [appId, setApp] = useState(apps[0]?.id ?? ''), [cid, setC] = useState(''), a = apps.find((x) => x.id === appId), suyos = clientesApp.filter((c) => c.appId === appId)
+  if (!a) return <p>Todavía no hay apps registradas. El administrador las agrega en la sección Apps.</p>
+  return <div className="form"><div className="rejilla"><Campo label="¿De cuál app?"><Elegir valor={appId} alCambiar={(x) => { setApp(x); setC('') }} opciones={apps.map((x) => [x.id, x.nombre])} /></Campo><Campo label="¿Para cuál cliente?"><Elegir valor={cid} alCambiar={setC} opciones={[['', 'Lo elijo después'], ...suyos.map((c) => [c.id, c.nombre] as [string, string])]} /></Campo></div>
+    <div className="crear-lista">{DOCS.map(([k, t, s, color]) => <button key={k} onClick={() => { cerrar(); crearDocApp(k, a, suyos.find((c) => c.id === cid), empresa!) }}><Petalo color={color} alto={30} /><span><b>{t}</b><small>{s}</small></span></button>)}</div></div>
+}
+
+function RegistrarPago({ c, cerrar }: { c: ClienteApp; cerrar: () => void }) {
+  const { apps, pagos, yo, personas } = useDatos(), primero = !pagos.some((p) => p.clienteId === c.id), clase = primero && c.captado ? 'nuevo' as const : 'mensualidad' as const
+  const [p, setP] = useState<PagoApp>(() => ({ id: crypto.randomUUID(), empresaId: c.empresaId, creado: new Date().toISOString(), actualizado: '', encargado: c.encargado, clienteId: c.id, cliente: c.nombre, app: apps.find((a) => a.id === c.appId)?.nombre ?? '', clase, valor: c.mensual + (primero ? c.implementacion : 0), fecha: hoy(), corte: c.corte ?? hoy(), confirmado: false }))
+  const persona = yo ?? personas.find((x) => x.id === c.encargado), g = persona ? comision(p, persona) : undefined
+  const ok = () => {
+    if (!p.valor) return aviso('Escribe el valor recibido.', true)
+    if (p.fecha > hoy()) return aviso('La fecha del pago no puede ser futura.', true)
+    guardar('pagos', { ...p, confirmado: !yo }); guardar('clientesApp', { ...c, estado: 'activo', corte: sumarMes(p.corte) })
+    aviso(yo ? 'Pago reportado. La empresa lo confirma.' : 'Pago registrado'); cerrar()
+  }
+  return <Modal titulo={`Pago de ${c.nombre}`} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>{yo ? 'Reportar pago' : 'Registrar pago'}</Boton></>}><div className="form">
+    <div className="rejilla"><Campo label="Valor recibido"><Numero prefijo="$" valor={p.valor} alCambiar={(valor) => setP({ ...p, valor })} /></Campo><Campo label="Fecha en que pagó"><Texto type="date" valor={p.fecha} alCambiar={(fecha) => fecha && setP({ ...p, fecha })} /></Campo><Campo label="Fecha de corte que paga"><Texto type="date" valor={p.corte} alCambiar={(corte) => corte && setP({ ...p, corte })} /></Campo></div>
+    {g ? <p className={g.valor ? 'gana' : 'tenue'}>{g.valor ? <>Comisión: <b>{pesos(g.valor)}</b> ({g.pct} %, {g.motivo.toLowerCase()})</> : `Este pago no genera comisión. ${g.motivo}.`}</p> : null}
+    <p className="tenue">La próxima fecha de pago queda para el {fechaLarga(sumarMes(p.corte))}.</p></div></Modal>
+}
+
+function FichaCliente({ inicial, cerrar }: { inicial: ClienteApp; cerrar: () => void }) {
+  const { apps, clientesApp, pagos, empresa, yo, personas } = useDatos(), [c, setC] = useState(inicial), [pagar, setPagar] = useState(false), { abrir: ver, ficha } = useFicha()
+  const existe = clientesApp.some((x) => x.id === c.id), app = apps.find((a) => a.id === c.appId), plan = app?.planes.find((p) => p.id === c.planId), suyos = pagos.filter((p) => p.clienteId === c.id).sort((a, b) => b.fecha.localeCompare(a.fecha))
+  const set = (p: Partial<ClienteApp>) => setC((x) => { const y = { ...x, ...p }; if ('planId' in p || 'unidades' in p || 'appId' in p) Object.assign(y, valorPlan(apps.find((a) => a.id === y.appId), y.planId, y.unidades)); return y })
+  const guarda = () => { if (!c.nombre.trim()) { aviso('Escribe el nombre del cliente.', true); return undefined } if (!c.appId) { aviso('Elige la app.', true); return undefined } const vigente = clientesApp.find((x) => x.id === c.id); const g = guardar('clientesApp', { ...c, nombre: c.nombre.trim(), terceroId: vigente?.terceroId ?? c.terceroId }); setC(g); return g }
+  const doc = (k: DocApp) => { const g = guarda(); if (g && app) crearDocApp(k, app, g, empresa!) }
+  const recordar = () => window.open(enlaceWhatsapp(c.telefono, `Hola${c.contacto ? ' ' + c.contacto : ''}. Te recordamos el pago de ${app?.nombre} por ${pesos(c.mensual)}, con fecha ${fechaLarga(c.corte)}.\n\n${pagoTexto(empresa!)}\n\nGracias por confiar en nosotros.`), '_blank', 'noopener')
+  if (pagar) return <RegistrarPago c={c} cerrar={cerrar} />
+  if (ficha) return ficha
+  return <Modal titulo={existe ? c.nombre : 'Nuevo cliente'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cerrar</Boton><Boton v="primario" onClick={() => { if (guarda()) { aviso('Cliente guardado'); cerrar() } }}>Guardar</Boton></>}><div className="form">
+    {existe ? <section className="bloque"><div className="saludo"><span className={'estado e-' + pago(c, hoy()).k}>{pago(c, hoy()).t}</span><b>{pesos(c.mensual)} al mes</b></div>
+      <div className="grupo-bot"><Boton v="primario" onClick={() => { if (guarda()) setPagar(true) }}><Check size={17} />Registrar pago</Boton>{c.estado === 'activo' ? <Boton onClick={recordar}><MessageCircle size={17} />Recordar pago</Boton> : null}<Boton onClick={() => ver(actividadNueva(c.empresaId, 'reunion', { titulo: 'Capacitación inicial', clienteId: c.id, appId: c.appId, encargado: c.encargado }))}>Agendar reunión</Boton></div>
+      <div className="grupo-bot">{DOCS.map(([k, t]) => <Boton key={k} onClick={() => doc(k)}>{t}</Boton>)}</div></section> : null}
+    <div className="rejilla">
+      <Campo label="App"><Elegir valor={c.appId} alCambiar={(appId) => set({ appId, planId: apps.find((a) => a.id === appId)?.planes[0]?.id })} opciones={[['', 'Elige'], ...apps.map((a) => [a.id, a.nombre] as [string, string])]} /></Campo>
+      <Campo label="Cliente, club o empresa"><Texto valor={c.nombre} alCambiar={(nombre) => set({ nombre })} autoFocus={!existe} /></Campo>
+      <Campo label="Persona de contacto"><Texto valor={c.contacto} alCambiar={(contacto) => set({ contacto })} /></Campo><Campo label="WhatsApp"><Texto type="tel" valor={c.telefono} alCambiar={(telefono) => set({ telefono })} /></Campo>
+      <Campo label="Correo"><Texto type="email" valor={c.correo} alCambiar={(correo) => set({ correo })} /></Campo><Campo label="NIT o cédula, sin dígito"><Texto inputMode="numeric" valor={c.numeroId} alCambiar={(v) => set({ numeroId: v.replace(/\D/g, '') })} /></Campo>
+      <Campo label="Ciudad"><Municipio valor={c.municipio} alCambiar={(municipio) => set({ municipio })} /></Campo><Campo label="Estado"><Elegir valor={c.estado} alCambiar={(v) => set({ estado: v as ClienteApp['estado'] })} opciones={[['prospecto', 'Interesado'], ['activo', 'Activo'], ['suspendido', 'Suspendido'], ['retirado', 'Retirado']]} /></Campo>
+      {app?.planes.length ? <Campo label="Plan"><Elegir valor={c.planId} alCambiar={(planId) => set({ planId })} opciones={[['', 'Precio especial'], ...app.planes.map((p) => [p.id, p.nombre] as [string, string])]} /></Campo> : null}
+      {plan?.porUnidad ? <Campo label={`Cantidad de ${plan.porUnidad}`}><Numero valor={c.unidades} alCambiar={(unidades) => set({ unidades })} /></Campo> : null}
+      <Campo label="Implementación, pago único"><Numero prefijo="$" valor={c.implementacion} alCambiar={(implementacion) => setC({ ...c, implementacion })} /></Campo><Campo label="Valor mensual"><Numero prefijo="$" valor={c.mensual} alCambiar={(mensual) => setC({ ...c, mensual })} /></Campo>
+      <Campo label="Próxima fecha de pago"><Texto type="date" valor={c.corte} alCambiar={(corte) => set({ corte: corte || undefined })} /></Campo>
+      {!yo && personas.length ? <Campo label="A cargo de"><Elegir valor={c.encargado} alCambiar={(encargado) => set({ encargado })} opciones={[['', 'Nadie del equipo'], ...personas.map((p) => [p.id, p.nombre] as [string, string])]} /></Campo> : null}
+      <Campo label="Notas" ancho><Area filas={2} valor={c.notas} alCambiar={(notas) => set({ notas })} /></Campo></div>
+    <label className="check"><input type="checkbox" checked={!!c.captado} disabled={!!suyos.length} onChange={(e) => set({ captado: e.target.checked })} />{yo ? 'Es un cliente nuevo que conseguí yo' : 'Lo consiguió la persona a cargo'}</label>
+    {suyos.length ? <section><h2>Pagos</h2><ul className="filas">{suyos.map((p) => <FilaPago key={p.id} p={p} />)}</ul></section> : null}
+  </div></Modal>
+}
+export const FilaPago = ({ p }: { p: PagoApp }) => {
+  const { yo, personas } = useDatos(), persona = yo ?? personas.find((x) => x.id === p.encargado), g = persona ? comision(p, persona) : undefined
+  return <li className="fila-pago"><span className="f-prin"><b>{p.cliente}</b><small>{p.app}, {pesos(p.valor)} el {fechaCorta(p.fecha)}. {g?.motivo}{g?.pct ? ` (${g.pct} %)` : ''}</small></span><span className="f-val"><b>{g ? pesos(g.valor) : ''}</b><span className={'estado ' + (p.confirmado ? 'e-verde' : 'e-ambar')}>{p.confirmado ? 'Confirmado' : 'Por confirmar'}</span></span></li>
+}
+/** El dueño confirma que el dinero sí llegó; desde ahí cuenta para la comisión. */
+export function PagosPorConfirmar({ de }: { de?: string }) {
+  const { pagos, clientesApp } = useDatos(), l = pagos.filter((p) => !p.confirmado && (!de || p.encargado === de))
+  if (!l.length) return null
+  const rechazar = (p: PagoApp) => { if (!confirm(`¿El pago de ${p.cliente} no llegó? Se borra el reporte y vuelve su fecha de pago anterior.`)) return; const c = clientesApp.find((x) => x.id === p.clienteId); if (c && c.corte === sumarMes(p.corte)) guardar('clientesApp', { ...c, corte: p.corte }); borrar('pagos', p.id) }
+  return <section><h2>Pagos por confirmar</h2><ul className="filas">{l.map((p) => <li key={p.id} className="con-botones"><FilaPagoCuerpo p={p} /><div className="grupo-bot"><Boton v="primario" onClick={() => { guardar('pagos', { ...p, confirmado: true }); aviso('Pago confirmado') }}><Check size={17} />Sí llegó</Boton><Boton onClick={() => rechazar(p)}>No llegó</Boton></div></li>)}</ul></section>
+}
+const FilaPagoCuerpo = ({ p }: { p: PagoApp }) => {
+  const { personas, pagos } = useDatos(), persona = personas.find((x) => x.id === p.encargado), g = persona ? comision(p, persona) : undefined, repetido = p.clase === 'nuevo' && pagos.some((x) => x.id !== p.id && x.clienteId === p.clienteId && x.clase === 'nuevo')
+  return <span className="f-prin libre"><b>{p.cliente}: {pesos(p.valor)}</b><small>{p.app}, pagó el {fechaCorta(p.fecha)}, corte del {fechaCorta(p.corte)}. {g ? (g.valor ? `Comisión de ${pesos(g.valor)} (${g.pct} %, ${g.motivo.toLowerCase()})` : `Sin comisión: ${g.motivo.toLowerCase()}`) : ''}{repetido ? '. Atención: este cliente ya tiene un pago como cliente nuevo' : ''}</small></span>
+}
+
+export function PaginaClientes() {
+  const { clientesApp, apps, empresa } = useDatos(), [f, setF] = useState<ClienteApp>(), [app, setApp] = useState(''), dia = hoy()
+  const l = clientesApp.filter((c) => !app || c.appId === app).sort((a, b) => (a.estado === 'activo' ? 0 : 1) - (b.estado === 'activo' ? 0 : 1) || (a.corte ?? '9').localeCompare(b.corte ?? '9')), activos = clientesApp.filter((c) => c.estado === 'activo')
+  return <div className="pagina"><header className="saludo"><h1>Clientes de las apps</h1><Boton v="primario" disabled={!apps.length} onClick={() => { const a = apps.find((x) => x.id === app) ?? apps[0]; setF({ ...nuevo(empresa!, a), ...valorPlan(a, a?.planes[0]?.id) }) }}><Plus size={18} />Crear cliente</Boton></header>
+    {activos.length ? <dl className="cifras"><div><dt>Activos</dt><dd>{activos.length}</dd></div><div><dt>Recaudo mensual</dt><dd>{pesos(activos.reduce((s, c) => s + c.mensual, 0))}</dd></div><div><dt>Interesados</dt><dd>{clientesApp.filter((c) => c.estado === 'prospecto').length}</dd></div><div className={activos.some((c) => c.corte && c.corte < dia) ? 'mal' : ''}><dt>Con pago vencido</dt><dd>{activos.filter((c) => c.corte && c.corte < dia).length}</dd></div></dl> : null}
+    {apps.length > 1 ? <div className="filtros">{[{ id: '', nombre: 'Todas' }, ...apps].map((a) => <a key={a.id} href="#/clientes" aria-current={app === a.id ? 'true' : undefined} onClick={(e) => { e.preventDefault(); setApp(a.id) }}>{a.nombre}</a>)}</div> : null}
+    {l.length ? <ul className="filas">{l.map((c) => { const p = pago(c, dia); return <li key={c.id}><button onClick={() => setF(c)}><span className="inicial">{c.nombre[0]}</span><span className="f-prin"><b>{c.nombre}</b><small>{[apps.find((a) => a.id === c.appId)?.nombre, c.contacto, c.telefono].filter(Boolean).join(' · ')}</small></span><span className="f-val"><b>{pesos(c.mensual)}</b><span className={'estado e-' + p.k}>{p.t}</span></span></button></li> })}</ul> : <p className="vacio">{apps.length ? 'Registra el primer interesado. Desde su ficha salen la cotización, el contrato, el convenio, el recibo y los recordatorios de pago.' : <>Primero hay que registrar una app. {<button className="enlace" onClick={() => ir('apps')}>Ir a Apps</button>}</>}</p>}
+    {f ? <FichaCliente key={f.id} inicial={f} cerrar={() => setF(undefined)} /> : null}</div>
+}

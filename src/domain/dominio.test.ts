@@ -105,8 +105,9 @@ describe('nube', () => {
   })
   it('un respaldo viejo no retrocede numeración ni toca lo emitido', () => {
     const vivo = { ...e, numeracion: { ...e.numeracion, factura: { prefijo: 'FV', siguiente: 9 } } }, viejo = { ...e, numeracion: { ...e.numeracion, factura: { prefijo: 'FV', siguiente: 2 } } }
+    const eq = { personas: [], apps: [], clientesApp: [], pagos: [], actividades: [] }
     const b = nuevoDocumento(e, 'factura'), otro = nuevoDocumento(e, 'cotizacion')
-    const r = conciliar({ empresas: [viejo], terceros: [], productos: [], documentos: [b, otro] }, { empresas: [vivo], terceros: [], productos: [], documentos: [{ ...b, estado: 'emitido', numero: 'FV8' }] })
+    const r = conciliar({ ...eq, empresas: [viejo], terceros: [], productos: [], documentos: [b, otro] }, { ...eq, empresas: [vivo], terceros: [], productos: [], documentos: [{ ...b, estado: 'emitido', numero: 'FV8' }] })
     expect(r.empresas[0].numeracion.factura.siguiente).toBe(9); expect(r.documentos).toEqual([otro])
   })
   it('guardar la empresa solo aplica lo que se cambió en el formulario', () => {

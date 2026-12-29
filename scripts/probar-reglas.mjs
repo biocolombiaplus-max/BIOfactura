@@ -2,7 +2,7 @@
 //   npx firebase-tools emulators:exec --project demo-bio "node scripts/probar-reglas.mjs"
 import { deleteApp, initializeApp } from 'firebase/app'
 import { connectAuthEmulator, createUserWithEmailAndPassword, getAuth } from 'firebase/auth'
-import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, collection, initializeFirestore, setDoc, setLogLevel } from 'firebase/firestore'
+import { connectFirestoreEmulator, deleteDoc, doc, getDoc, getDocs, collection, initializeFirestore, setDoc, setLogLevel, query, where, updateDoc } from 'firebase/firestore'
 setLogLevel('silent')
 const abrir = async (n, correo) => {
   const app = initializeApp({ apiKey: 'x', projectId: 'demo-bio' }, n), auth = getAuth(app), fs = initializeFirestore(app, {})
@@ -34,5 +34,48 @@ await caso('no borra la factura emitida', false, () => deleteDoc(en(A, 'document
 await caso('sube una imagen', true, () => setDoc(en(A, 'archivos', 'i-0'), { d: 'abc' }))
 await caso('no reemplaza una imagen', false, () => setDoc(en(A, 'archivos', 'i-0'), { d: 'zzz' }))
 await caso('otra cuenta no ve la imagen', false, () => getDoc(en(B, 'archivos', 'i-0')))
+// Equipo
+const M = await abrir('m', `m${s}@x.example`), O = await abrir('o', `o${s}@x.example`)
+const acc = (x, id) => doc(x.fs, 'accesos', id), mias = (x, t) => getDocs(query(collection(x.fs, 'espacios', A.uid, t), where('encargado', '==', 'p1')))
+await caso('nadie se da acceso a sí mismo', false, () => setDoc(acc(M, M.uid), { espacio: A.uid, persona: 'p1', activo: true }))
+await caso('otra cuenta no da acceso al espacio ajeno', false, () => setDoc(acc(B, M.uid), { espacio: A.uid, persona: 'p1', activo: true }))
+await caso('el dueño crea dos accesos', true, async () => { await setDoc(acc(A, M.uid), { espacio: A.uid, persona: 'p1', activo: true }); await setDoc(acc(A, O.uid), { espacio: A.uid, persona: 'p2', activo: true }) })
+await caso('la persona lee su acceso', true, () => getDoc(acc(M, M.uid)))
+await caso('y no lo cambia', false, () => setDoc(acc(M, M.uid), { espacio: A.uid, persona: 'p2', activo: true }))
+await caso('otra cuenta no lee ese acceso', false, () => getDoc(acc(B, M.uid)))
+await setDoc(en(A, 'productos', 'p'), { id: 'p', costo: 5 }); await setDoc(en(A, 'vitrina', 'p-p'), { id: 'p-p', clase: 'p', dato: { id: 'p' } }); await setDoc(en(A, 'personas', 'p1'), { id: 'p1', basico: 6, pctNuevo: 15 }); await setDoc(en(A, 'personas', 'p2'), { id: 'p2', basico: 6 }); await setDoc(en(A, 'apps', 'a'), { id: 'a' }); await setDoc(en(A, 'documentos', 'priv'), { id: 'priv', tipo: 'cotizacion', estado: 'borrador' })
+for (const [t, id] of [['empresas', 'e'], ['productos', 'p'], ['documentos', 'priv'], ['documentos', 'f'], ['personas', 'p2']]) await caso(`la persona no lee ${t}/${id}`, false, () => getDoc(en(M, t, id)))
+for (const t of ['empresas', 'productos', 'terceros', 'documentos', 'personas', 'clientesApp', 'pagos', 'actividades', 'archivos']) await caso(`no lista ${t} completo`, false, () => getDocs(collection(M.fs, 'espacios', A.uid, t)))
+for (const t of ['terceros', 'documentos', 'clientesApp', 'pagos', 'actividades']) await caso(`lista lo suyo en ${t}`, true, () => mias(M, t))
+await caso('no lista lo de otra persona', false, () => mias(O, 'documentos'))
+await caso('ve la vitrina y las apps', true, async () => { await getDocs(collection(M.fs, 'espacios', A.uid, 'vitrina')); await getDocs(collection(M.fs, 'espacios', A.uid, 'apps')) })
+await caso('no cambia la vitrina ni las apps', false, () => setDoc(en(M, 'vitrina', 'p-p'), { id: 'p-p' }))
+await caso('no escribe la empresa', false, () => setDoc(en(M, 'empresas', 'e'), { id: 'e' }))
+const suya = { id: 'cm', tipo: 'cotizacion', estado: 'emitido', numero: 'COT-AP-0001', encargado: 'p1' }
+await caso('crea su cotización', true, () => setDoc(en(M, 'documentos', 'cm'), suya))
+await caso('no la crea a nombre de otra persona', false, () => setDoc(en(M, 'documentos', 'cx'), { ...suya, id: 'cx', encargado: 'p2' }))
+await caso('no crea facturas', false, () => setDoc(en(M, 'documentos', 'fx'), { ...suya, id: 'fx', tipo: 'factura' }))
+await caso('no convierte su cotización en factura', false, () => setDoc(en(M, 'documentos', 'cm'), { ...suya, tipo: 'factura' }))
+await caso('no crea documentos ya firmados', false, () => setDoc(en(M, 'documentos', 'cf'), { ...suya, id: 'cf', firmado: true }))
+await caso('no borra un documento numerado', false, () => deleteDoc(en(M, 'documentos', 'cm')))
+await setDoc(en(A, 'documentos', 'cm'), { ...suya, firmado: true })
+await caso('no cambia lo que el dueño firmó', false, () => setDoc(en(M, 'documentos', 'cm'), suya))
+await caso('usa su consecutivo', true, () => setDoc(en(M, 'series', 'p1'), { cotizacion: 1 }))
+await caso('no usa el de otra persona', false, () => setDoc(en(M, 'series', 'p2'), { cotizacion: 1 }))
+const pg = { id: 'pg', encargado: 'p1', valor: 10, confirmado: false }
+await caso('no crea un pago confirmado', false, () => setDoc(en(M, 'pagos', 'pg'), { ...pg, confirmado: true }))
+await caso('reporta un pago', true, () => setDoc(en(M, 'pagos', 'pg'), pg))
+await caso('no lo confirma', false, () => setDoc(en(M, 'pagos', 'pg'), { ...pg, confirmado: true }))
+await caso('el dueño lo confirma', true, () => setDoc(en(A, 'pagos', 'pg'), { ...pg, confirmado: true }))
+await caso('ya confirmado no lo cambia', false, () => setDoc(en(M, 'pagos', 'pg'), { ...pg, valor: 99 }))
+await caso('ya confirmado no lo borra', false, () => deleteDoc(en(M, 'pagos', 'pg')))
+await caso('actualiza su cuenta bancaria', true, () => setDoc(en(M, 'personas', 'p1'), { id: 'p1', basico: 6, pctNuevo: 15, banco: { numero: '1' } }))
+await caso('no se sube el porcentaje', false, () => setDoc(en(M, 'personas', 'p1'), { id: 'p1', basico: 6, pctNuevo: 50, banco: { numero: '1' } }))
+await caso('crea una publicación', true, () => setDoc(en(M, 'actividades', 'x'), { id: 'x', encargado: 'p1' }))
+await caso('abre una imagen de sus documentos', true, () => getDoc(en(M, 'archivos', 'i-0')))
+await updateDoc(acc(A, M.uid), { activo: false })
+await caso('sin acceso activo ya no lee lo suyo', false, () => mias(M, 'documentos'))
+await caso('ni escribe', false, () => setDoc(en(M, 'actividades', 'y'), { id: 'y', encargado: 'p1' }))
+await Promise.all([M, O].map((x) => deleteApp(x.app)))
 await Promise.all([A, B, N].map((x) => deleteApp(x.app)))
 console.log(mal ? `${mal} fallas` : 'Reglas: todo bien'); process.exit(mal ? 1 : 0)

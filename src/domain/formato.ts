@@ -84,3 +84,6 @@ export const enParrafos = (x = '') => x.split('\n').map((l) => l.trim()).filter(
   else if (t.replace(marca, '')) l.push(t.replace(marca, ''))
   return l
 }, [])
+
+/** Mismo día del mes siguiente; si no existe (31), el último del mes. */
+export const sumarMes = (iso: string, meses = 1) => { const [a, m, d] = iso.split('-').map(Number), fin = new Date(a, m - 1 + meses + 1, 0).getDate(); return aISO(new Date(a, m - 1 + meses, Math.min(d, fin))) }

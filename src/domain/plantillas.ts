@@ -218,6 +218,78 @@ ${penal}
 ${terminacion}
 ${cierre}` },
 
+  { id: 'ops', nombre: 'Contrato de prestación de servicios (OPS)', grupo: 'Contratos', ayuda: 'Para tu equipo, con comisiones y sin vínculo laboral', firmas: 'ambas', partes: ['EL CONTRATANTE', 'EL CONTRATISTA'],
+    campos: [L('objeto', 'Servicio', 'la gestión comercial, la administración de clientes y el manejo de redes sociales de las aplicaciones y marcas de EL CONTRATANTE'), f('inicio', 'Fecha de inicio', '', 'fecha'), f('etapa', 'Etapa inicial', 'treinta (30) días calendario'), f('honorarios', 'Honorarios de la etapa inicial', '', 'valor'), f('pct_nuevo', 'Comisión por cliente nuevo', 'quince por ciento (15%)'), f('pct_recaudo', 'Comisión por recaudo a tiempo', 'cinco por ciento (5%)'), f('gracia', 'Días de gracia después del corte', 'tres (3) días calendario'), f('plazo', 'Duración total', 'seis (6) meses'), f('preaviso', 'Preaviso para terminar', 'diez (10) días calendario'), f('pago', 'Plazo para pagar la cuenta de cobro', 'cinco (5) días hábiles'), cfConf, ciu],
+    cuerpo: `${comparecen('EL CONTRATANTE', 'EL CONTRATISTA')}
+## Objeto
+EL CONTRATISTA prestará a EL CONTRATANTE, de forma independiente y con autonomía técnica y administrativa, los siguientes servicios: {{objeto}}.
+## Actividades
+- Atender interesados, presentar las aplicaciones y elaborar cotizaciones, contratos y convenios con los modelos aprobados.
+- Hacer seguimiento a los clientes a su cargo, recordar sus fechas de pago y reportar los pagos recibidos.
+- Proponer y ejecutar el calendario de contenidos de Facebook, Instagram y TikTok, con sus guiones y piezas.
+- Coordinar reuniones de presentación y capacitación con los clientes.
+- Registrar los resultados en la plataforma de EL CONTRATANTE.
+## Autonomía
+EL CONTRATISTA define cómo, cuándo y dónde presta el servicio. No cumple horario, no está sujeto a subordinación y puede prestar servicios a otras personas, siempre que respete la confidencialidad y no use la información de EL CONTRATANTE para competir con sus aplicaciones. Las fechas de entrega acordadas y las reuniones con clientes son compromisos de resultado, no un horario de trabajo.
+## Duración y etapa inicial
+El contrato inicia el {{inicio}} y dura {{plazo}}. Los primeros {{etapa}} son una etapa inicial de evaluación comercial de los resultados. Durante esa etapa cualquiera de las partes puede terminar el contrato con aviso escrito, sin indemnización, y se pagará lo ejecutado. Esta etapa no es un periodo de prueba laboral.
+## Honorarios de la etapa inicial
+Por los servicios de la etapa inicial EL CONTRATANTE pagará **{{honorarios}}** ({{honorarios_letras}}), una sola vez. En esta etapa no se causan comisiones.
+## Comisiones desde el segundo periodo
+Terminada la etapa inicial, los honorarios de EL CONTRATISTA serán únicamente las comisiones que se causen, así:
+- **Cliente nuevo:** {{pct_nuevo}} del primer pago que haga cada cliente conseguido por EL CONTRATISTA, incluida la implementación si se cobra.
+- **Recaudo a tiempo:** {{pct_recaudo}} de cada pago posterior de los clientes a su cargo, cuando el cliente pague a más tardar {{gracia}} después de su fecha de corte.
+- Las comisiones se calculan sobre el dinero efectivamente recibido por EL CONTRATANTE. Un mismo pago no genera las dos comisiones.
+- Si un pago se devuelve al cliente, la comisión correspondiente se descuenta del siguiente cobro.
+## Forma de pago
+EL CONTRATISTA presentará una cuenta de cobro por cada periodo, con el informe de actividades que genera la plataforma y los soportes que exija la ley. EL CONTRATANTE la pagará dentro de {{pago}} después de aprobarla, previas las retenciones que correspondan.
+## Naturaleza del contrato
+Este contrato es civil. No existe relación laboral entre las partes, por lo que no se causan salarios, prestaciones sociales, vacaciones ni indemnizaciones laborales. EL CONTRATISTA asume los gastos y medios propios de su actividad.
+## Seguridad social y tributos
+EL CONTRATISTA se afilia y paga su seguridad social como trabajador independiente, sobre la base que ordene la ley, y entrega el soporte cuando la norma lo exija. También responde por sus obligaciones tributarias.
+## Accesos y seguridad
+EL CONTRATANTE entregará usuarios personales. EL CONTRATISTA no compartirá sus claves, no descargará bases de datos sin autorización y avisará de inmediato cualquier incidente. Al terminar el contrato se retiran los accesos y EL CONTRATISTA devuelve la información, las cuentas y el material.
+${confid}
+${datos}
+EL CONTRATISTA actuará como encargado del tratamiento y seguirá las instrucciones de EL CONTRATANTE. Los datos y las imágenes de niñas, niños y adolescentes tienen protección especial: solo se usarán con autorización escrita de su representante legal, para la finalidad autorizada y nunca en publicidad sin esa autorización.
+## Propiedad intelectual
+EL CONTRATISTA cede a EL CONTRATANTE los derechos patrimoniales sobre los guiones, textos, imágenes, videos y demás piezas que cree en ejecución de este contrato, para cualquier medio y territorio y por el término máximo de protección legal. El pago de los honorarios y comisiones incluye esta cesión. EL CONTRATISTA conserva sus derechos morales. Las cuentas de redes sociales y las bases de clientes son de EL CONTRATANTE.
+## Terminación
+El contrato termina por vencimiento del plazo, por mutuo acuerdo, por aviso escrito de cualquiera de las partes con {{preaviso}} de anticipación, o de inmediato por incumplimiento grave, violación de la confidencialidad o uso indebido de datos o dineros. En todos los casos se pagan los honorarios y las comisiones causados hasta esa fecha.
+${cierre}` },
+
+  { id: 'app', nombre: 'Contrato de uso de app por suscripción', grupo: 'Contratos', ayuda: 'Para clientes de BioFutbol y tus otras apps', firmas: 'ambas', partes: ['EL PROVEEDOR', 'EL CLIENTE'],
+    campos: [f('app', 'App'), L('descripcion', 'Qué hace la app'), f('plan', 'Plan contratado'), f('valor', 'Implementación, pago único', '', 'valor'), f('mensual', 'Valor mensual', '', 'valor'), f('corte', 'Fecha de corte', 'el día cinco (5) de cada mes'), f('mora', 'Días de mora para suspender', 'cinco (5) días calendario'), f('plazo', 'Duración', 'un (1) año, prorrogable por periodos iguales'), f('soporte', 'Canal y horario de soporte', 'WhatsApp, de lunes a viernes en horario hábil'), f('preaviso', 'Preaviso para terminar', 'treinta (30) días calendario'), ...firm, ciu],
+    cuerpo: `${comparecen('EL PROVEEDOR', 'EL CLIENTE')}
+## Objeto
+EL PROVEEDOR otorga a EL CLIENTE el derecho de uso de la aplicación **{{app}}** por suscripción, no exclusivo e intransferible, durante la vigencia de este contrato.
+## Servicio incluido
+{{descripcion}}
+- Plan contratado: {{plan}}.
+- Configuración inicial y capacitación del equipo de EL CLIENTE.
+- Actualizaciones, copias de seguridad y soporte por {{soporte}}.
+## Valor
+La implementación tiene un valor único de **{{valor}}** ({{valor_letras}}). La suscripción tiene un valor mensual de **{{mensual}}** ({{mensual_letras}}). Si cambia el número de usuarios, el valor mensual se ajusta al plan que corresponda. Los impuestos se liquidarán según la ley.
+## Forma de pago
+La suscripción se paga {{corte}}. Con más de {{mora}} de mora, EL PROVEEDOR podrá suspender el acceso, previo aviso, hasta recibir el pago. La información de EL CLIENTE se conserva durante la suspensión.
+## Duración y terminación
+El contrato dura {{plazo}}. Cualquiera de las partes puede terminarlo con aviso escrito de {{preaviso}}, y EL CLIENTE pagará los periodos usados.
+## Obligaciones de EL PROVEEDOR
+- Mantener la aplicación en funcionamiento y corregir las fallas reportadas.
+- Avisar con anticipación los mantenimientos programados.
+- Proteger la información con medidas de seguridad adecuadas.
+## Obligaciones de EL CLIENTE
+- Usar la aplicación de forma lícita y cuidar sus usuarios y claves.
+- Cargar información veraz y contar con las autorizaciones de sus titulares.
+- Pagar en las fechas acordadas.
+## Propiedad
+La aplicación, su código y su marca son de EL PROVEEDOR. Los datos que carga EL CLIENTE son de EL CLIENTE, que podrá pedir una copia dentro de los treinta (30) días siguientes a la terminación.
+## Disponibilidad y responsabilidad
+EL PROVEEDOR pondrá los medios razonables para que el servicio esté disponible, sin garantizar que sea ininterrumpido, porque depende también de internet y de servicios de terceros. No responde por el mal uso de las claves ni por la información que cargue EL CLIENTE.
+${datos}
+EL CLIENTE es el responsable del tratamiento de los datos que carga y EL PROVEEDOR es el encargado. Cuando se registren datos o imágenes de niñas, niños o adolescentes, EL CLIENTE obtendrá antes la autorización escrita de su representante legal.
+${cierre}` },
+
   { id: 'suministro', nombre: 'Contrato de suministro de insumos', grupo: 'Contratos', ayuda: 'Entregas periódicas de insumos o reactivos', firmas: 'ambas', partes: ['EL PROVEEDOR', 'EL CLIENTE'],
     campos: [...firm, L('objeto', 'Insumos a suministrar'), f('valor', 'Valor estimado', '', 'valor'), f('frecuencia', 'Pedidos y frecuencia', 'según orden de compra de EL CLIENTE'), f('entrega', 'Tiempo de entrega', 'cinco (5) días hábiles'), f('pago', 'Plazo de pago', 'treinta (30) días desde la radicación de la factura'), f('vidautil', 'Vida útil mínima al entregar', 'seis (6) meses'), f('plazo', 'Duración', 'un (1) año'), cPenal, ciu],
     cuerpo: `${comparecen('EL PROVEEDOR', 'EL CLIENTE')}
@@ -269,6 +341,28 @@ ${confid}
 ${datos}
 ## Terminación
 Cualquiera de las partes puede terminar el convenio con aviso escrito de treinta (30) días calendario, sin afectar las actividades en curso.
+${cierre}` },
+
+  { id: 'convenio_app', nombre: 'Convenio comercial de una app', grupo: 'Convenios y acuerdos', ayuda: 'Beneficio o alianza con un cliente de tus apps', firmas: 'ambas', partes: ['LA EMPRESA', 'EL ALIADO'],
+    campos: [f('app', 'App'), L('descripcion', 'Qué hace la app'), L('beneficio', 'Beneficio para el aliado'), L('compromiso', 'Qué ofrece el aliado a cambio'), f('plazo', 'Duración', 'seis (6) meses, prorrogables por acuerdo escrito'), f('preaviso', 'Preaviso para terminar', 'quince (15) días calendario'), cfConf, ...firm, ciu],
+    cuerpo: `${comparecen('LA EMPRESA', 'EL ALIADO')}
+## Objeto
+Establecer una alianza comercial para el uso y la promoción de la aplicación **{{app}}**, de propiedad de LA EMPRESA.
+{{descripcion}}
+## Compromisos de LA EMPRESA
+- Entregar a EL ALIADO el siguiente beneficio: {{beneficio}}
+- Capacitar al equipo de EL ALIADO y prestar soporte durante la vigencia.
+## Compromisos de EL ALIADO
+- {{compromiso}}
+- Usar la aplicación de forma adecuada y entregar comentarios para mejorarla.
+## Uso de marcas
+Cada parte autoriza a la otra a usar su nombre y logo solo para divulgar este convenio, con aprobación previa de las piezas. El uso de imágenes de personas requiere su autorización escrita y, si son menores de edad, la de su representante legal.
+## Duración
+El convenio dura {{plazo}}. Cualquiera de las partes puede terminarlo con aviso escrito de {{preaviso}}. Al terminar, cesa el beneficio y EL ALIADO podrá continuar con un plan vigente.
+## Independencia
+Este convenio no crea sociedad, representación, exclusividad ni relación laboral entre las partes.
+${confid}
+${datos}
 ${cierre}` },
 
   { id: 'nda', nombre: 'Acuerdo de confidencialidad', grupo: 'Convenios y acuerdos', ayuda: 'Protege información antes de negociar', firmas: 'ambas', partes: ['LA PARTE A', 'LA PARTE B'],

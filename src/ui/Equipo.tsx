@@ -1,0 +1,109 @@
+/** Mi equipo: el dueño crea a la persona, su contrato y su acceso, confirma pagos, aprueba contenido y paga. */
+import { useState } from 'react'
+import { Copy, Eye, KeyRound, Pencil, Plus, ScrollText, Trash2 } from 'lucide-react'
+import type { AppPropia, Persona } from '../domain/types'
+import { nuevoDocumento, enlaceWhatsapp } from '../domain/documentos'
+import { biofutbol, finEtapa, iniciales, personaNueva } from '../domain/equipo'
+import { enLetras, fechaLarga, hoy, idTexto, pesos } from '../domain/formato'
+import { legalDesde, plantilla } from '../domain/plantillas'
+import { terceroDePersona } from '../data/equipo'
+import { borrar, guardar, hayNube, leer, mirarComo, nube, useDatos } from '../data/store'
+import reglas from '../../firestore.rules?raw'
+import { configNube } from '../data/nube.config'
+import { PagosPorConfirmar } from './Clientes'
+import { Calendario, FilaActividad, useFicha } from './Contenido'
+import { abrirNuevo } from './Editor'
+import { Comisiones, CuentasDeCobro, PaginaApps } from './Modulo'
+import { Area, aviso, Boton, Campo, Elegir, ir, Modal, Municipio, Numero, Texto } from './kit'
+
+export function AvisoReglas() {
+  const { reglasViejas } = useDatos()
+  return reglasViejas ? <section className="alerta"><b>Falta un paso para activar el equipo.</b> Publica las reglas nuevas de seguridad en Firebase: copia el texto, abre la consola, reemplaza todo lo que hay y oprime “Publicar”. Después recarga esta página.
+    <div className="grupo-bot arriba"><Boton v="primario" onClick={() => navigator.clipboard.writeText(reglas).then(() => aviso('Reglas copiadas'), () => aviso('No se pudo copiar.', true))}><Copy size={17} />Copiar reglas</Boton><a className="btn btn-normal" href={`https://console.firebase.google.com/project/${configNube?.projectId}/firestore/rules`} target="_blank" rel="noopener noreferrer">Abrir Firebase</a></div></section> : null
+}
+
+function FichaPersona({ inicial, cerrar }: { inicial: Persona; cerrar: () => void }) {
+  const { personas } = useDatos(), [p, setP] = useState(inicial), set = (x: Partial<Persona>) => setP({ ...p, ...x })
+  const ok = () => {
+    if (!p.nombre.trim()) return aviso('Escribe el nombre.', true)
+    const libre = (s: string) => !personas.some((x) => x.id !== p.id && x.serie === s)
+    let serie = (p.serie || iniciales(p.nombre) || 'EQ').toUpperCase(); for (let i = 2; !libre(serie); i++) serie = serie.replace(/\d+$/, '') + i
+    const vigente = personas.find((x) => x.id === p.id)
+    // La persona pudo cambiar su cuenta o su firma mientras este formulario estaba abierto.
+    guardar('personas', { ...p, nombre: p.nombre.trim(), serie, ...(vigente ? { banco: vigente.banco, firma: vigente.firma } : {}) }); aviso('Guardado'); cerrar(); ir('equipo/' + p.id)
+  }
+  return <Modal titulo={inicial.actualizado ? p.nombre : 'Nueva persona del equipo'} cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={ok}>Guardar</Boton></>}><div className="form">
+    <section><h2>Datos personales</h2><div className="rejilla"><Campo label="Nombre completo" ancho><Texto valor={p.nombre} alCambiar={(nombre) => set({ nombre })} autoFocus /></Campo><Campo label="Cédula"><Texto inputMode="numeric" valor={p.numeroId} alCambiar={(v) => set({ numeroId: v.replace(/\D/g, '') })} /></Campo><Campo label="WhatsApp"><Texto type="tel" valor={p.telefono} alCambiar={(telefono) => set({ telefono })} /></Campo><Campo label="Correo"><Texto type="email" valor={p.correo} alCambiar={(correo) => set({ correo })} /></Campo><Campo label="Ciudad"><Municipio valor={p.municipio} alCambiar={(municipio) => set({ municipio })} /></Campo><Campo label="Dirección"><Texto valor={p.direccion} alCambiar={(direccion) => set({ direccion })} /></Campo><Campo label="Servicio que presta"><Texto valor={p.cargo} alCambiar={(cargo) => set({ cargo })} /></Campo></div></section>
+    <section><h2>Condiciones</h2><div className="rejilla"><Campo label="Fecha de inicio"><Texto type="date" valor={p.inicio} alCambiar={(inicio) => inicio && set({ inicio })} /></Campo><Campo label="Fecha de fin (opcional)"><Texto type="date" valor={p.fin} alCambiar={(fin) => set({ fin: fin || undefined })} /></Campo><Campo label="Días de la etapa inicial"><Numero valor={p.diasEtapa} alCambiar={(diasEtapa) => set({ diasEtapa })} /></Campo><Campo label="Honorario fijo de esa etapa"><Numero prefijo="$" valor={p.basico} alCambiar={(basico) => set({ basico })} /></Campo><Campo label="% por cliente nuevo"><Numero valor={p.pctNuevo} alCambiar={(pctNuevo) => set({ pctNuevo })} /></Campo><Campo label="% por recaudo a tiempo"><Numero valor={p.pctRecaudo} alCambiar={(pctRecaudo) => set({ pctRecaudo })} /></Campo><Campo label="Días de gracia después del corte"><Numero valor={p.gracia} alCambiar={(gracia) => set({ gracia })} /></Campo><Campo label="Iniciales para sus documentos" ayuda={`Ejemplo: COT-${p.serie || iniciales(p.nombre) || 'XX'}-0001`}><Texto valor={p.serie || iniciales(p.nombre)} disabled={!!inicial.actualizado} maxLength={4} alCambiar={(s) => set({ serie: s.replace(/[^A-Za-z]/g, '').toUpperCase() })} /></Campo></div>
+      <p className="tenue">Etapa inicial hasta el {fechaLarga(finEtapa(p))} con {pesos(p.basico)}. Desde el día siguiente solo gana comisiones.</p></section></div></Modal>
+}
+
+const LETRAS: Record<number, string> = { 5: 'cinco', 10: 'diez', 15: 'quince', 20: 'veinte' }
+const conLetra = (n: number) => (LETRAS[n] ?? enLetras(n).replace(/ pesos.*$/i, '').toLowerCase())
+export function crearContratoOps(p: Persona) {
+  const m = leer(), e = m.empresas.find((x) => x.id === p.empresaId)!, terceroId = terceroDePersona(p), t = leer().terceros.find((x) => x.id === terceroId)
+  const d = legalDesde(plantilla('ops')!, nuevoDocumento(e, 'legal'), undefined, t)
+  abrirNuevo({ ...d, campos: { ...d.campos, inicio: p.inicio, etapa: `${conLetra(p.diasEtapa)} (${p.diasEtapa}) días calendario`, honorarios: String(p.basico), pct_nuevo: `${conLetra(p.pctNuevo)} por ciento (${p.pctNuevo}%)`, pct_recaudo: `${conLetra(p.pctRecaudo)} por ciento (${p.pctRecaudo}%)`, gracia: `${conLetra(p.gracia)} (${p.gracia}) días calendario` } })
+}
+
+const claveNueva = () => { const a = 'abcdefghjkmnpqrstuvwxyz23456789', r = crypto.getRandomValues(new Uint8Array(12)); return [...r].map((x, i) => (i && i % 4 === 0 ? '-' : '') + a[x % a.length]).join('') }
+function Acceso({ p }: { p: Persona }) {
+  const { reglasViejas } = useDatos(), [abierto, setAbierto] = useState(false), [correo, setCorreo] = useState(p.correo ?? ''), [clave, setClave] = useState(claveNueva), [ocupado, setOcupado] = useState(false), [listo, setListo] = useState<string>()
+  const hacer = async (f: () => Promise<void>) => { setOcupado(true); try { await f() } catch (e) { aviso((e as Error).message, true) } finally { setOcupado(false) } }
+  const crear = () => hacer(async () => {
+    if (clave.length < 10) throw new Error('Usa una clave de al menos 10 caracteres.')
+    const uid = await (await nube()).crearAcceso(p.id, correo, clave)
+    guardar('personas', { ...p, uid, correoAcceso: correo.trim(), activo: true }); setListo(`Hola ${p.nombre.split(' ')[0]}. Ya tienes tu módulo.\nIngresa en: ${location.origin}\nUsuario: ${correo.trim()}\nClave: ${clave}\nCámbiala en Mi perfil la primera vez que entres.`); setAbierto(false)
+  })
+  const cambiar = (activo: boolean) => hacer(async () => { await (await nube()).cambiarAcceso(p.uid!, activo); guardar('personas', { ...p, activo }); aviso(activo ? 'Acceso activado' : 'Acceso retirado') })
+  return <section className="bloque"><h2>Usuario y clave</h2>
+    {listo ? <><p className="datos-acceso">{listo}</p><p className="tenue">Guárdala ahora: por seguridad la clave no se vuelve a mostrar.</p><div className="grupo-bot"><Boton v="primario" onClick={() => navigator.clipboard.writeText(listo).then(() => aviso('Copiado'))}><Copy size={17} />Copiar</Boton><Boton onClick={() => window.open(enlaceWhatsapp(p.telefono, listo), '_blank', 'noopener')}>Enviar por WhatsApp</Boton></div></>
+      : !hayNube ? <p className="tenue">El acceso con usuario y clave funciona en la versión en la nube.</p>
+      : p.uid ? <><p>Ingresa con <b>{p.correoAcceso}</b>. <span className={'estado ' + (p.activo ? 'e-verde' : 'e-rojo')}>{p.activo ? 'Acceso activo' : 'Acceso retirado'}</span></p><div className="grupo-bot"><Boton disabled={ocupado} onClick={() => hacer(async () => { await (await nube()).recuperar(p.correoAcceso!); aviso('Se envió un correo para cambiar la clave.') })}>Enviar cambio de clave</Boton><Boton disabled={ocupado} onClick={() => cambiar(!p.activo)}>{p.activo ? 'Retirar acceso' : 'Activar acceso'}</Boton></div></>
+      : abierto ? <div className="form"><div className="rejilla"><Campo label="Correo con el que ingresa"><Texto type="email" valor={correo} alCambiar={setCorreo} /></Campo><Campo label="Clave temporal"><Texto valor={clave} alCambiar={setClave} /></Campo></div><div className="grupo-bot"><Boton v="primario" disabled={ocupado} onClick={crear}>{ocupado ? 'Creando…' : 'Crear acceso'}</Boton><Boton onClick={() => setAbierto(false)}>Cancelar</Boton></div></div>
+      : <><p className="tenue">Verá solo su módulo: sus clientes, documentos, calendario y comisiones. No ve tus costos, facturas, proveedores, datos de la DIAN ni los documentos que haces tú.</p><Boton v="primario" disabled={reglasViejas} onClick={() => setAbierto(true)}><KeyRound size={17} />Crear usuario y clave</Boton></>}
+  </section>
+}
+
+export function PaginaEquipo() {
+  const { personas, empresa, pagos, actividades, documentos } = useDatos(), [f, setF] = useState<Persona>()
+  const pend = (p: Persona) => [[pagos.filter((x) => x.encargado === p.id && !x.confirmado).length, 'pagos por confirmar'], [actividades.filter((x) => x.encargado === p.id && x.estado === 'revision').length, 'publicaciones por aprobar'], [documentos.filter((d) => d.encargado === p.id && !d.firmado && d.estado === 'emitido' && (d.emisor || d.tipo === 'legal')).length, 'documentos por firmar o pagar']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(', ')
+  return <div className="pagina"><header className="saludo"><h1>Mi equipo</h1><Boton v="primario" onClick={() => setF(personaNueva(empresa!.id, hoy()))}><Plus size={18} />Agregar persona</Boton></header><AvisoReglas />
+    {personas.length ? <ul className="filas">{personas.map((p) => <li key={p.id}><a href={'#/equipo/' + p.id}><span className="inicial">{p.nombre[0]}</span><span className="f-prin"><b>{p.nombre}</b><small>{pend(p) || p.cargo}</small></span>{pend(p) ? <span className="estado e-ambar">Pendiente</span> : null}</a></li>)}</ul> : <p className="vacio">Agrega a quien te presta servicios. Desde aquí creas su contrato, su usuario y su clave, y revisas sus comisiones.</p>}
+    {f ? <FichaPersona inicial={f} cerrar={() => setF(undefined)} /> : null}</div>
+}
+export function PaginaPersona({ id }: { id: string }) {
+  const { personas, actividades, documentos } = useDatos(), p = personas.find((x) => x.id === id), [editar, setEditar] = useState(false), { abrir, ficha } = useFicha()
+  if (!p) return <div className="pagina"><h1>Esta persona no existe</h1><Boton onClick={() => ir('equipo')}>Volver</Boton></div>
+  const revisar = actividades.filter((a) => a.encargado === p.id && a.estado === 'revision').sort((a, b) => a.fecha.localeCompare(b.fecha)), firmar = documentos.filter((d) => d.encargado === p.id && d.tipo === 'legal' && d.estado === 'emitido' && !d.firmado)
+  return <div className="pagina ancha"><header className="saludo"><div><h1>{p.nombre}</h1><p className="tenue sin">{[p.cargo, idTexto({ tipoId: '13', numeroId: p.numeroId }), p.telefono].filter(Boolean).join(' · ')}</p></div></header><AvisoReglas />
+    <div className="grupo-bot"><Boton v="primario" onClick={() => crearContratoOps(p)}><ScrollText size={17} />Crear contrato</Boton><Boton onClick={() => { mirarComo(p.id); ir('') }}><Eye size={17} />Ver su módulo</Boton><Boton onClick={() => setEditar(true)}><Pencil size={17} />Editar datos y condiciones</Boton></div>
+    <Acceso p={p} /><PagosPorConfirmar de={p.id} />
+    {firmar.length ? <section><h2>Contratos por firmar</h2><ul className="filas">{firmar.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}><span className="f-prin"><b>{d.titulo}</b><small>{d.numero}, {d.terceroSnap?.nombre}</small></span></a></li>)}</ul></section> : null}
+    {revisar.length ? <section><h2>Publicaciones por aprobar</h2><ul className="filas">{revisar.map((a) => <FilaActividad key={a.id} a={a} abrir={abrir} />)}</ul></section> : null}
+    <section><h2>Comisiones</h2><Comisiones p={p} /></section><section><h2>Cuentas de cobro</h2><CuentasDeCobro p={p} /></section><section><h2>Calendario de redes</h2><Calendario de={p.id} /></section>
+    {editar ? <FichaPersona inicial={p} cerrar={() => setEditar(false)} /> : null}{ficha}</div>
+}
+/** En el inicio del dueño: lo que su equipo necesita de él. */
+export function PendientesEquipo() {
+  const { pagos, actividades, documentos } = useDatos(), de = (x: { encargado?: string }) => !!x.encargado
+  const l = [[pagos.filter((p) => de(p) && !p.confirmado).length, 'pagos por confirmar'], [actividades.filter((a) => de(a) && a.estado === 'revision').length, 'publicaciones por aprobar'], [documentos.filter((d) => de(d) && !d.firmado && d.estado === 'emitido' && (d.emisor || d.tipo === 'legal')).length, 'documentos por firmar o pagar']].filter(([n]) => n)
+  return l.length ? <p className="alerta">Tu equipo te espera: {l.map(([n, t]) => `${n} ${t}`).join(', ')}. <a href="#/equipo">Revisar</a></p> : null
+}
+
+function FichaApp({ inicial, cerrar }: { inicial: AppPropia; cerrar: () => void }) {
+  const { clientesApp } = useDatos(), [a, setA] = useState(inicial), set = (x: Partial<AppPropia>) => setA({ ...a, ...x }), enUso = clientesApp.some((c) => c.appId === a.id)
+  const plan = (id: string, x: object) => set({ planes: a.planes.map((p) => (p.id === id ? { ...p, ...x } : p)) }), enlace = (i: number, x: object) => set({ enlaces: a.enlaces.map((l, k) => (k === i ? { ...l, ...x } : l)) })
+  return <Modal titulo={inicial.actualizado ? a.nombre : 'Nueva app'} cerrar={cerrar} pie={<>{inicial.actualizado && !enUso ? <Boton v="peligro" className="izq" onClick={() => { if (confirm(`¿Eliminar ${a.nombre}?`)) { borrar('apps', a.id); cerrar() } }}>Eliminar</Boton> : null}<Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={() => { if (!a.nombre.trim()) return aviso('Escribe el nombre.', true); guardar('apps', { ...a, enlaces: a.enlaces.filter((l) => l.t.trim() && /^https?:\/\//.test(l.url)) }); aviso('App guardada'); cerrar() }}>Guardar</Boton></>}><div className="form">
+    <Campo label="Nombre"><Texto valor={a.nombre} alCambiar={(nombre) => set({ nombre })} /></Campo><Campo label="Qué hace"><Area filas={2} valor={a.descripcion} alCambiar={(descripcion) => set({ descripcion })} /></Campo>
+    <section><h2>Planes</h2>{a.planes.map((p) => <article className="linea" key={p.id}><div className="linea-top"><Texto aria-label="Nombre del plan" valor={p.nombre} alCambiar={(nombre) => plan(p.id, { nombre })} /><button type="button" className="icono" aria-label={`Quitar ${p.nombre}`} onClick={() => set({ planes: a.planes.filter((x) => x.id !== p.id) })}><Trash2 size={16} /></button></div><div className="rejilla tres"><Campo label="Implementación"><Numero prefijo="$" valor={p.implementacion} alCambiar={(implementacion) => plan(p.id, { implementacion })} /></Campo><Campo label="Mensual"><Numero prefijo="$" valor={p.mensual} alCambiar={(mensual) => plan(p.id, { mensual })} /></Campo><Campo label="Se cobra por"><Elegir valor={p.porUnidad} alCambiar={(porUnidad) => plan(p.id, { porUnidad: porUnidad || undefined })} opciones={[['', 'Valor fijo'], ['socios', 'Cada socio'], ['usuarios', 'Cada usuario'], ['sedes', 'Cada sede']]} /></Campo></div></article>)}
+      <button type="button" className="enlace" onClick={() => set({ planes: [...a.planes, { id: crypto.randomUUID(), nombre: '', implementacion: 0, mensual: 0 }] })}><Plus size={15} />Agregar plan</button></section>
+    <section><h2>Enlaces para administrarla</h2>{a.enlaces.map((l, i) => <div className="rejilla" key={i}><Texto aria-label="Nombre del enlace" valor={l.t} alCambiar={(t) => enlace(i, { t })} /><Texto aria-label="Dirección" type="url" valor={l.url} alCambiar={(url) => enlace(i, { url })} /></div>)}
+      <button type="button" className="enlace" onClick={() => set({ enlaces: [...a.enlaces, { t: '', url: 'https://' }] })}><Plus size={15} />Agregar enlace</button></section></div></Modal>
+}
+export function AppsDueno() {
+  const { apps, empresa } = useDatos(), [f, setF] = useState<AppPropia>()
+  return <div className="pagina"><header className="saludo"><h1>Mis apps</h1><Boton v="primario" onClick={() => setF({ id: crypto.randomUUID(), empresaId: empresa!.id, creado: new Date().toISOString(), actualizado: '', nombre: '', enlaces: [], planes: [] })}><Plus size={18} />Agregar app</Boton></header><AvisoReglas />
+    {!apps.some((a) => /biofutbol/i.test(a.nombre)) ? <div className="bloque"><h2>BioFutbol</h2><p>Agrégala con sus planes, precios y enlaces ya cargados.</p><Boton v="primario" onClick={() => { guardar('apps', biofutbol(empresa!.id)); aviso('BioFutbol agregada') }}>Agregar BioFutbol</Boton></div> : null}
+    <PaginaApps editar={apps.length ? <div className="grupo-bot">{apps.map((a) => <Boton key={a.id} onClick={() => setF(a)}><Pencil size={16} />Editar {a.nombre}</Boton>)}</div> : null} />{f ? <FichaApp key={f.id} inicial={f} cerrar={() => setF(undefined)} /> : null}</div>
+}

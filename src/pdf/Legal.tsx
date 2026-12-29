@@ -7,7 +7,8 @@ import { fechaLarga, idTexto, nombreVisible } from '../domain/formato'
 import { Encabezado, Firma, GRIS, Pie, s } from './base'
 import { TablaItems } from './Comercial'
 
-const Rico = ({ t }: { t: string }) => <>{t.split(/(\*\*[^*]+\*\*)/).filter(Boolean).map((p, i) => p.startsWith('**') ? <Text key={i} style={{ fontWeight: 600 }}>{p.slice(2, -2)}</Text> : <Text key={i}>{p}</Text>)}</>
+// La puntuación viaja con la negrita: separada, el PDF la parte con un guion al final del renglón.
+const Rico = ({ t }: { t: string }) => <>{t.split(/(\*\*[^*]+\*\*[,.;:]?)/).filter(Boolean).map((p, i) => p.startsWith('**') ? <Text key={i} style={{ fontWeight: 600 }}>{p.replace(/\*\*/g, '')}</Text> : <Text key={i}>{p}</Text>)}</>
 
 const GAR = { fontFamily: 'Garamond', fontSize: 11.6, lineHeight: 1.36 }
 
@@ -23,12 +24,18 @@ export function Legal({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
     if (b.tipo === 'vineta') return <View key={i} style={[s.fila, { paddingLeft: 10, marginBottom: 2.5 }]}><Text style={{ width: 12, color: e.colorAcento }}>•</Text><Text style={{ flex: 1 }}><Rico t={b.texto} /></Text></View>
     return <Text key={i} style={{ textAlign: b.texto.length > 90 ? 'justify' : 'left', marginBottom: 5 }}><Rico t={b.texto} /></Text>
   }
+  /** Cada título va unido a su primer texto, para que nunca quede solo al pie de una hoja. */
+  const unir = (l: Bloque[], desde: number) => l.map((b, i) => {
+    const sig = l[i + 1], junta = (x?: Bloque, y?: Bloque) => x?.tipo === 'titulo' && !!y && (y.tipo === 'parrafo' || y.tipo === 'vineta') && y.texto.length < 900
+    if (junta(l[i - 1], b)) return null
+    return junta(b, sig) ? <View key={i} wrap={false}>{pintar(b, i + desde)}{pintar(sig, i + 1 + desde)}</View> : pintar(b, i + desde)
+  })
   return <Document title={`${d.titulo} ${d.numero ?? ''}`} author={nombreVisible(e)} language="es-CO">
     <Page size="LETTER" style={[s.pagina, { paddingHorizontal: 56 }]}>
       <View style={s.cuerpo}>
       <Encabezado e={e} titulo={d.titulo ?? 'Documento'} numero={d.numero} nota={d.estado === 'anulado' ? 'ANULADO' : undefined} />
       <Text style={{ color: GRIS, fontSize: 8, textAlign: 'right', marginTop: -12, marginBottom: 14 }}>{fechaLarga(d.fecha)}</Text>
-      <View style={GAR}>{bloques.slice(0, corte).map(pintar)}</View>
+      <View style={GAR}>{unir(bloques.slice(0, corte), 0)}</View>
       {/* Las firmas nunca quedan solas en una hoja: viajan con el último texto. */}
       <View wrap={false}>
         <View style={GAR}>{bloques.slice(corte).map((b, i) => pintar(b, i + corte))}</View>

@@ -58,7 +58,7 @@ export interface Empresa extends Identidad {
   demo?: boolean
 }
 
-export interface Tercero extends Base, Identidad { rol: 'cliente' | 'proveedor' | 'ambos'; contacto?: string; notas?: string }
+export interface Tercero extends Base, Identidad { encargado?: string; rol: 'cliente' | 'proveedor' | 'ambos'; contacto?: string; notas?: string }
 
 export type Condicion = '' | 'nuevo' | 'usado'
 export type TarifaIva = 19 | 5 | 0 | 'EXC'
@@ -88,6 +88,16 @@ export type Estado = 'borrador' | 'emitido' | 'aceptado' | 'rechazado' | 'anulad
 export interface Documento extends Base {
   tipo: TipoDocumento
   estado: Estado
+  /** Persona del equipo que lo creó; usa su propio consecutivo. Sin definir: es del dueño. */
+  encargado?: string
+  elaboradoPor?: string
+  /** Documento de una persona del equipo que el dueño ya firmó o pagó: ella no lo puede cambiar. */
+  firmado?: boolean
+  /** Cuenta de cobro que una persona del equipo le hace a la empresa, y el periodo que cobra (fecha de inicio). */
+  emisor?: string
+  periodo?: string
+  /** Informe de actividades que acompaña la cuenta de cobro. */
+  informe?: { titulo: string; items: string[] }[]
   numero?: string
   consecutivo?: number
   fecha: string
@@ -124,4 +134,48 @@ export interface Documento extends Base {
   titulo?: string
   campos?: Record<string, string>
   cuerpo?: string
+}
+
+/** Persona del equipo por prestación de servicios. */
+export interface Persona extends Base {
+  nombre: string; numeroId: string; municipio?: string; direccion?: string; correo?: string; telefono?: string
+  cargo: string
+  /** Iniciales que distinguen sus consecutivos: COT-XX-0001. */
+  serie: string
+  inicio: string; fin?: string
+  /** Honorarios fijos de la etapa inicial y su duración en días. */
+  basico: number; diasEtapa: number
+  pctNuevo: number; pctRecaudo: number; gracia: number
+  banco?: { banco: string; tipo: string; numero: string; llave?: string }
+  firma?: string | null
+  terceroId?: string
+  /** Cuenta con la que ingresa. */
+  uid?: string; correoAcceso?: string; activo?: boolean
+  /** Periodos ya pagados (fecha de inicio). */
+  pagados?: string[]
+}
+export interface PlanApp { id: string; nombre: string; implementacion: number; mensual: number; porUnidad?: string }
+/** App propia que se vende por suscripción. */
+export interface AppPropia extends Base { nombre: string; descripcion?: string; web?: string; enlaces: { t: string; url: string }[]; planes: PlanApp[] }
+export interface ClienteApp extends Base {
+  encargado?: string; appId: string; nombre: string; contacto?: string; telefono?: string; correo?: string; numeroId?: string; municipio?: string
+  planId?: string; unidades?: number; implementacion: number; mensual: number
+  /** Próxima fecha de pago. */
+  corte?: string
+  estado: 'prospecto' | 'activo' | 'suspendido' | 'retirado'
+  /** Lo consiguió la persona encargada: su primer pago paga comisión de cliente nuevo. */
+  captado?: boolean
+  terceroId?: string; notas?: string
+}
+export interface PagoApp extends Base { encargado?: string; clienteId: string; cliente: string; app: string; clase: 'nuevo' | 'mensualidad'; valor: number; fecha: string; corte: string; confirmado: boolean }
+export type Red = 'facebook' | 'instagram' | 'tiktok'
+export interface Escena { id: string; visual: string; voz: string }
+export interface Actividad extends Base {
+  encargado?: string; clase: 'publicacion' | 'reunion' | 'guion'
+  titulo: string; fecha: string; hora?: string; estado: string
+  appId?: string; clienteId?: string; texto?: string; enlace?: string
+  redes?: Red[]; formato?: string; hashtags?: string; imagen?: string; comentario?: string
+  alcance?: number; interacciones?: number
+  duracion?: number
+  escenas?: Escena[]; guionId?: string
 }

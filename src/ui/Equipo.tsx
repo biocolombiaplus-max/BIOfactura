@@ -133,7 +133,7 @@ export function PaginaEquipo() {
   const pend = (p: Persona) => [[pagos.filter((x) => x.encargado === p.id && !x.confirmado).length, 'pagos por confirmar'], [actividades.filter((x) => x.encargado === p.id && x.estado === 'revision').length, 'publicaciones por aprobar'], [documentos.filter((d) => d.encargado === p.id && !d.firmado && d.estado === 'emitido' && (d.emisor || d.tipo === 'legal')).length, 'documentos por firmar o pagar']].filter(([n]) => n).map(([n, t]) => `${n} ${t}`).join(', ')
   return <div className="pagina"><header className="saludo"><h1>Mi equipo</h1><Boton v="primario" onClick={() => setF(personaNueva(empresa!.id, hoy()))}><Plus size={18} />Agregar persona</Boton></header><AvisoReglas />
     {personas.length ? <ul className="filas">{personas.map((p) => <li key={p.id}><a href={'#/equipo/' + p.id}><span className="inicial">{p.nombre[0]}</span><span className="f-prin"><b>{p.nombre}</b><small>{pend(p) || p.cargo}</small></span>{pend(p) ? <span className="estado e-ambar">Pendiente</span> : null}</a></li>)}</ul> : <p className="vacio">Agrega a quien te presta servicios. Desde aquí creas su contrato, su usuario y su clave, y revisas sus comisiones.</p>}
-    {contratos.length ? <section><h2>Contratos del equipo</h2><Filas docs={contratos} /></section> : null}
+    {contratos.length ? <section><h2>Contratos del equipo</h2><Filas borrar docs={contratos} /></section> : null}
     {f ? <FichaPersona inicial={f} cerrar={() => setF(undefined)} /> : null}</div>
 }
 export function PaginaPersona({ id }: { id: string }) {

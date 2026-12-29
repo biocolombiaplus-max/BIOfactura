@@ -94,7 +94,7 @@ function Contratos() {
   const { empresa, documentos } = useDatos(), lista = PLANTILLAS, hechos = recientes(documentos.filter((d) => d.tipo === 'legal' && espacioDoc(d) === 'bio'))
   return <div className="pagina"><h1>Contratos, convenios y actas</h1><p className="tenue">Elige una plantilla, completa los datos y descarga. Si partes de una cotización, el cliente, los ítems y el valor se llenan solos. Son modelos generales: pide a tu abogado que los revise antes de usarlos en negocios importantes.</p>
     {[...new Set(lista.map((p) => p.grupo))].map((g) => <section key={g}><h2>{g}</h2><div className="crear-lista">{lista.filter((p) => p.grupo === g).map((p) => <button key={p.id} onClick={() => abrirNuevo(legalDesde(p, nuevoDocumento(empresa!, 'legal')))}><Petalo color={colorDoc('legal')} alto={28} /><span><b>{p.nombre}</b><small>{p.ayuda}</small></span></button>)}</div></section>)}
-    {hechos.length ? <section><h2>Creados</h2><Filas docs={hechos} /></section> : null}</div>
+    {hechos.length ? <section><h2>Creados</h2><Filas borrar docs={hechos} /></section> : null}</div>
 }
 
 function Contactos() {

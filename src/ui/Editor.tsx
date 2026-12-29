@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Ban, Copy, Download, FileCode2, Mail, MessageCircle, Minus, Package, Pencil, Plus, Trash2, Share2 } from 'lucide-react'
 import type { Documento, Linea, Producto, Retencion, Tercero, TipoComercial } from '../domain/types'
 import { r2, saldo, totales, totalLinea, usaValor, valorDoc } from '../domain/calculo'
-import { bloqueado, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nombreDoc, nuevoDocumento, pagoTexto, pideCobro, sinTercero } from '../domain/documentos'
+import { bloqueado, borrable, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp, META, nombreDoc, nuevoDocumento, pagoTexto, pideCobro, sinTercero } from '../domain/documentos'
 import { admiteEntrega, camposEntrega, entregaInicial, filasEntrega, ladoEntrega } from '../domain/entrega'
 import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
 import { periodos } from '../domain/equipo'
@@ -13,6 +13,7 @@ import { generarPdf, nombreArchivo } from '../pdf/generar'
 import { aIva, detalleDe, EstadoEquipo, FichaProducto, FichaTercero, IVAS, productoNuevo, terceroNuevo } from './fichas'
 import { Area, aviso, Boton, Buscador, Campo, descargar, Elegir, Foto, ir, Modal, Numero, Petalo, Texto } from './kit'
 import { terceroDePersona } from '../data/equipo'
+import { espacioDoc } from '../domain/espacios'
 import { esFirmable, porFirmar } from '../domain/firmas'
 import { FirmasContrato } from './Firmas'
 import { Vista } from './Vista'
@@ -32,7 +33,7 @@ type Poner = (p: Partial<Documento> | ((d: Documento) => Partial<Documento>)) =>
 function Hoja({ inicial }: { inicial: Documento }) {
   const { empresa: actual, terceros, documentos, productos, yo, personas } = useDatos(), dueno = !yo
   const [d, setD] = useState<Documento>(() => (['orden_compra', 'legal'].includes(inicial.tipo) && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' || (dueno && inicial.encargado && !inicial.firmado && inicial.estado === 'emitido' && (inicial.emisor || inicial.tipo === 'legal')) || (inicial.plantilla === 'ops' && !inicial.firmado && inicial.estado === 'emitido') ? 'form' : 'pdf')
-  const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'borrar' | 'anular' | 'emitir'>(), [ocupado, setOcupado] = useState(false)
+  const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'anular' | 'emitir'>(), [borrando, setBorrando] = useState(false), [ocupado, setOcupado] = useState(false)
   const pend = useRef<Documento>(undefined)
   const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
   const set: Poner = (p) => setD((x) => { const y = { ...x, ...(typeof p === 'function' ? p(x) : p) }; pend.current = y; return y })
@@ -133,19 +134,29 @@ function Hoja({ inicial }: { inicial: Documento }) {
           {d.emisor || (yo && d.plantilla === 'ops') ? null : <button onClick={() => { const n = nuevoDocumento(actual!, d.tipo); abrirNuevo({ ...d, encargado: undefined, elaboradoPor: undefined, firmado: undefined, firmas: undefined, id: n.id, creado: n.creado, actualizado: '', fecha: n.fecha, vence: n.vence, estado: 'borrador', numero: undefined, consecutivo: undefined, hora: undefined, terceroSnap: undefined, empresaSnap: undefined, lineas: d.lineas.map((l) => ({ ...l, id: crypto.randomUUID() })) }) }}><Copy size={17} />Duplicar</button>}
           {esElectronico(d) ? <button onClick={xml}><FileCode2 size={17} />XML para DIAN (sin firmar)</button> : null}
           {!bloqueado(d) && !(yo && (d.firmado || d.plantilla === 'ops')) && d.estado !== 'anulado' ? <button className="rojo" onClick={() => setConfirmar('anular')}><Ban size={17} />Anular</button> : null}
+          {dueno && borrable(d) ? <button className="rojo" onClick={() => setBorrando(true)}><Trash2 size={17} />Eliminar</button> : null}
         </div>
         {bloqueado(d) ? <p className="tenue">Las facturas y notas emitidas no se editan. Si hay un error, corrígelo con una nota crédito o débito.</p> : null}
       </div>
         : <Formulario d={d} set={set} t={t} abrirFicha={setFicha} />}
-      {!fijo && d.estado === 'borrador' ? <Boton v="peligro" onClick={() => setConfirmar('borrar')}><Trash2 size={16} />Eliminar borrador</Boton> : null}
+      {!fijo && d.estado === 'borrador' ? <Boton v="peligro" onClick={() => setBorrando(true)}><Trash2 size={16} />Eliminar borrador</Boton> : null}
     </div>
     <Vista crear={hacer} clave={clave} />
     {ficha ? <FichaTercero inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={(x) => set({ terceroId: x.id })} /> : null}
-    {confirmar ? <Modal titulo={confirmar === 'emitir' ? `Emitir ${nombre.toLowerCase()}` : confirmar === 'borrar' ? 'Eliminar borrador' : `Anular ${nombre.toLowerCase()}`} cerrar={() => setConfirmar(undefined)} pie={<><Boton onClick={() => setConfirmar(undefined)}>Cancelar</Boton>
-      <Boton v="primario" onClick={() => { if (confirmar === 'emitir') return void finalizar(); if (confirmar === 'borrar') { pend.current = undefined; nuevos.delete(d.id); borrar('documentos', d.id); aviso('Borrador eliminado'); return ir('') } setD(guardar('documentos', { ...d, estado: 'anulado' })); setConfirmar(undefined); aviso('Documento anulado') }}>{confirmar === 'emitir' ? 'Emitir' : confirmar === 'borrar' ? 'Eliminar' : 'Anular'}</Boton></>}>
-      {confirmar === 'emitir' ? <><p>Recibirá un número consecutivo y ya no se podrá editar.</p><p className="alerta">La app todavía no transmite a la DIAN. Este PDF es de control interno: la factura electrónica válida debes expedirla en el servicio gratuito de la DIAN o con tu proveedor actual.</p></> : confirmar === 'borrar' ? <p>No se puede deshacer.</p> : <p>Conservará su número y aparecerá como anulado.</p>}
+    {borrando ? <EliminarDocumento d={d} cerrar={() => setBorrando(false)} antes={() => { pend.current = undefined }} listo={() => ir(yo ? 'documentos' : { empresa: 'equipo', apps: 'documentos-apps', bio: d.tipo === 'legal' ? 'contratos' : 'documentos', inicio: '' }[espacioDoc(d)])} /> : null}
+    {confirmar ? <Modal titulo={confirmar === 'emitir' ? `Emitir ${nombre.toLowerCase()}` : `Anular ${nombre.toLowerCase()}`} cerrar={() => setConfirmar(undefined)} pie={<><Boton onClick={() => setConfirmar(undefined)}>Cancelar</Boton>
+      <Boton v="primario" onClick={() => { if (confirmar === 'emitir') return void finalizar(); setD(guardar('documentos', { ...d, estado: 'anulado' })); setConfirmar(undefined); aviso('Documento anulado') }}>{confirmar === 'emitir' ? 'Emitir' : 'Anular'}</Boton></>}>
+      {confirmar === 'emitir' ? <><p>Recibirá un número consecutivo y ya no se podrá editar.</p><p className="alerta">La app todavía no transmite a la DIAN. Este PDF es de control interno: la factura electrónica válida debes expedirla en el servicio gratuito de la DIAN o con tu proveedor actual.</p></> : <p>Conservará su número y aparecerá como anulado.</p>}
     </Modal> : null}
   </div>
+}
+
+/** Confirma y elimina. Dice qué documento es y qué cambia al quitarlo. */
+export function EliminarDocumento({ d, cerrar, antes, listo }: { d: Documento; cerrar: () => void; antes?: () => void; listo?: () => void }) {
+  const { terceros } = useDatos(), n = nombreDoc(d), quien = d.terceroSnap?.nombre ?? terceros.find((t) => t.id === d.terceroId)?.nombre
+  const ojo = d.firmado && d.plantilla === 'ops' ? 'Ya lo firmaron las dos partes. Descarga primero el PDF: es tu prueba del acuerdo.' : d.tipo === 'recibo' && d.origenId && d.estado !== 'anulado' ? 'La factura que paga volverá a quedar por cobrar.' : d.encargado ? 'También desaparece de la app de tu equipo.' : ''
+  return <Modal titulo="Eliminar documento" cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={() => { antes?.(); nuevos.delete(d.id); borrar('documentos', d.id); aviso('Documento eliminado'); cerrar(); listo?.() }}>Eliminar</Boton></>}>
+    <p><b>{n}{d.numero ? ` ${d.numero}` : ', borrador'}</b>{quien ? <><br />{quien}</> : null}</p>{ojo ? <p className="alerta">{ojo}</p> : null}<p>No se puede deshacer.{d.numero ? ' Su número no se vuelve a usar.' : ''}</p></Modal>
 }
 
 export const Estado = ({ d, documentos }: { d: Documento; documentos?: Documento[] }) => {

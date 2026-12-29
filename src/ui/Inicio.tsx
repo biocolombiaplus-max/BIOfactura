@@ -1,9 +1,9 @@
 /** La central y la portada de cada negocio. Lo de equipos biomédicos y lo de las apps nunca se mezcla en una misma lista. */
-import type { ReactNode } from 'react'
-import { AppWindow, ArrowRight, Bell, CalendarDays, Check, ChevronRight, ClipboardList, FileText, Handshake, HandCoins, Home, LayoutGrid, Link2, MessageCircle, Microscope, Package, PenLine, Plus, ScrollText, Settings, ShieldCheck, Target, Users, UsersRound } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { AppWindow, ArrowRight, Bell, CalendarDays, Check, ChevronRight, ClipboardList, FileText, Handshake, HandCoins, Home, LayoutGrid, Link2, MessageCircle, Microscope, Package, PenLine, Plus, ScrollText, Settings, ShieldCheck, Target, Trash2, Users, UsersRound } from 'lucide-react'
 import type { Documento, TipoComercial } from '../domain/types'
 import { r2, saldo, valorDoc } from '../domain/calculo'
-import { colorDoc, META, nombreDoc, nuevoDocumento } from '../domain/documentos'
+import { borrable, colorDoc, META, nombreDoc, nuevoDocumento } from '../domain/documentos'
 import { APP, espacioDoc, type Espacio } from '../domain/espacios'
 import { fechaCorta, fechaLarga, hoy, pesos, sumarDias } from '../domain/formato'
 import { porFirmar } from '../domain/firmas'
@@ -13,7 +13,7 @@ import { abrirFutbol, useFutbol } from '../data/futbol'
 import { hayNube, useDatos } from '../data/store'
 import { PagosPorConfirmar } from './Clientes'
 import { EnEquipo } from './Cuenta'
-import { abrirNuevo, Estado } from './Editor'
+import { abrirNuevo, EliminarDocumento, Estado } from './Editor'
 import { MisApps } from './Futbol'
 import { LogoMarca } from './marca'
 import type { Nav } from './Modulo'
@@ -29,11 +29,11 @@ export const nuevoDe = (e: Parameters<typeof nuevoDocumento>[0], t: TipoComercia
 export const recientes = (l: Documento[]) => [...l].sort((a, b) => b.fecha.localeCompare(a.fecha) || b.creado.localeCompare(a.creado))
 const suma = (l: number[]) => r2(l.reduce((s, x) => s + x, 0)), cuantos = (n: number, uno: string, varios: string) => `${n} ${n === 1 ? uno : varios}`
 
-export function Filas({ docs, porSaldo }: { docs: Documento[]; porSaldo?: boolean }) {
-  const { documentos, terceros } = useDatos()
-  return <ul className="filas">{docs.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}>{d.marca ? <LogoMarca m={d.marca} t={34} /> : <span className="ficha-doc"><Petalo color={colorDoc(d.tipo)} /></span>}
-    <span className="f-prin"><b>{(d.terceroSnap ?? terceros.find((t) => t.id === d.terceroId))?.nombre ?? (d.tipo === 'orden_compra' ? 'Sin proveedor' : 'Sin contacto')}</b><small>{d.marca ? d.marca.nombre + ' · ' : ''}{nombreDoc(d)} {d.numero ?? ''} · {fechaCorta(d.fecha)}</small></span>
-    <span className="f-val">{d.tipo !== 'legal' && d.tipo !== 'remision' && valorDoc(d) ? <b>{pesos(porSaldo ? saldo(d, documentos) : valorDoc(d))}</b> : null}<Estado d={d} documentos={documentos} /></span></a></li>)}</ul>
+export function Filas({ docs, porSaldo, borrar }: { docs: Documento[]; porSaldo?: boolean; borrar?: boolean }) {
+  const { documentos, terceros, yo } = useDatos(), [quitar, setQuitar] = useState<Documento>(), con = borrar && !yo
+  return <><ul className={'filas' + (con ? ' con-borrar' : '')}>{docs.map((d) => <li key={d.id}><a href={'#/documento/' + d.id}>{d.marca ? <LogoMarca m={d.marca} t={34} /> : <span className="ficha-doc"><Petalo color={colorDoc(d.tipo)} /></span>}
+    <span className="f-prin"><b>{(d.terceroSnap ?? terceros.find((t) => t.id === d.terceroId))?.nombre ?? (d.tipo === 'orden_compra' ? 'Sin proveedor' : 'Sin contacto')}</b><small>{d.marca ? d.marca.nombre + ' · ' : ''}{[d.numero, nombreDoc(d), fechaCorta(d.fecha)].filter(Boolean).join(' · ')}</small></span>
+    <span className="f-val">{d.tipo !== 'legal' && d.tipo !== 'remision' && valorDoc(d) ? <b>{pesos(porSaldo ? saldo(d, documentos) : valorDoc(d))}</b> : null}<Estado d={d} documentos={documentos} /></span></a>{con && borrable(d) ? <button type="button" className="icono" aria-label={`Eliminar ${d.numero ?? 'borrador'}`} onClick={() => setQuitar(d)}><Trash2 size={18} /></button> : null}</li>)}</ul>{quitar ? <EliminarDocumento d={quitar} cerrar={() => setQuitar(undefined)} /> : null}</>
 }
 
 /** Las cuentas de BIO Colombia, sin nada de las apps. */

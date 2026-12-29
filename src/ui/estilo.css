@@ -277,3 +277,5 @@ h1{font:700 28px/1.2 Franklin,sans-serif;letter-spacing:-.022em}h2{font-size:17p
 .mas-prod,.cuenta-prod button{width:42px;height:42px;flex:none;border-radius:50%;display:grid;place-items:center;border:1px solid var(--linea);background:#fff;color:var(--morado);padding:0}.mas-prod{background:var(--morado);border-color:var(--morado);color:#fff}.cuenta-prod{display:flex;align-items:center;gap:4px;padding-right:12px;flex:none}.cuenta-prod b{min-width:26px;text-align:center}
 @media(max-width:760px){.busca-prod{grid-template-columns:1fr}}
 .elegir-prod .filas{overflow:hidden}
+.con-borrar li{display:flex;align-items:center}.con-borrar li>a:first-child{flex:1;min-width:0;width:auto;padding-right:6px}.con-borrar .icono{flex:none;margin-right:8px;color:var(--gris)}
+dialog .cuerpo>.alerta{margin:12px 0}

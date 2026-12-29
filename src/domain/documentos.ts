@@ -18,6 +18,8 @@ export const colorDoc = (t: TipoDocumento) => (t === 'legal' ? '#3E3A73' : META[
 export const nombreDoc = (d: Pick<Documento, 'tipo' | 'titulo'>) => (d.tipo === 'legal' ? d.titulo || 'Documento' : META[d.tipo].nombre)
 
 /** Una factura o nota emitida no se edita ni se borra: se corrige con una nota. */
+/** Lo que el dueño puede eliminar: todo menos una factura o nota emitida y una cuenta de cobro ya pagada. */
+export const borrable = (d: Documento) => !bloqueado(d) && !(d.emisor && d.firmado)
 export const bloqueado = (d: Documento) => d.estado !== 'borrador' && (d.tipo === 'factura' || d.tipo === 'nota_credito' || d.tipo === 'nota_debito')
 
 export const numeracionInicial = (): Record<TipoDocumento, Numeracion> => ({

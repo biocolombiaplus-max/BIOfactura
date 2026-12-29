@@ -8,3 +8,4 @@ dist-portable
 .env*
 *.p12
 *.pfx
+*.tsbuildinfo

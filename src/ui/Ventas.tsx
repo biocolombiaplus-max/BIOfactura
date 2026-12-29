@@ -3,11 +3,12 @@ import { useState } from 'react'
 import { ArrowRight, Check, MessageCircle, Plus } from 'lucide-react'
 import type { ClienteApp, Etapa } from '../domain/types'
 import { enlaceWhatsapp, pagoTexto } from '../domain/documentos'
-import { diasPara } from '../domain/equipo'
+import { diasPara, periodos } from '../domain/equipo'
 import { fechaCorta, hoy, nombreVisible, pesos, sumarDias } from '../domain/formato'
 import { contactado, etapaDe, mensajeCobro, mensajeVenta, mover, nivelCobro, NIVELES, PASOS, pasoDe, recordado, siguiente, ultimo, type NivelCobro } from '../domain/ventas'
 import { guardar, leer, useDatos } from '../data/store'
 import { FichaCliente, nuevoCliente } from './Clientes'
+import { PanelCartera } from './Ganancias'
 import { colorApp, FiltroApps, LogoApp, NombreApp } from './marca'
 import { aviso, Boton, ir } from './kit'
 
@@ -52,15 +53,16 @@ export const FilaSeguimiento = ({ c, ver }: { c: ClienteApp; ver: (c: ClienteApp
 export const seguimientosDeHoy = (l: ClienteApp[]) => l.filter((c) => c.estado === 'prospecto' && (!c.seguimiento || c.seguimiento <= hoy())).sort(porFecha)
 
 export function FilaCobro({ c, n, ver }: { c: ClienteApp; n: NivelCobro; ver: (c: ClienteApp, pagar?: boolean) => void }) {
-  const { apps, yo, personas } = useDatos(), a = apps.find((x) => x.id === c.appId), p = yo ?? personas.find((x) => x.id === c.encargado), d = diasPara(c.corte!, hoy()), av = ultimo(c, 'Recordatorio de pago'), plazo = p && sumarDias(c.corte!, p.gracia), gana = p && plazo! >= hoy() ? c.mensual * p.pctRecaudo / 100 : 0
-  return <li className="con-botones"><button className="fila-abrir" onClick={() => ver(c)}><LogoApp a={a} /><span className="f-prin libre"><b>{c.nombre}</b><small><NombreApp a={a} /> · {d < 0 ? `venció hace ${-d} ${d === -1 ? 'día' : 'días'}` : d === 0 ? 'paga hoy' : `paga el ${fechaCorta(c.corte!)}`}{av ? `, recordado el ${fechaCorta(av)}` : ''}{yo && gana ? `. Si paga hasta el ${fechaCorta(plazo!)} ganas ${pesos(gana)}` : ''}</small></span><b>{pesos(c.mensual)}</b></button>
+  const { apps, yo, personas } = useDatos(), a = apps.find((x) => x.id === c.appId), p = yo ?? personas.find((x) => x.id === c.encargado), d = diasPara(c.corte!, hoy()), av = ultimo(c, 'Recordatorio de pago'), ya = p && d >= 0 || p?.pctTarde === undefined, plazo = p && (d >= 0 && p.pctTarde !== undefined ? c.corte! : sumarDias(c.corte!, p.gracia)), gana = p && plazo! >= hoy() ? c.mensual * (ya ? p.pctRecaudo : p.pctTarde!) / 100 : 0, quedan = plazo ? diasPara(plazo, hoy()) : 0
+  return <li className="con-botones"><button className="fila-abrir" onClick={() => ver(c)}><LogoApp a={a} /><span className="f-prin libre"><b>{c.nombre}</b><small><NombreApp a={a} /> · {d < 0 ? `venció hace ${-d} ${d === -1 ? 'día' : 'días'}` : d === 0 ? 'paga hoy' : `paga el ${fechaCorta(c.corte!)}`}{av ? `, recordado el ${fechaCorta(av)}` : ''}{yo && gana ? `. Ganas ${pesos(gana)} si paga hasta el ${fechaCorta(plazo!)}` : ''}</small>{yo && gana && d < 0 && quedan <= 8 ? <span className={'chip-plazo estado e-' + (quedan <= 2 ? 'rojo' : 'ambar')}>{quedan ? `${quedan} ${quedan === 1 ? 'día' : 'días'} con comisión` : 'Último día con comisión'}</span> : null}</span><b>{pesos(c.mensual)}</b></button>
     <div className="grupo-bot"><Boton onClick={() => escribirCobro(c, n)}><MessageCircle size={17} />Recordar</Boton><Boton v="primario" onClick={() => ver(c, true)}><Check size={17} />Ya pagó</Boton></div></li>
 }
 export function PaginaCartera() {
   const { clientesApp, yo, personas } = useDatos(), [app, setApp] = useState(''), { ver, ficha } = useCliente(), f = hoy()
   const l = clientesApp.filter((c) => !app || c.appId === app).map((c) => ({ c, n: nivelCobro(c, f, (yo ?? personas.find((p) => p.id === c.encargado))?.gracia ?? 3) })).filter((x): x is { c: ClienteApp; n: NivelCobro } => !!x.n).sort((a, b) => a.c.corte!.localeCompare(b.c.corte!))
-  const de = (n: NivelCobro) => l.filter((x) => x.n === n), suma = (...n: NivelCobro[]) => l.filter((x) => n.includes(x.n)).reduce((s, x) => s + x.c.mensual, 0)
+  const de = (n: NivelCobro) => l.filter((x) => x.n === n)
+  const unica = personas.length === 1 ? personas[0] : undefined, quien = yo ?? unica, desde = (quien && periodos(quien, f).findLast((x) => x.desde <= f)?.desde) || f.slice(0, 8) + '01'
   return <div className="pagina"><header><h1>Cobros a clientes</h1><p className="tenue sin">Empieza por arriba. El mensaje sale escrito según los días que lleva cada pago.</p></header><FiltroApps valor={app} alCambiar={setApp} />
-    {l.length ? <dl className="cifras"><div className={suma('vencido') ? 'mal' : ''}><dt>Vencido</dt><dd>{pesos(suma('vencido'))}</dd></div><div><dt>En días de gracia</dt><dd>{pesos(suma('gracia'))}</dd></div><div><dt>Hoy y próximos 5 días</dt><dd>{pesos(suma('hoy', 'pronto'))}</dd></div><div><dt>Total de cada mes</dt><dd>{pesos(l.reduce((s, x) => s + x.c.mensual, 0))}</dd></div></dl> : <p className="vacio">Aquí aparecen los clientes activos con su fecha de pago. Se activan al registrar el primer pago.</p>}
+    {l.length ? <PanelCartera p={yo ?? unica} app={app} desde={desde} />: <p className="vacio">Aquí aparecen los clientes activos con su fecha de pago. Se activan al registrar el primer pago.</p>}
     {(Object.keys(NIVELES) as NivelCobro[]).map((n) => { const x = de(n); if (!x.length) return null; const filas = <ul className="filas">{x.map((y) => <FilaCobro key={y.c.id} c={y.c} n={n} ver={ver} />)}</ul>; return n === 'dia' ? <details key={n}><summary>{NIVELES[n].nombre} ({x.length})</summary><div>{filas}</div></details> : <section key={n} className={'cobro-' + n}><h2>{NIVELES[n].nombre} ({x.length})</h2><p className="tenue">{NIVELES[n].ayuda}</p>{filas}</section> })}{ficha}</div>
 }

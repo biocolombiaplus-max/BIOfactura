@@ -1,7 +1,7 @@
 /** Bonos en efectivo por meta. Se miden en dinero nuevo recibido: así el bono siempre es una parte pequeña de lo que ya entró. */
 import type { AppPropia, ClienteApp, Documento, Incentivos, PagoApp, Persona } from './types'
 import { r2 } from './calculo'
-import { comision, pctVentas, periodos, type Periodo } from './equipo'
+import { basicoDe, comision, periodos, resumen, type Periodo } from './equipo'
 import { fechaLarga, pesos, sumarDias } from './formato'
 
 /** Valores que definió el dueño. Los bonos extra quedan en cero: se activan poniéndoles valor. */
@@ -24,7 +24,7 @@ export function avance(p: Persona, per: Periodo, o: Datos, hoy: string): Avance 
   const inc = vigente(p, per)
   if (!inc) return undefined
   const en = (f: string) => f >= per.desde && f <= per.hasta, niveles = [...inc.niveles].sort((a, b) => a.ventas - b.ventas)
-  const nuevos = o.pagos.filter((x) => x.encargado === p.id && x.clase === 'nuevo' && en(x.fecha) && comision(x, p, o.pagos).pct > 0), suma = (l: PagoApp[]) => r2(l.reduce((s, x) => s + x.valor, 0))
+  const nuevos = o.pagos.filter((x) => x.encargado === p.id && x.clase === 'nuevo' && en(x.fecha) && comision(x, p).pct > 0), suma = (l: PagoApp[]) => r2(l.reduce((s, x) => s + x.valor, 0))
   const ventas = suma(nuevos.filter((x) => x.confirmado)), espera = suma(nuevos.filter((x) => !x.confirmado)), nivel = niveles.findLastIndex((n) => ventas >= n.ventas), sig = niveles[nivel + 1]
   // Cada mensualidad cuenta una vez, en el periodo donde termina su plazo. Un cliente que no pagó también cuenta, aunque se suspenda o se retire.
   const plazo = (corte: string) => sumarDias(corte, p.gracia)
@@ -39,20 +39,48 @@ export function avance(p: Persona, per: Periodo, o: Datos, hoy: string): Avance 
   return { inc: { ...inc, niveles }, ventas, espera, nivel, falta: sig ? r2(sig.ventas - ventas) : 0, cartera: { aTiempo, total, cumple: bien }, apps: { lista, cumple: varias }, bonos, total: r2(bonos.reduce((s, b) => s + b.valor, 0)) }
 }
 
+/** Lo que falta para completar el porcentaje mayor sobre la parte que pasó de la meta. Cada pago ya lleva su porcentaje normal. */
+function adicional(p: Persona, per: Periodo, pagos: PagoApp[]) {
+  const v = porVentas(p, r2(resumen(p, pagos, per.desde, per.hasta).lista.filter((c) => c.pago.confirmado && c.pago.clase === 'nuevo' && c.valor > 0).reduce((s, c) => s + c.pago.valor, 0))), valor = r2(v.comExtra - v.exceso * p.pctNuevo / 100)
+  return valor > 0 ? [{ id: 'extra', nombre: `Comisión adicional: ${p.pctAlto} % sobre lo que pasó de ${pesos(p.metaAlta!)}`, valor, detalle: `${pesos(v.exceso)} de ventas nuevas pasaron la meta. Se suma el ${r2(p.pctAlto! - p.pctNuevo)} % que falta para completar el ${p.pctAlto} %.` }] : []
+}
+
 export interface PorPagar { clave: string; nombre: string; detalle: string; valor: number }
 /** Bonos que se cobran en un periodo ya terminado, y la diferencia de los anteriores cuando un pago se confirmó tarde. Ninguno se cobra dos veces. */
 export function bonosPorCobrar(p: Persona, per: Periodo, o: Datos & { documentos: Documento[] }, hoy: string): PorPagar[] {
   const cuentas = o.documentos.filter((d) => d.emisor === p.id && d.estado !== 'anulado' && d.periodo !== per.desde)
-  return periodos(p, per.desde).filter((x) => (x.desde === per.desde ? per.hasta < hoy : cuentas.some((d) => d.periodo === x.desde && d.numero))).flatMap((x) => (avance(p, x, o, hoy)?.bonos ?? []).flatMap((b) => {
+  return periodos(p, per.desde).filter((x) => (x.desde === per.desde ? per.hasta < hoy : cuentas.some((d) => d.periodo === x.desde && d.numero))).flatMap((x) => [...adicional(p, x, o.pagos), ...(avance(p, x, o, hoy)?.bonos ?? [])].flatMap((b) => {
     const clave = `bono:${x.desde}:${b.id}`, ya = r2(cuentas.flatMap((d) => d.lineas).filter((l) => l.productoId === clave).reduce((s, l) => s + l.precio, 0)), valor = r2(b.valor - ya)
     return valor > 0 ? [{ clave, valor, nombre: ya ? `${b.nombre}, diferencia` : b.nombre, detalle: `${b.detalle} Periodo del ${fechaLarga(x.desde)} al ${fechaLarga(x.hasta)}.` }] : []
   }))
 }
 
+type Tarifa = Pick<Persona, 'pctNuevo' | 'pctAlto' | 'metaAlta'>
+/** Comisión por ventas nuevas: el porcentaje normal hasta la meta y el mayor solo sobre lo que pase. */
+export function porVentas(p: Tarifa, ventas: number) {
+  const tope = p.pctAlto && p.metaAlta && p.pctAlto > p.pctNuevo ? p.metaAlta : Infinity, base = Math.min(ventas, tope), exceso = r2(ventas - base)
+  return { base, exceso, comBase: r2(base * p.pctNuevo / 100), comExtra: exceso ? r2(exceso * p.pctAlto! / 100) : 0 }
+}
+/** Mensualidades cobradas: en la fecha o antes, y después dentro del plazo. */
+export interface Cobros { puntual: number; tarde: number }
+export interface Ganancia { inicial?: boolean; basico: number; base: number; exceso: number; comBase: number; comExtra: number; cobros: Cobros; comRecaudo: number; bonos: number; bonoMeta: number; detalleBono: string; nombreMeta?: string; total: number; potencial: number }
+/** La misma cuenta para lo real y para lo simulado. */
+export function calcular(p: Persona, inc: Incentivos | undefined, ventas: number, cobros: Cobros = { puntual: 0, tarde: 0 }, basico = p.basico, otros = 0, detalle = ''): Ganancia {
+  const v = porVentas(p, ventas), comRecaudo = r2(cobros.puntual * p.pctRecaudo / 100 + cobros.tarde * (p.pctTarde ?? 0) / 100), n = [...(inc?.niveles ?? [])].sort((a, b) => a.ventas - b.ventas).findLast((x) => ventas >= x.ventas), bonoMeta = n?.bono ?? 0, bonos = r2(bonoMeta + otros), total = r2(basico + v.comBase + v.comExtra + comRecaudo + bonos)
+  return { basico, ...v, cobros, comRecaudo, bonos, bonoMeta, detalleBono: [n && `Meta ${n.nombre}`, detalle].filter(Boolean).join(', '), nombreMeta: n?.nombre, total, potencial: total }
+}
+/** Lo ganado en un periodo con los pagos confirmados, y a cuánto llegaría con los que faltan por confirmar. */
+export function ganancias(p: Persona, per: Periodo, o: Datos, hoy: string): Ganancia {
+  const basico = basicoDe(p, per)
+  if (per.inicial) return { ...calcular({ ...p }, undefined, 0, undefined, basico), inicial: true }
+  const l = resumen(p, o.pagos, per.desde, per.hasta).lista.filter((c) => c.valor > 0), suma = (clase: PagoApp['clase'], todos: boolean, tarde = false) => r2(l.filter((c) => c.pago.clase === clase && !!c.tarde === tarde && (todos || c.pago.confirmado)).reduce((s, c) => s + c.pago.valor, 0))
+  const x = avance(p, per, o, hoy), extra = x?.bonos.filter((b) => b.id !== 'meta') ?? [], otros = extra.reduce((s, b) => s + b.valor, 0), det = extra.map((b) => b.nombre.replace('Bono por ', '')).join(', ')
+  return { ...calcular(p, x?.inc, suma('nuevo', false), { puntual: suma('mensualidad', false), tarde: suma('mensualidad', false, true) }, basico, otros, det), potencial: calcular(p, x?.inc, suma('nuevo', true), { puntual: suma('mensualidad', true), tarde: suma('mensualidad', true, true) }, basico, otros).total }
+}
 /** Lo que cuesta cada nivel frente a lo que entra ese mes. */
-export const simular = (p: Pick<Persona, 'pctNuevo' | 'pctAlto' | 'metaAlta' | 'basico'>, inc: Incentivos) => [...inc.niveles, ...(p.pctAlto && p.metaAlta ? [{ nombre: `Más de ${pesos(p.metaAlta)}`, ventas: p.metaAlta + 1000000, bono: inc.niveles.findLast((n) => n.ventas <= p.metaAlta! + 1000000)?.bono ?? 0 }] : [])].map((n) => {
-  const pctCom = pctVentas(p, n.ventas), comision = r2(n.ventas * pctCom / 100), gana = p.basico + comision + n.bono
-  return { ...n, comision, pctCom, gana, queda: r2(n.ventas - gana), pct: n.ventas ? Math.round(n.bono / n.ventas * 1000) / 10 : 0 }
+export const simular = (p: Persona, inc: Incentivos) => [...inc.niveles, ...(p.pctAlto && p.metaAlta ? [{ nombre: `Más de ${pesos(p.metaAlta)}`, ventas: p.metaAlta + 1000000 }] : [])].map(({ nombre, ventas }) => {
+  const g = calcular(p, inc, ventas)
+  return { nombre, ventas, bono: g.bonos, comision: r2(g.comBase + g.comExtra), exceso: g.exceso, gana: g.total, queda: r2(ventas - g.total), pct: ventas ? Math.round(g.bonos / ventas * 1000) / 10 : 0 }
 })
 const USUAL: Record<string, number> = { socios: 80, ambulancias: 2, asesores: 5 }
 /** Primer pago usual de una app: implementación y primer mes de un plan corriente. */
@@ -64,7 +92,7 @@ export function primerPago(a: AppPropia): number {
 export const equivale = (falta: number, apps: AppPropia[]) => apps.map((app) => ({ app, valor: primerPago(app) })).filter((x) => x.valor > 0).map((x) => ({ app: x.app, n: Math.ceil(falta / x.valor) }))
 
 /** Frase del contrato para la comisión del mes de más ventas. */
-export const clausulaAlta = (p: Persona, letras: (n: number) => string) => (p.pctAlto && p.metaAlta ? `si los primeros pagos de clientes nuevos recibidos en un mismo periodo superan ${pesos(p.metaAlta)}, la comisión por cliente nuevo de ese periodo es del ${letras(p.pctAlto)} por ciento (${p.pctAlto}%) sobre todos ellos.` : 'no se pacta un porcentaje mayor.')
+export const clausulaAlta = (p: Persona, letras: (n: number) => string) => (p.pctAlto && p.metaAlta ? `si los primeros pagos de clientes nuevos recibidos en un mismo periodo superan ${pesos(p.metaAlta)}, la parte que pase de esa suma paga una comisión del ${letras(p.pctAlto)} por ciento (${p.pctAlto}%). Hasta esa suma se mantiene la comisión por cliente nuevo.` : 'no se pacta un porcentaje mayor.')
 const pct = (n: number) => `${n}%`
 /** Texto de la cláusula de bonos del contrato. */
 export const clausula = (inc: Incentivos | undefined): string => !inc ? 'No se pactan bonos adicionales.' : [

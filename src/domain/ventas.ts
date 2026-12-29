@@ -1,5 +1,5 @@
 /** Proceso de venta y de cobro: pasos, próximos contactos y mensajes listos para cada momento. */
-import type { AppPropia, ClienteApp, Etapa, PagoApp } from './types'
+import type { AppPropia, ClienteApp, Etapa, PagoApp, Persona } from './types'
 import { r2 } from './calculo'
 import { diasPara } from './equipo'
 import { fechaLarga, pesos, sumarDias } from './formato'
@@ -44,10 +44,20 @@ export function mensajeVenta(c: ClienteApp, a: AppPropia | undefined, q: Quien):
   }[etapaDe(c)]
 }
 
+export interface Cartera { recuperado: number; pendiente: number; pct: number; tramos: { id: 'tiempo' | 'tarde' | 'fuera'; clientes: number; valor: number; gana: number }[]; gana: number }
+/** Cartera de las mensualidades: lo recuperado desde una fecha y lo que falta, con la comisión que todavía se puede ganar. */
+export function cartera(clientes: ClienteApp[], pagos: PagoApp[], desde: string, hoy: string, p?: Pick<Persona, 'pctRecaudo' | 'pctTarde' | 'gracia'>): Cartera {
+  const act = clientes.filter((c) => c.estado === 'activo' && c.corte && c.mensual), g = p?.gracia ?? 3, tarde = p ? p.pctTarde ?? p.pctRecaudo : 0
+  const tramo = (id: 'tiempo' | 'tarde' | 'fuera', pct: number, si: (d: number) => boolean) => { const l = act.filter((c) => si(diasPara(c.corte!, hoy))), valor = r2(l.reduce((s, c) => s + c.mensual, 0)); return { id, clientes: l.length, valor, gana: r2(valor * pct / 100) } }
+  const tramos = [tramo('tiempo', p?.pctRecaudo ?? 0, (d) => d >= 0), tramo('tarde', tarde, (d) => d < 0 && d >= -g), tramo('fuera', 0, (d) => d < -g)]
+  const recuperado = r2(pagos.filter((x) => x.clase === 'mensualidad' && x.fecha >= desde && x.fecha <= hoy).reduce((s, x) => s + x.valor, 0)), pendiente = r2(tramos[1].valor + tramos[2].valor)
+  return { recuperado, pendiente, pct: recuperado + pendiente ? Math.floor(recuperado / (recuperado + pendiente) * 100) : 100, tramos, gana: r2(tramos.reduce((s, t) => s + t.gana, 0)) }
+}
+
 export type NivelCobro = 'vencido' | 'gracia' | 'hoy' | 'pronto' | 'dia'
 export const NIVELES: Record<NivelCobro, { nombre: string; ayuda: string }> = {
   vencido: { nombre: 'Vencidos', ayuda: 'Ya pasó el plazo. Llámalos y acuerda una fecha.' },
-  gracia: { nombre: 'En los días de gracia', ayuda: 'Todavía cuentan como pago a tiempo.' },
+  gracia: { nombre: 'Vencieron hace pocos días', ayuda: 'Escríbeles hoy. Todavía hay comisión, y cada día cuenta.' },
   hoy: { nombre: 'Pagan hoy', ayuda: 'Un mensaje corto con los datos de pago.' },
   pronto: { nombre: 'Pagan en los próximos 5 días', ayuda: 'Avísales antes: es lo que más evita la mora.' },
   dia: { nombre: 'Al día', ayuda: '' },
@@ -61,7 +71,7 @@ export function mensajeCobro(c: ClienteApp, app: string, n: NivelCobro, hoy: str
   const hola = `Hola${c.contacto ? ' ' + c.contacto.split(' ')[0] : ''}`, valor = pesos(c.mensual), f = fechaLarga(c.corte), d = c.corte ? -diasPara(c.corte, hoy) : 0
   const t = {
     vencido: `${hola}. La mensualidad de ${app} de ${c.nombre} por ${valor} venció el ${f}, hace ${d} días. Para que el servicio siga activo necesitamos recibir el pago.\n\n¿Qué día puedes hacerlo? Si tienes algún inconveniente, cuéntame y buscamos una solución.`,
-    gracia: `${hola}. La mensualidad de ${app} por ${valor} venció el ${f}. Si ya pagaste, envíame el soporte, por favor. Si no, todavía estás a tiempo de hacerlo hoy.`,
+    gracia: `${hola}. La mensualidad de ${app} por ${valor} venció el ${f}. Si ya pagaste, envíame el soporte, por favor. Si no, ¿puedes hacerlo hoy?`,
     hoy: `${hola}. Hoy es la fecha de pago de ${app}: ${valor}.`,
     pronto: `${hola}. Te recordamos que el ${f} es el pago de ${app}: ${valor}.`,
     dia: `${hola}. Tu próximo pago de ${app} es el ${f}, por ${valor}.`,

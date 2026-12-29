@@ -3,11 +3,11 @@ import type { Actividad, AppPropia, ClienteApp, Documento, Empresa, Linea, PagoA
 import { r2 } from './calculo'
 import { nuevoDocumento, numeracionInicial } from './documentos'
 import { bonosPorCobrar } from './incentivos'
-import { fechaCorta, fechaLarga, municipio, pesos, sumarDias, sumarMes } from './formato'
+import { numero, fechaCorta, fechaLarga, municipio, pesos, sumarDias, sumarMes } from './formato'
 
-/** Comisión que definió el dueño: 10 %, y 12 % en el mes que pase de 6 millones en clientes nuevos. */
-export const COMISION = { pctNuevo: 10, pctAlto: 12, metaAlta: 6000000 }
-export const personaNueva = (empresaId: string, hoy: string): Persona => ({ id: crypto.randomUUID(), empresaId, creado: new Date().toISOString(), actualizado: '', nombre: '', numeroId: '', cargo: 'Gestión comercial y redes sociales', serie: '', inicio: hoy, basico: 600000, diasEtapa: 30, ...COMISION, pctRecaudo: 5, gracia: 3 })
+/** Comisiones que definió el dueño. Mensualidades: 1 % en la fecha o antes, 0,5 % hasta 8 días después, nada desde el día 9. Ventas: 10 %, y 12 % sobre lo que pase de 6 millones en clientes nuevos en el mes. */
+export const COMISION = { pctNuevo: 10, pctAlto: 12, metaAlta: 6000000, pctRecaudo: 1, pctTarde: 0.5, gracia: 8 }
+export const personaNueva = (empresaId: string, hoy: string): Persona => ({ id: crypto.randomUUID(), empresaId, creado: new Date().toISOString(), actualizado: '', nombre: '', numeroId: '', cargo: 'Gestión comercial y redes sociales', serie: '', inicio: hoy, basico: 600000, diasEtapa: 30, ...COMISION })
 export const iniciales = (n: string) => { const p = n.trim().split(/\s+/).filter(Boolean); return ((p[0]?.[0] ?? '') + (p.length > 2 ? p[p.length - 2][0] : p[1]?.[0] ?? '')).normalize('NFD').replace(/[^A-Za-z]/g, '').toUpperCase() }
 export const finEtapa = (p: Persona) => sumarDias(p.inicio, p.diasEtapa - 1)
 
@@ -31,25 +31,20 @@ export const basicoDe = (p: Persona, per: Periodo) => {
   return p.fin && p.fin < per.hasta ? Math.round(p.basico * dias(per.desde, p.fin) / dias(per.desde, per.hasta)) : p.basico
 }
 
-export interface Comision { pago: PagoApp; pct: number; valor: number; motivo: string }
+export interface Comision { pago: PagoApp; pct: number; valor: number; motivo: string; tarde?: boolean }
 /** Se calcula sobre el dinero realmente recibido. Un pago sin confirmar muestra lo que ganaría, pero no suma. */
-export const pctVentas = (p: Pick<Persona, 'pctNuevo' | 'pctAlto' | 'metaAlta'>, ventas: number) => (p.pctAlto && p.metaAlta && ventas > p.metaAlta ? p.pctAlto : p.pctNuevo)
-/** Dinero confirmado de clientes nuevos en el periodo de un pago. */
-const ventasDelPeriodo = (x: PagoApp, p: Persona, pagos: PagoApp[]) => {
-  const per = periodos(p, x.fecha).find((y) => dentro(x.fecha, y.desde, y.hasta))
-  return per ? pagos.reduce((s, y) => (y.encargado === p.id && y.clase === 'nuevo' && y.confirmado && dentro(y.fecha, per.desde, per.hasta) ? s + y.valor : s), 0) : 0
-}
-export function comision(x: PagoApp, p: Persona, pagos: PagoApp[]): Comision {
+export function comision(x: PagoApp, p: Persona): Comision {
   const nada = (motivo: string) => ({ pago: x, pct: 0, valor: 0, motivo })
   if (x.fecha < p.inicio || (p.fin && x.fecha > p.fin)) return nada('Fuera de la vigencia')
   if (x.fecha <= finEtapa(p)) return nada('Primer mes: solo básico')
-  if (x.clase === 'nuevo') { const pct = pctVentas(p, ventasDelPeriodo(x, p, pagos)); return { pago: x, pct, valor: r2(x.valor * pct / 100), motivo: 'Cliente nuevo' } }
+  if (x.clase === 'nuevo') return { pago: x, pct: p.pctNuevo, valor: r2(x.valor * p.pctNuevo / 100), motivo: 'Cliente nuevo' }
   if (x.fecha > sumarDias(x.corte, p.gracia)) return nada(`Pagó después de ${p.gracia} días del corte`)
-  return { pago: x, pct: p.pctRecaudo, valor: r2(x.valor * p.pctRecaudo / 100), motivo: 'Recaudo a tiempo' }
+  const tarde = p.pctTarde !== undefined && x.fecha > x.corte, pct = tarde ? p.pctTarde! : p.pctRecaudo
+  return { pago: x, pct, valor: r2(x.valor * pct / 100), motivo: tarde ? 'Mensualidad pagada después del corte' : 'Mensualidad pagada a tiempo', tarde }
 }
 const dentro = (f: string, a: string, b: string) => f >= a && f <= b
 export function resumen(p: Persona, pagos: PagoApp[], desde: string, hasta: string) {
-  const l = pagos.filter((x) => x.encargado === p.id && dentro(x.fecha, desde, hasta)).sort((a, b) => a.fecha.localeCompare(b.fecha)).map((x) => comision(x, p, pagos))
+  const l = pagos.filter((x) => x.encargado === p.id && dentro(x.fecha, desde, hasta)).sort((a, b) => a.fecha.localeCompare(b.fecha)).map((x) => comision(x, p))
   const suma = (f: (c: Comision) => boolean) => r2(l.filter(f).reduce((s, c) => s + c.valor, 0))
   return { lista: l, ganado: suma((c) => c.pago.confirmado), porConfirmar: suma((c) => !c.pago.confirmado), nuevos: suma((c) => c.pago.confirmado && c.pago.clase === 'nuevo'), recaudo: suma((c) => c.pago.confirmado && c.pago.clase === 'mensualidad') }
 }
@@ -82,14 +77,9 @@ const empresaComoTercero = (e: Empresa): Tercero => ({ id: '', empresaId: e.id, 
 
 /** Comisiones confirmadas que se cobran en un periodo: las suyas y las que se confirmaron después de cobrar un periodo anterior. Ninguna se cobra dos veces. */
 export function porCobrar(p: Persona, per: Periodo, o: { documentos: Documento[]; pagos: PagoApp[] }): Comision[] {
-  const cuentas = o.documentos.filter((d) => d.emisor === p.id && d.estado !== 'anulado' && d.periodo !== per.desde), cobrado = (id: string) => r2(cuentas.flatMap((d) => d.lineas).filter((l) => l.productoId === id).reduce((s, l) => s + l.precio, 0))
+  const cuentas = o.documentos.filter((d) => d.emisor === p.id && d.estado !== 'anulado' && d.periodo !== per.desde), cobrados = new Set(cuentas.flatMap((d) => d.lineas.map((l) => l.productoId)))
   const cerrados = periodos(p, per.hasta).filter((x) => cuentas.some((d) => d.periodo === x.desde && d.numero))
-  return resumen(p, o.pagos, p.inicio, per.hasta).lista.filter((c) => c.pago.confirmado && c.valor > 0 && (c.pago.fecha >= per.desde || cerrados.some((x) => dentro(c.pago.fecha, x.desde, x.hasta)))).flatMap((c) => {
-    const ya = cobrado(c.pago.id)
-    if (!ya) return [c]
-    // Se cobró con el porcentaje normal y un pago confirmado tarde hizo que el mes pasara al mayor: falta la diferencia.
-    return p.pctAlto && c.pct === p.pctAlto && c.pago.clase === 'nuevo' && ya < c.valor && Math.abs(ya - c.pago.valor * p.pctNuevo / 100) < 1 ? [{ ...c, valor: r2(c.valor - ya), motivo: 'Cliente nuevo, diferencia' }] : []
-  })
+  return resumen(p, o.pagos, p.inicio, per.hasta).lista.filter((c) => c.pago.confirmado && c.valor > 0 && !cobrados.has(c.pago.id) && (c.pago.fecha >= per.desde || cerrados.some((x) => dentro(c.pago.fecha, x.desde, x.hasta))))
 }
 export function cuentaDeCobro(p: Persona, e: Empresa, per: Periodo, o: Parameters<typeof informe>[1], hoy: string): Documento {
   const linea = (nombre: string, detalle: string, precio: number, productoId?: string): Linea => ({ id: crypto.randomUUID(), productoId, nombre, detalle, unidad: 'Servicio', cantidad: 1, precio, descuento: 0, iva: 'EXC' })
@@ -97,7 +87,7 @@ export function cuentaDeCobro(p: Persona, e: Empresa, per: Periodo, o: Parameter
   return { ...base, fecha: hoy, encargado: p.id, emisor: p.id, periodo: per.desde, elaboradoPor: p.nombre, empresaSnap: empresaDePersona(p, e), terceroSnap: empresaComoTercero(e),
     asunto: `Servicios prestados del ${fechaLarga(per.desde)} al ${fechaLarga(per.hasta)}`,
     lineas: [...(p.basico ? [linea('Honorarios mensuales', p.cargo, basicoDe(p, per))] : []),
-      ...porCobrar(p, per, o).map((c) => linea(`Comisión del ${c.pct} %: ${c.motivo.toLowerCase()}`, `${c.pago.cliente}, ${c.pago.app}. Pagó ${pesos(c.pago.valor)} el ${fechaCorta(c.pago.fecha)}${c.pago.clase === 'mensualidad' ? `, corte del ${fechaCorta(c.pago.corte)}` : ''}.`, c.valor, c.pago.id)),
+      ...porCobrar(p, per, o).map((c) => linea(`Comisión del ${numero(c.pct)} %: ${c.motivo.toLowerCase()}`, `${c.pago.cliente}, ${c.pago.app}. Pagó ${pesos(c.pago.valor)} el ${fechaCorta(c.pago.fecha)}${c.pago.clase === 'mensualidad' ? `, corte del ${fechaCorta(c.pago.corte)}` : ''}.`, c.valor, c.pago.id)),
       ...bonosPorCobrar(p, per, o, hoy).map((b) => linea(b.nombre, b.detalle, b.valor, b.clave))],
     informe: informe(p, o, per.desde, per.hasta),
     notas: 'Servicios prestados de forma autónoma e independiente, según el contrato de prestación de servicios. Este cobro no corresponde a salario ni a prestaciones sociales.' }

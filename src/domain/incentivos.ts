@@ -4,9 +4,10 @@ import { r2 } from './calculo'
 import { comision, periodos, type Periodo } from './equipo'
 import { fechaLarga, pesos, sumarDias } from './formato'
 
+/** Valores que definió el dueño. Los bonos extra quedan en cero: se activan poniéndoles valor. */
 export const recomendado = (desde: string): Incentivos => ({ desde, activo: true,
-  niveles: [{ nombre: 'Bronce', ventas: 1200000, bono: 60000 }, { nombre: 'Plata', ventas: 2500000, bono: 150000 }, { nombre: 'Oro', ventas: 4000000, bono: 280000 }],
-  cartera: { pct: 90, minimo: 5, bono: 40000 }, apps: { cuantas: 3, bono: 30000 } })
+  niveles: [{ nombre: 'Bronce', ventas: 1500000, bono: 100000 }, { nombre: 'Plata', ventas: 3500000, bono: 200000 }, { nombre: 'Oro', ventas: 6000000, bono: 350000 }],
+  cartera: { pct: 90, minimo: 5, bono: 0 }, apps: { cuantas: 3, bono: 0 } })
 
 /** Condiciones que rigen un periodo. La etapa inicial tiene honorario fijo y no lleva bonos. */
 export function vigente(p: Persona, per: Periodo): Incentivos | undefined {
@@ -69,6 +70,6 @@ export const clausula = (inc: Incentivos | undefined): string => !inc ? 'No se p
   ...inc.niveles.filter((n) => n.bono).map((n) => `- **Meta ${n.nombre}:** ${pesos(n.bono)} si los primeros pagos de clientes nuevos suman ${pesos(n.ventas)} o más.`),
   ...(inc.cartera.bono ? [`- **Cartera al día:** ${pesos(inc.cartera.bono)} si al menos el ${pct(inc.cartera.pct)} de las mensualidades del periodo se paga dentro del plazo de la comisión por recaudo, con un mínimo de ${inc.cartera.minimo} mensualidades.`] : []),
   ...(inc.apps.bono ? [`- **Varias aplicaciones:** ${pesos(inc.apps.bono)} si, además de cumplir la primera meta, consigue clientes de ${inc.apps.cuantas} o más aplicaciones distintas.`] : []),
-  '- De las metas se paga solo la más alta alcanzada. Los otros dos bonos se suman a ella.',
+  `- De las metas se paga solo la más alta alcanzada.${inc.cartera.bono || inc.apps.bono ? ' Los demás bonos se suman a ella.' : ''}`,
   '- Cuentan únicamente los pagos recibidos y confirmados. Si un pago se devuelve al cliente, el bono se recalcula.',
   '- EL CONTRATANTE puede ajustar metas y bonos para periodos futuros con aviso previo. Los periodos terminados no cambian.'].join('\n')

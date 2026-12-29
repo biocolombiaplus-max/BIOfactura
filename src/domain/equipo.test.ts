@@ -55,7 +55,8 @@ describe('equipo', () => {
 })
 
 describe('incentivos', () => {
-  const q: Persona = { ...p, incentivos: [recomendado('2027-02-03')] }, [ini, a, b] = periodos(q, '2027-03-20'), n = (valor: number, x: Partial<PagoApp> = {}) => pago({ clase: 'nuevo', valor, clienteId: crypto.randomUUID(), ...x })
+  const conExtras = (desde: string) => ({ desde, activo: true, niveles: [{ nombre: 'Bronce', ventas: 1200000, bono: 60000 }, { nombre: 'Plata', ventas: 2500000, bono: 150000 }, { nombre: 'Oro', ventas: 4000000, bono: 280000 }], cartera: { pct: 90, minimo: 5, bono: 40000 }, apps: { cuantas: 3, bono: 30000 } })
+  const q: Persona = { ...p, incentivos: [conExtras('2027-02-03')] }, [ini, a, b] = periodos(q, '2027-03-20'), n = (valor: number, x: Partial<PagoApp> = {}) => pago({ clase: 'nuevo', valor, clienteId: crypto.randomUUID(), ...x })
   const ver = (pagos: PagoApp[], clientesApp: ClienteApp[] = [], per = a, hoy = '2027-03-10') => avance(q, per, { pagos, clientesApp }, hoy)
   it('paga solo la meta más alta, con dinero confirmado de clientes nuevos del periodo', () => {
     expect(ver([n(1199999)])!.total).toBe(0); expect(ver([n(1200000)])!.total).toBe(60000); expect(ver([n(1200000), n(1300000)])!.total).toBe(150000); expect(ver([n(9000000)])!.total).toBe(280000)
@@ -63,7 +64,7 @@ describe('incentivos', () => {
   })
   it('sin programa, en pausa o en la etapa inicial no hay bono', () => {
     expect(avance(p, a, nada, '2027-03-10')).toBeUndefined(); expect(ver([n(5000000, { fecha: '2027-01-10' })], [], ini)).toBeUndefined()
-    expect(avance({ ...q, incentivos: conIncentivos(q, { ...recomendado('2027-03-03'), activo: false }) }, b, nada, '2027-03-10')).toBeUndefined()
+    expect(avance({ ...q, incentivos: conIncentivos(q, { ...conExtras('2027-03-03'), activo: false }) }, b, nada, '2027-03-10')).toBeUndefined()
   })
   it('la cartera al día exige el mínimo y cuenta a quien no pagó, aunque se retire', () => {
     const l = Array.from({ length: 9 }, () => pago({ corte: '2027-02-10', fecha: '2027-02-12' })), debe = { id: 'x', encargado: 'p', corte: '2027-02-10', estado: 'retirado' } as ClienteApp
@@ -82,8 +83,12 @@ describe('incentivos', () => {
     expect(bonosPorCobrar(q, d, { ...tarde, documentos: [c, c2] }, '2027-05-05')).toEqual([])
   })
   it('cambiar las metas no toca los periodos terminados', () => {
-    const alto = { ...recomendado('2027-03-03'), niveles: [{ nombre: 'X', ventas: 1, bono: 999 }] }, r: Persona = { ...q, incentivos: conIncentivos(q, alto) }
+    const alto = { ...conExtras('2027-03-03'), niveles: [{ nombre: 'X', ventas: 1, bono: 999 }] }, r: Persona = { ...q, incentivos: conIncentivos(q, alto) }
     expect(avance(r, a, { ...nada, pagos: [n(1200000)] }, '2027-03-20')!.total).toBe(60000); expect(avance(r, b, { ...nada, pagos: [n(1200000, { fecha: '2027-03-05' })] }, '2027-03-20')!.total).toBe(999)
+  })
+  it('los valores de la empresa: 100 mil, 200 mil y 350 mil, sin bonos extra', () => {
+    const r: Persona = { ...p, incentivos: [recomendado('2027-02-03')] }, t = (v: number) => avance(r, a, { ...nada, pagos: ['A', 'B', 'C'].map((app) => n(v / 3, { app })) }, '2027-03-10')!.total
+    expect([1499997, 1500000, 3500001, 6000000, 9000000].map(t)).toEqual([0, 100000, 200000, 350000, 350000]); expect(clausula(recomendado(''))).not.toContain('demás bonos')
   })
   it('la propuesta recomendada nunca pasa del 7 % de lo que entra', () => {
     for (const x of simular(p, recomendado(''))) expect(x.pct).toBeLessThanOrEqual(7); expect(clausula(recomendado(''))).toContain('Meta Oro'); expect(clausula(undefined)).toContain('No se pactan')

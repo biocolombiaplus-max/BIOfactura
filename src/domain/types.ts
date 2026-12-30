@@ -85,6 +85,9 @@ export interface Linea {
   serie?: string
 }
 
+/** Lo elegido al imprimir los rótulos de las cajas. */
+export interface Rotulo { cajas?: number; tamano?: 'media' | 'carta' | 'etiqueta'; marcas?: string[]; contenido?: boolean; peso?: string; direccion?: string; recibe?: string; telefono?: string }
+
 export interface Retencion { tipo: 'fuente' | 'iva' | 'ica'; tarifa: number }
 
 export type Estado = 'borrador' | 'emitido' | 'aceptado' | 'rechazado' | 'anulado'
@@ -126,6 +129,7 @@ export interface Documento extends Base {
   /** Documento del que nace: cotización → factura, factura → nota o recibo. */
   origenId?: string
   concepto?: string
+  rotulo?: Rotulo
   /** Remisión: quién recibe y cómo viaja la mercancía. */
   envio?: { destino?: 'cliente' | 'otra'; recibe?: string; telefono?: string; indicaciones?: string; transporta?: string; guia?: string; cajas?: string }
   valor?: number

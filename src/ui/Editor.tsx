@@ -17,6 +17,8 @@ import { terceroDePersona } from '../data/equipo'
 import { espacioDoc } from '../domain/espacios'
 import { esFirmable, porFirmar } from '../domain/firmas'
 import { FirmasContrato } from './Firmas'
+import { admiteRotulo } from '../domain/rotulo'
+import { RotulosCajas } from './Rotulos'
 import { DatosEntrega, OrigenRemision, TraerProductos } from './Remision'
 import { Vista } from './Vista'
 
@@ -42,7 +44,7 @@ type Poner = (p: Partial<Documento> | ((d: Documento) => Partial<Documento>)) =>
 function Hoja({ inicial }: { inicial: Documento }) {
   const { empresa: actual, terceros, documentos, productos, yo, personas } = useDatos(), dueno = !yo
   const [d, setD] = useState<Documento>(() => (['orden_compra', 'legal'].includes(inicial.tipo) && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador' || aCorregir === inicial.id), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' || aCorregir === inicial.id || (dueno && inicial.encargado && !inicial.firmado && inicial.estado === 'emitido' && (inicial.emisor || inicial.tipo === 'legal')) || (inicial.plantilla === 'ops' && !inicial.firmado && inicial.estado === 'emitido') ? 'form' : 'pdf')
-  const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'anular' | 'emitir'>(), [borrando, setBorrando] = useState(false), [ocupado, setOcupado] = useState(false), [traer, setTraer] = useState(() => porElegir(inicial) && (!!inicial.origenId || fuentes(documentos).length > 0))
+  const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'anular' | 'emitir'>(), [borrando, setBorrando] = useState(false), [rotulos, setRotulos] = useState(false), [ocupado, setOcupado] = useState(false), [traer, setTraer] = useState(() => porElegir(inicial) && (!!inicial.origenId || fuentes(documentos).length > 0))
   const pend = useRef<Documento>(undefined)
   const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
   const set: Poner = (p) => setD((x) => { const y = { ...x, ...(typeof p === 'function' ? p(x) : p) }; pend.current = y; return y })
@@ -131,6 +133,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
           <Boton v="normal" onClick={whatsapp}><MessageCircle size={17} />WhatsApp</Boton><Boton onClick={correo}><Mail size={17} />Correo</Boton><Boton onClick={compartir}><Share2 size={17} />Compartir</Boton>
           {pideCobro(d.tipo) && e.cuentas?.length ? <Boton onClick={() => navigator.clipboard.writeText(pagoTexto(e)).then(() => aviso('Datos de pago copiados. Pégalos en el chat.'), () => aviso('No se pudo copiar.', true))}><Copy size={17} />Copiar datos de pago</Boton> : null}
         </div>
+        {admiteRotulo(d) ? <button type="button" className="rotulo-abrir" onClick={() => setRotulos(true)}><Package size={24} /><span><b>Rótulos para las cajas</b><small>Con logo, destinatario y avisos de manejo</small></span></button> : null}
         <FirmasContrato d={d} e={e} t={t} alCambiar={setD} />
         {autor && d.plantilla !== 'ops' && d.estado !== 'anulado' ? <div className="bloque firma-dueno"><p>{d.emisor ? 'Cuenta de cobro de' : 'Preparado por'} <b>{autor.nombre}</b>.</p>
           {d.emisor ? d.firmado ? <p className="tenue">Ya registraste este pago.</p> : <Boton v="primario" onClick={pagar}>Aprobar y registrar el pago</Boton> : d.tipo !== 'legal' ? null : d.firmado ? <p className="tenue">Ya lo firmaste. No se puede cambiar.</p> : actual!.firma ? <Boton v="primario" onClick={firmar}>Firmar y devolver</Boton> : <p className="tenue">Sube tu firma en Mi empresa para firmarlo desde aquí.</p>}</div> : null}
@@ -144,7 +147,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
         {derivados.length ? <><h2>Documentos relacionados</h2><div className="lista-acc">{derivados.map((x) => <button key={x.id} onClick={() => ir('documento/' + x.id)}><Petalo color={colorDoc(x.tipo)} alto={20} />{nombreDoc(x)} {x.numero ?? '(borrador)'}</button>)}</div></> : null}
         <h2>Más</h2><div className="lista-acc">
           {!bloqueado(d) && !d.firmado && !(yo && d.plantilla === 'ops') && d.estado !== 'anulado' ? <button onClick={() => { if (d.plantilla === 'ops' && (d.firmas || d.encargado)) { if (!confirm('Si lo editas, se quitan las firmas y hay que enviarlo a firmar otra vez. ¿Editar?')) return; setD(guardar('documentos', { ...d, firmas: undefined, encargado: undefined, elaboradoPor: undefined })) } setEditando(true); setPanel('form') }}><Pencil size={17} />Editar</button> : null}
-          {d.emisor || (yo && d.plantilla === 'ops') ? null : <button onClick={() => { const n = nuevoDocumento(actual!, d.tipo); abrirNuevo({ ...d, encargado: undefined, elaboradoPor: undefined, firmado: undefined, firmas: undefined, id: n.id, creado: n.creado, actualizado: '', fecha: n.fecha, vence: n.vence, estado: 'borrador', numero: undefined, consecutivo: undefined, hora: undefined, terceroSnap: undefined, empresaSnap: undefined, lineas: d.lineas.map((l) => ({ ...l, id: crypto.randomUUID(), serie: undefined, ...(d.tipo === 'remision' ? {} : { origenLinea: undefined }) })) }) }}><Copy size={17} />Duplicar</button>}
+          {d.emisor || (yo && d.plantilla === 'ops') ? null : <button onClick={() => { const n = nuevoDocumento(actual!, d.tipo); abrirNuevo({ ...d, encargado: undefined, elaboradoPor: undefined, firmado: undefined, firmas: undefined, id: n.id, creado: n.creado, actualizado: '', fecha: n.fecha, vence: n.vence, estado: 'borrador', numero: undefined, consecutivo: undefined, hora: undefined, terceroSnap: undefined, empresaSnap: undefined, rotulo: undefined, lineas: d.lineas.map((l) => ({ ...l, id: crypto.randomUUID(), serie: undefined, ...(d.tipo === 'remision' ? {} : { origenLinea: undefined }) })) }) }}><Copy size={17} />Duplicar</button>}
           {esElectronico(d) ? <button onClick={xml}><FileCode2 size={17} />XML para DIAN (sin firmar)</button> : null}
           {!bloqueado(d) && !(yo && (d.firmado || d.plantilla === 'ops')) && d.estado !== 'anulado' ? <button className="rojo" onClick={() => setConfirmar('anular')}><Ban size={17} />Anular</button> : null}
           {dueno && borrable(d) ? <button className="rojo" onClick={() => setBorrando(true)}><Trash2 size={17} />Eliminar</button> : null}
@@ -155,6 +158,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
       {!fijo && d.estado === 'borrador' ? <Boton v="peligro" onClick={() => setBorrando(true)}><Trash2 size={16} />Eliminar borrador</Boton> : null}
     </div>
     <Vista crear={hacer} clave={clave} />
+    {rotulos ? <RotulosCajas d={d} e={e} t={t} cerrar={() => setRotulos(false)} corregir={() => { setRotulos(false); setEditando(true); setPanel('form') }} alCambiar={setD} /> : null}
     {traer ? <TraerProductos d={d} poner={set} cerrar={(blanco) => { setTraer(false); if (blanco) return setD((x) => (x.lineas.length ? x : { ...x, origenId: undefined })); if (inicial.origenId && porElegir(d)) setTimeout(() => { if (!pend.current) history.back() }, 60) }} /> : null}
     {ficha ? <FichaTercero inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={(x) => set({ terceroId: x.id })} /> : null}
     {borrando ? <EliminarDocumento d={d} cerrar={() => setBorrando(false)} antes={() => { pend.current = undefined }} listo={() => ir(yo ? 'documentos' : { empresa: 'equipo', apps: 'documentos-apps', bio: d.tipo === 'legal' ? 'contratos' : 'documentos', inicio: '' }[espacioDoc(d)])} /> : null}

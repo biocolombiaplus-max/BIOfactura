@@ -7,6 +7,8 @@ import { limpiarPdf } from '../domain/formato'
 import { enlaceWhatsapp, nombreDoc, pideCobro, sinTercero } from '../domain/documentos'
 import { Comercial } from './Comercial'
 import { Legal } from './Legal'
+import { Rotulos } from './Rotulos'
+import type { DatosRotulo } from '../domain/rotulo'
 import { logoUrl } from '../data/marcas'
 import { logoAjustado } from './logo'
 
@@ -30,6 +32,13 @@ export async function generarPdf(d: Documento, e: Empresa, t: Tercero | undefine
   // Si compactando un poco se ahorra una hoja, se evita terminar con una casi vacía.
   const compacto = await crear(true)
   return (await contarHojas(compacto)) < hojas ? compacto : normal
+}
+export async function generarRotulos(d: Documento, e: Empresa, r: DatosRotulo): Promise<Blob> {
+  d = limpiarPdf(d); e = limpiarPdf(e); r = limpiarPdf(r)
+  if (e.logo) e = { ...e, logo: await logoAjustado(e.logo) }
+  const tel = e.whatsapp || e.telefono
+  const qr = tel ? await QR.toDataURL(enlaceWhatsapp(tel, `Hola, tengo una novedad con el envío ${d.numero ?? ''}`.trim()), { margin: 0, width: 300, errorCorrectionLevel: 'L' }) : undefined
+  return pdf(<Rotulos d={d} e={e} r={r} qr={qr} />).toBlob()
 }
 const contarHojas = async (b: Blob) => (new TextDecoder('latin1').decode(await b.arrayBuffer()).match(/\/Type \/Page\b(?!s)/g) ?? []).length
 export const nombreArchivo = (d: Documento, t?: Tercero) =>

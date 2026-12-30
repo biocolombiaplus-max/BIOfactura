@@ -16,10 +16,10 @@ export interface DatosRotulo { cajas: number; tamano: NonNullable<Rotulo['tamano
 /** Reúne los datos del envío. Una factura con remisión usa el destino de la remisión, para que la caja y el papel digan lo mismo. */
 export function datosRotulo(d: Documento, t: Tercero | undefined, docs: Documento[]): DatosRotulo {
   const r = d.rotulo ?? {}, rem = d.tipo === 'factura' ? remisionesDe(d, docs)[0] : undefined, x = rem ?? d, v = x.envio ?? {}, cliente = x.terceroSnap ?? t
-  const propia = d.tipo === 'factura' && !rem ? r : {}
+  const base = destino(x, cliente).direccion, propia = d.tipo === 'factura' && !(rem && base) ? r : {}
   return {
     cajas: Math.min(MAX_CAJAS, Math.max(1, Math.round(r.cajas ?? (Number(v.cajas?.match(/\d+/)?.[0]) || 1)))), tamano: r.tamano ?? 'media', marcas: r.marcas ?? ['arriba', 'delicado'], contenido: !!r.contenido, peso: r.peso ?? '',
-    nombre: cliente?.nombre ?? '', direccion: propia.direccion ?? destino(x, cliente).direccion, recibe: propia.recibe ?? (v.recibe?.trim() || cliente?.contacto || ''), telefono: propia.telefono ?? (v.telefono?.trim() || cliente?.telefono || ''),
+    nombre: cliente?.nombre ?? '', direccion: propia.direccion ?? base, recibe: propia.recibe ?? (v.recibe?.trim() || cliente?.contacto || ''), telefono: propia.telefono ?? (v.telefono?.trim() || cliente?.telefono || ''),
     nota: v.indicaciones?.trim() ?? '', transporta: v.transporta?.trim() ?? '', guia: v.guia?.trim() ?? '', de: rem?.numero,
   }
 }

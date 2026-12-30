@@ -294,3 +294,4 @@ dialog .cuerpo>.alerta{margin:12px 0}
 /* ── Volver ── */
 .volver{width:44px;height:44px;flex:none;border:0;border-radius:12px;display:grid;place-items:center;padding:0;background:none;color:inherit;cursor:pointer}.titulo-doc .volver{background:var(--morado-0);color:var(--morado);align-self:center}.cabecera .volver{margin:0 -4px 0 -8px}.cabecera:not([data-espacio=inicio]) .volver{background:#ffffff24}.volver:active{transform:scale(.94)}
 .volver-pc{display:inline-flex;align-items:center;gap:6px;margin:20px 0 -14px 32px}@media(max-width:760px){.volver-pc{display:none}.cabecera-fila:has(.volver) .ico{display:none}}
+.btn.solo-icono{flex:none!important;width:48px;padding:0}

@@ -125,6 +125,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
     <div className="barra">
       <div className="titulo-doc"><Volver madre={lista} /><Petalo color={color} /><div><h1>{nombre} {d.numero ?? ''}</h1><small>{d.estado === 'borrador' ? 'Borrador, se guarda automáticamente' : <Estado d={d} />}</small></div></div>
       <div className="tabs" role="tablist"><button role="tab" aria-selected={panel === 'form'} onClick={() => setPanel('form')}>{fijo ? 'Opciones' : 'Editar'}</button><button role="tab" aria-selected={panel === 'pdf'} onClick={() => setPanel('pdf')}>Documento</button></div>
+      {fijo && admiteRotulo(d) ? <Boton onClick={() => setRotulos(true)}><Package size={17} />Rótulos</Boton> : null}
       {fijo ? <Boton v="primario" onClick={bajar}><Download size={17} />Descargar PDF</Boton> : <Boton v="primario" disabled={ocupado} onClick={pedirEmision}>{d.numero ? 'Guardar cambios' : 'Terminar y numerar'}</Boton>}
     </div>
     <div className="lado">

@@ -86,7 +86,7 @@ function Documentos({ de, tipo, crear }: { de?: Espacio; tipo?: TipoComercial; c
   return <div className="pagina"><header className="saludo"><h1>{tipo ? META[tipo].plural : 'Documentos'}</h1><Boton v="primario" onClick={() => (yo && tipo === 'cuenta_cobro' ? ir('cobro') : tipo && de === 'bio' ? nuevoDe(empresa!, tipo) : crear())}><Plus size={18} />{tipo ? `Crear ${META[tipo].nombre.toLowerCase()}` : 'Crear documento'}</Boton></header>
     <div className="filtros"><a href={base} aria-current={!tipo ? 'true' : undefined}>Todos</a>{(yo ? [...DE_APPS, 'cuenta_cobro' as const] : de === 'apps' ? DE_APPS : TIPOS_COMERCIALES).map((t) => <a key={t} href={`${base}/${t}`} aria-current={tipo === t ? 'true' : undefined}>{META[t].plural}</a>)}</div>
     <Buscar q={q} set={setQ} que="por cliente, número o asunto" />
-    {l.length ? <Filas docs={l} /> : <p className="vacio">{q ? 'Ningún documento coincide con la búsqueda.' : 'Todavía no hay documentos aquí.'}</p>}
+    {l.length ? <Filas borrar docs={l} /> : <p className="vacio">{q ? 'Ningún documento coincide con la búsqueda.' : 'Todavía no hay documentos aquí.'}</p>}
     {tipo && vigentes.length && tipo !== 'remision' ? <p className="tenue">{vigentes.length} vigentes por {pesos(r2(vigentes.reduce((s, d) => s + (usaValor(d) ? d.valor ?? 0 : valorDoc(d)), 0)))}</p> : null}</div>
 }
 

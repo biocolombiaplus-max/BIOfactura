@@ -24,6 +24,10 @@ import { Vista } from './Vista'
 const nuevos = new Map<string, Documento>()
 export const abrirNuevo = (d: Documento) => { nuevos.set(d.id, d); ir('documento/' + d.id) }
 
+/** Abre un documento numerado listo para editar. */
+let aCorregir = ''
+export const corregir = (id: string) => { aCorregir = id; ir('documento/' + id) }
+
 /** Una remisión nueva empieza por elegir de dónde salen los productos. */
 const porElegir = (d: Documento) => d.tipo === 'remision' && d.estado === 'borrador' && nuevos.has(d.id) && !d.lineas.length && !d.terceroId
 
@@ -37,12 +41,13 @@ export function Editor({ id }: { id: string }) {
 type Poner = (p: Partial<Documento> | ((d: Documento) => Partial<Documento>)) => void
 function Hoja({ inicial }: { inicial: Documento }) {
   const { empresa: actual, terceros, documentos, productos, yo, personas } = useDatos(), dueno = !yo
-  const [d, setD] = useState<Documento>(() => (['orden_compra', 'legal'].includes(inicial.tipo) && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' || (dueno && inicial.encargado && !inicial.firmado && inicial.estado === 'emitido' && (inicial.emisor || inicial.tipo === 'legal')) || (inicial.plantilla === 'ops' && !inicial.firmado && inicial.estado === 'emitido') ? 'form' : 'pdf')
+  const [d, setD] = useState<Documento>(() => (['orden_compra', 'legal'].includes(inicial.tipo) && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador' || aCorregir === inicial.id), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' || aCorregir === inicial.id || (dueno && inicial.encargado && !inicial.firmado && inicial.estado === 'emitido' && (inicial.emisor || inicial.tipo === 'legal')) || (inicial.plantilla === 'ops' && !inicial.firmado && inicial.estado === 'emitido') ? 'form' : 'pdf')
   const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'anular' | 'emitir'>(), [borrando, setBorrando] = useState(false), [ocupado, setOcupado] = useState(false), [traer, setTraer] = useState(() => porElegir(inicial) && (!!inicial.origenId || fuentes(documentos).length > 0))
   const pend = useRef<Documento>(undefined)
   const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
   const set: Poner = (p) => setD((x) => { const y = { ...x, ...(typeof p === 'function' ? p(x) : p) }; pend.current = y; return y })
   useEffect(() => { const k = setTimeout(persistir, 500); return () => clearTimeout(k) }, [d])
+  useEffect(() => { aCorregir = '' }, [])
   useEffect(() => { addEventListener('pagehide', persistir); return () => { removeEventListener('pagehide', persistir); persistir() } }, [])
 
   const fijo = d.estado !== 'borrador' && !editando
@@ -163,7 +168,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
 /** Confirma y elimina. Dice qué documento es y qué cambia al quitarlo. */
 export function EliminarDocumento({ d, cerrar, antes, listo }: { d: Documento; cerrar: () => void; antes?: () => void; listo?: () => void }) {
   const { terceros } = useDatos(), n = nombreDoc(d), quien = d.terceroSnap?.nombre ?? terceros.find((t) => t.id === d.terceroId)?.nombre
-  const ojo = d.firmado && d.plantilla === 'ops' ? 'Ya lo firmaron las dos partes. Descarga primero el PDF: es tu prueba del acuerdo.' : d.tipo === 'recibo' && d.origenId && d.estado !== 'anulado' ? 'La factura que paga volverá a quedar por cobrar.' : d.encargado ? 'También desaparece de la app de tu equipo.' : ''
+  const ojo = d.firmado && d.plantilla === 'ops' ? 'Ya lo firmaron las dos partes. Descarga primero el PDF: es tu prueba del acuerdo.' : d.tipo === 'recibo' && d.origenId && d.estado !== 'anulado' ? 'La factura que paga volverá a quedar por cobrar.' : d.encargado ? 'También desaparece de la app de tu equipo.' : d.tipo === 'remision' && d.origenId && d.estado !== 'anulado' ? 'Sus productos vuelven a quedar pendientes por entregar.' : ''
   return <Modal titulo="Eliminar documento" cerrar={cerrar} pie={<><Boton onClick={cerrar}>Cancelar</Boton><Boton v="primario" onClick={() => { antes?.(); nuevos.delete(d.id); borrar('documentos', d.id); aviso('Documento eliminado'); cerrar(); listo?.() }}>Eliminar</Boton></>}>
     <p><b>{n}{d.numero ? ` ${d.numero}` : ', borrador'}</b>{quien ? <><br />{quien}</> : null}</p>{ojo ? <p className="alerta">{ojo}</p> : null}<p>No se puede deshacer.{d.numero ? ' Su número no se vuelve a usar.' : ''}</p></Modal>
 }

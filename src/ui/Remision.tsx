@@ -1,10 +1,11 @@
 import { useState, type ReactNode } from 'react'
-import { ArrowLeft, Building2, Check, MapPin, Minus, Package, Plus } from 'lucide-react'
+import { ArrowLeft, Building2, Check, MapPin, Minus, Package, Pencil, Plus, Trash2 } from 'lucide-react'
 import type { Documento, Tercero } from '../domain/types'
 import { colorDoc, META } from '../domain/documentos'
 import { fechaCorta, numero } from '../domain/formato'
-import { avance, cantidadesIniciales, conSeleccion, destino, direccionCliente, entregado, fuentes, pendiente } from '../domain/remision'
+import { avance, cantidadesIniciales, conSeleccion, destino, direccionCliente, entregado, fuentes, pendiente, remisionesDe } from '../domain/remision'
 import { useDatos } from '../data/store'
+import { corregir, EliminarDocumento } from './Editor'
 import { Area, Boton, Campo, Modal, Numero, Petalo, Texto } from './kit'
 
 const plano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
@@ -14,7 +15,7 @@ const unidades = (n: number) => `${numero(n)} ${n === 1 ? 'unidad' : 'unidades'}
 export function TraerProductos({ d, cerrar, poner }: { d: Documento; cerrar: (blanco?: boolean) => void; poner: (p: Partial<Documento>) => void }) {
   const { documentos, terceros, productos } = useDatos()
   const previo = documentos.find((x) => x.id === d.origenId && x.lineas.length)
-  const [o, setO] = useState(previo), [cant, setCant] = useState<Record<string, number>>(() => (previo ? cantidadesIniciales(d, previo, documentos) : {})), [q, setQ] = useState('')
+  const [o, setO] = useState(previo), [cant, setCant] = useState<Record<string, number>>(() => (previo ? cantidadesIniciales(d, previo, documentos) : {})), [q, setQ] = useState(''), [quitar, setQuitar] = useState<Documento>()
   const cliente = (x: Documento) => (x.terceroSnap ?? terceros.find((t) => t.id === x.terceroId))?.nombre ?? 'Sin cliente'
   if (!o) {
     const partes = plano(q).split(/\s+/).filter(Boolean), todas = fuentes(documentos), l = todas.filter((x) => { const t = plano([x.numero, cliente(x), x.asunto, ...x.lineas.map((y) => y.nombre)].join(' ')); return partes.every((p) => t.includes(p)) })
@@ -26,17 +27,19 @@ export function TraerProductos({ d, cerrar, poner }: { d: Documento; cerrar: (bl
         {a.entregado ? <span className={'estado ' + (a.falta ? 'e-ambar' : 'e-verde')}>{a.falta ? `Faltan ${numero(a.falta)}` : 'Entregada'}</span> : null}</button></li> })}</ul>
         : <p className="vacio">{q ? 'Ninguna coincide con la búsqueda.' : 'Aún no tienes cotizaciones o facturas numeradas. Puedes hacer la remisión en blanco.'}</p>}</div></Modal>
   }
-  const hecho = entregado(o, documentos, d.id), elegidos = o.lineas.filter((l) => cant[l.id] > 0), poner1 = (id: string, n: number) => setCant((c) => ({ ...c, [id]: Math.max(0, +n.toFixed(2)) }))
+  const hecho = entregado(o, documentos, d.id), previas = remisionesDe(o, documentos, d.id), elegidos = o.lineas.filter((l) => cant[l.id] > 0), poner1 = (id: string, n: number) => setCant((c) => ({ ...c, [id]: Math.max(0, +n.toFixed(2)) }))
   const suma = +elegidos.reduce((s, l) => s + cant[l.id], 0).toFixed(2), todos = o.lineas.every((l) => cant[l.id] > 0), nada = o.lineas.every((l) => !pendiente(l, hecho))
   const listo = () => { poner(conSeleccion(d, o, cant, o.entrega?.lugar)); cerrar() }
-  return <Modal grande titulo="Productos que se entregan" cerrar={() => cerrar()} pie={<><Boton onClick={() => setO(undefined)}><ArrowLeft size={17} />Elegir otra</Boton><Boton v="primario" disabled={!elegidos.length} onClick={listo}>{elegidos.length ? `Entregar ${unidades(suma)}` : 'Marca un producto'}</Boton></>}><div className="form elegir-prod">
+  return <><Modal grande titulo="Productos que se entregan" cerrar={() => cerrar()} pie={<><Boton onClick={() => setO(undefined)}><ArrowLeft size={17} />Elegir otra</Boton><Boton v="primario" disabled={!elegidos.length} onClick={listo}>{elegidos.length ? `Entregar ${unidades(suma)}` : 'Marca un producto'}</Boton></>}><div className="form elegir-prod">
     <div className="rem-de"><span><b>{cliente(o)}</b><small>{META[o.tipo as 'cotizacion'].nombre} {o.numero}</small></span><button type="button" className="enlace" onClick={() => setCant(Object.fromEntries(o.lineas.map((l) => [l.id, todos ? 0 : cant[l.id] || pendiente(l, hecho) || l.cantidad])))}>{todos ? 'Quitar todos' : 'Marcar todos'}</button></div>
-    {nada ? <p className="alerta">Todo lo de {META[o.tipo as 'cotizacion'].femenino ? 'esta' : 'este'} {META[o.tipo as 'cotizacion'].nombre.toLowerCase()} ya se entregó. Marca productos solo si vas a hacer una entrega adicional.</p> : null}
+    {nada ? <p className="alerta">Todo lo de {META[o.tipo as 'cotizacion'].femenino ? 'esta' : 'este'} {META[o.tipo as 'cotizacion'].nombre.toLowerCase()} ya está en una remisión. Si quedó mal, corrígela o elimínala aquí.</p> : null}
+    {previas.length ? <section><h2>Remisiones hechas</h2><ul className="filas previas">{previas.map((r) => <li key={r.id}><span className="f-prin libre"><b>{r.numero}</b><small>{fechaCorta(r.fecha)}</small></span><Boton onClick={() => corregir(r.id)}><Pencil size={16} />Corregir</Boton><button type="button" className="icono" aria-label={`Eliminar ${r.numero}`} onClick={() => setQuitar(r)}><Trash2 size={18} /></button></li>)}</ul></section> : null}
     <ul className="filas">{o.lineas.map((l) => { const n = cant[l.id] ?? 0, falta = pendiente(l, hecho), img = l.imagen ?? productos.find((p) => p.id === l.productoId)?.imagen
       return <li key={l.id} className={n ? 'puesto' : ''}><button type="button" role="checkbox" aria-checked={n > 0} aria-label={l.nombre} onClick={() => poner1(l.id, n ? 0 : falta || l.cantidad)}><i className="marca-prod">{n ? <Check size={17} /> : null}</i>{img ? <img src={img} alt="" loading="lazy" /> : <span className="sin-foto"><Package size={22} /></span>}
         <span className="f-prin libre"><b>{l.nombre}</b><small className={n > falta && hecho[l.id] >= 0 ? 'pasa' : ''}>{n > falta ? `Pasa lo pendiente: ${falta ? `quedan ${numero(falta)}` : 'ya se entregó todo'}` : hecho[l.id] ? `Entregado ${numero(hecho[l.id])} de ${numero(l.cantidad)}` : `Cantidad: ${numero(l.cantidad)}`}</small></span></button>
         {n ? <span className="cuenta-prod"><button type="button" aria-label={`Quitar uno de ${l.nombre}`} onClick={() => poner1(l.id, n - 1)}><Minus size={18} /></button><Numero aria-label={`Cantidad de ${l.nombre}`} valor={n} alCambiar={(v) => poner1(l.id, v)} /><button type="button" aria-label={`Sumar uno de ${l.nombre}`} onClick={() => poner1(l.id, n + 1)}><Plus size={18} /></button></span> : null}</li> })}</ul>
     <p className="tenue">Después podrás agregar otros productos, escribir las series y cambiar lo que necesites.</p></div></Modal>
+    {quitar ? <EliminarDocumento d={quitar} cerrar={() => setQuitar(undefined)} listo={() => setCant(cantidadesIniciales(d, o, documentos.filter((x) => x.id !== quitar.id)))} /> : null}</>
 }
 
 /** De dónde sale la remisión, con acceso a cambiar la selección. */

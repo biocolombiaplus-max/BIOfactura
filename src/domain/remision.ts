@@ -23,6 +23,8 @@ export function entregado(origen: Documento, docs: Documento[], menos?: string):
   }
   return r
 }
+/** Remisiones numeradas que ya entregaron algo de este documento. */
+export const remisionesDe = (origen: Documento, docs: Documento[], menos?: string) => docs.filter((d) => d.id !== menos && Object.values(entregado(origen, [d])).some((n) => n > 0)).sort((a, b) => b.creado.localeCompare(a.creado))
 export const pendiente = (l: Linea, hecho: Record<string, number>) => Math.max(0, +(l.cantidad - (hecho[l.id] ?? 0)).toFixed(2))
 export function avance(origen: Documento, docs: Documento[]) {
   const h = entregado(origen, docs), total = origen.lineas.reduce((s, l) => s + l.cantidad, 0), falta = origen.lineas.reduce((s, l) => s + pendiente(l, h), 0)

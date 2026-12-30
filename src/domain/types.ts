@@ -79,6 +79,10 @@ export interface Linea {
   condicion?: Condicion
   /** En un equipo usado: defecto o situación que el cliente debe conocer. Vacía: funciona perfectamente. */
   condicionNota?: string
+  /** Renglón del documento donde nació: permite saber qué se ha entregado de una cotización. */
+  origenLinea?: string
+  /** Serie o lote que se entrega. */
+  serie?: string
 }
 
 export interface Retencion { tipo: 'fuente' | 'iva' | 'ica'; tarifa: number }
@@ -122,6 +126,8 @@ export interface Documento extends Base {
   /** Documento del que nace: cotización → factura, factura → nota o recibo. */
   origenId?: string
   concepto?: string
+  /** Remisión: quién recibe y cómo viaja la mercancía. */
+  envio?: { recibe?: string; transporta?: string; guia?: string; cajas?: string }
   valor?: number
   portada?: boolean
   mostrarImagenes?: boolean

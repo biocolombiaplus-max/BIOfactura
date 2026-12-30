@@ -279,3 +279,8 @@ h1{font:700 28px/1.2 Franklin,sans-serif;letter-spacing:-.022em}h2{font-size:17p
 .elegir-prod .filas{overflow:hidden}
 .con-borrar li{display:flex;align-items:center}.con-borrar li>a:first-child{flex:1;min-width:0;width:auto;padding-right:6px}.con-borrar .icono{flex:none;margin-right:8px;color:var(--gris)}
 dialog .cuerpo>.alerta{margin:12px 0}
+/* ── Remisión desde una cotización ── */
+.rem-de{display:flex;align-items:center;justify-content:space-between;gap:12px}.rem-de b,.rem-de small{display:block}.rem-de small{color:var(--gris)}
+.marca-prod{width:26px;height:26px;flex:none;border-radius:8px;border:2px solid #C9C2D6;display:grid;place-items:center;color:#fff;background:#fff}.puesto .marca-prod{background:var(--morado);border-color:var(--morado)}.elegir-prod .pasa{color:#A2461A;font-weight:600}.cuenta-prod .num{width:58px}.cuenta-prod .num input{text-align:center;padding-inline:4px;min-height:42px}
+.rem-origen{display:flex!important;align-items:center;gap:12px;background:var(--morado-0);border-radius:14px;padding:12px 14px}.rem-origen .f-prin{flex:1;min-width:0}.rem-origen .f-prin :is(b,small){display:block}.rem-origen small{color:var(--gris)}
+@media(max-width:760px){.elegir-prod .filas li:has([role=checkbox]){flex-wrap:wrap}.elegir-prod .filas li>[role=checkbox]{flex:1 0 100%}.elegir-prod [role=checkbox]~.cuenta-prod{margin-left:auto;padding-bottom:12px}}

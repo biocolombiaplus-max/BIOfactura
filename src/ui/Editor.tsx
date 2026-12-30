@@ -6,7 +6,8 @@ import { bloqueado, borrable, colorDoc, CONVERSIONES, convertir, enlaceWhatsapp,
 import { admiteEntrega, camposEntrega, entregaInicial, filasEntrega, ladoEntrega } from '../domain/entrega'
 import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
 import { periodos } from '../domain/equipo'
-import { fechaLarga, hoy, idTexto, nombreVisible, pesos } from '../domain/formato'
+import { fechaLarga, hoy, idTexto, nombreVisible, numero, pesos } from '../domain/formato'
+import { avance, fuentes } from '../domain/remision'
 import { conLineas, conTabla, legalDesde, plantilla, PLANTILLAS, pendientes, preciosOcultos, valorNumero, valorSumaProductos, variables } from '../domain/plantillas'
 import { borrar, emitir, guardar, useDatos } from '../data/store'
 import { generarPdf, nombreArchivo } from '../pdf/generar'
@@ -16,11 +17,15 @@ import { terceroDePersona } from '../data/equipo'
 import { espacioDoc } from '../domain/espacios'
 import { esFirmable, porFirmar } from '../domain/firmas'
 import { FirmasContrato } from './Firmas'
+import { DatosEntrega, OrigenRemision, TraerProductos } from './Remision'
 import { Vista } from './Vista'
 
 /** Documentos recién creados que aún no tienen contenido: no ensucian la base hasta el primer cambio. */
 const nuevos = new Map<string, Documento>()
 export const abrirNuevo = (d: Documento) => { nuevos.set(d.id, d); ir('documento/' + d.id) }
+
+/** Una remisión nueva empieza por elegir de dónde salen los productos. */
+const porElegir = (d: Documento) => d.tipo === 'remision' && d.estado === 'borrador' && nuevos.has(d.id) && !d.lineas.length && !d.terceroId
 
 export function Editor({ id }: { id: string }) {
   const { documentos } = useDatos()
@@ -33,7 +38,7 @@ type Poner = (p: Partial<Documento> | ((d: Documento) => Partial<Documento>)) =>
 function Hoja({ inicial }: { inicial: Documento }) {
   const { empresa: actual, terceros, documentos, productos, yo, personas } = useDatos(), dueno = !yo
   const [d, setD] = useState<Documento>(() => (['orden_compra', 'legal'].includes(inicial.tipo) && inicial.estado === 'borrador' ? { ...inicial, mostrarImagenes: inicial.mostrarImagenes ?? true } : inicial)), [editando, setEditando] = useState(inicial.estado === 'borrador'), [panel, setPanel] = useState<'form' | 'pdf'>(inicial.estado === 'borrador' || (dueno && inicial.encargado && !inicial.firmado && inicial.estado === 'emitido' && (inicial.emisor || inicial.tipo === 'legal')) || (inicial.plantilla === 'ops' && !inicial.firmado && inicial.estado === 'emitido') ? 'form' : 'pdf')
-  const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'anular' | 'emitir'>(), [borrando, setBorrando] = useState(false), [ocupado, setOcupado] = useState(false)
+  const [ficha, setFicha] = useState<Tercero>(), [confirmar, setConfirmar] = useState<'anular' | 'emitir'>(), [borrando, setBorrando] = useState(false), [ocupado, setOcupado] = useState(false), [traer, setTraer] = useState(() => porElegir(inicial) && (!!inicial.origenId || fuentes(documentos).length > 0))
   const pend = useRef<Documento>(undefined)
   const persistir = () => { if (pend.current) { guardar('documentos', pend.current); pend.current = undefined } }
   const set: Poner = (p) => setD((x) => { const y = { ...x, ...(typeof p === 'function' ? p(x) : p) }; pend.current = y; return y })
@@ -84,7 +89,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const bajar = async () => { try { descargar(await hacer(), nombreArchivo(d, t)) } catch (er) { aviso('No se pudo crear el PDF: ' + (er as Error).message, true) } }
   // Con el proveedor oculto, el envío es para otra persona: ni su nombre ni sus datos de contacto salen.
   const para = sinTercero(d, t) ? undefined : t
-  const mensaje = `Hola${para ? ' ' + (para.contacto || para.nombre) : ''}. Te comparto ${meta?.femenino === false ? 'el' : d.tipo === 'legal' ? 'el documento' : 'la'} ${nombre.toLowerCase()} ${d.numero ?? ''}${d.tipo === 'legal' ? '' : ` por ${pesos(valorDoc(d))}`}. Quedo atento a tus comentarios.\n${nombreVisible(e)}`
+  const mensaje = `Hola${para ? ' ' + (para.contacto || para.nombre) : ''}. Te comparto ${meta?.femenino === false ? 'el' : d.tipo === 'legal' ? 'el documento' : 'la'} ${nombre.toLowerCase()} ${d.numero ?? ''}${d.tipo === 'legal' || d.tipo === 'remision' ? '' : ` por ${pesos(valorDoc(d))}`}. Quedo atento a tus comentarios.\n${nombreVisible(e)}`
   const compartir = async () => {
     const f = new File([await hacer()], nombreArchivo(d, t), { type: 'application/pdf' })
     if (navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], text: mensaje }) } catch { /* cancelado */ } } else { descargar(f, f.name); aviso('PDF descargado. Adjúntalo donde quieras.') }
@@ -95,7 +100,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const correo = async () => { await bajar(); location.href = `mailto:${para?.correo ?? ''}?subject=${encodeURIComponent(`${nombre} ${d.numero ?? ''}`)}&body=${encodeURIComponent(mensaje)}` }
   const xml = async () => { if (t) descargar(new Blob([await generarXml(d, e, t, origen)], { type: 'application/xml' }), nombreArchivo(d, t).replace(/pdf$/, 'xml')) }
   const pendiente = d.tipo === 'factura' ? saldo(d, documentos) : 0
-  const pasarA = (tipo: TipoComercial) => abrirNuevo(convertir(d, tipo, actual!, tipo === 'recibo' ? pendiente : r2(valorDoc(d))))
+  const pasarA = (tipo: TipoComercial) => abrirNuevo(tipo === 'remision' ? { ...nuevoDocumento(actual!, tipo), origenId: d.id } : convertir(d, tipo, actual!, tipo === 'recibo' ? pendiente : r2(valorDoc(d))))
   // El dueño firma o paga lo que preparó su equipo; desde ese momento la persona ya no lo puede cambiar.
   const autor = dueno ? personas.find((p) => p.id === d.encargado) : undefined
   const firmar = () => { setD(guardar('documentos', { ...d, firmado: true, empresaSnap: { ...(d.empresaSnap ?? actual!), firma: actual!.firma } })); aviso(`Firmado. ${autor?.nombre.split(' ')[0]} ya lo puede descargar.`) }
@@ -104,6 +109,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
     guardar('documentos', { ...d, firmado: true }); guardar('personas', { ...p, terceroId, pagados: [...new Set([...(p.pagados ?? []), d.periodo!])] })
     abrirNuevo({ ...nuevoDocumento(actual!, 'egreso'), terceroId, valor: r2(valorDoc(d)), asunto: `Pago de cuenta de cobro ${d.numero}` })
   }
+  const porEntregar = d.tipo === 'cotizacion' || d.tipo === 'factura' ? avance(d, documentos) : undefined
   const derivados = documentos.filter((x) => x.origenId === d.id)
 
   return <div className={'editor ver-' + panel}>
@@ -125,23 +131,25 @@ function Hoja({ inicial }: { inicial: Documento }) {
         {yo && d.tipo === 'legal' && d.plantilla !== 'ops' && d.estado !== 'anulado' ? <p className={d.firmado ? 'tenue' : 'alerta'}>{d.firmado ? 'Firmado por la empresa. Ya lo puedes enviar.' : 'Pendiente de la firma de la empresa. Aparece aquí cuando esté firmado.'}</p> : null}
         {d.tipo === 'factura' && d.estado === 'emitido' ? <p className="saldo"><span>Saldo por cobrar</span><b>{pesos(pendiente)}</b></p> : null}
         {d.tipo === 'cotizacion' && d.estado !== 'anulado' ? <Campo label="Respuesta del cliente"><Elegir valor={d.estado} alCambiar={(v) => setD(guardar('documentos', { ...d, estado: v as Documento['estado'] }))} opciones={[['emitido', 'Esperando respuesta'], ['aceptado', 'Aceptada'], ['rechazado', 'Rechazada']]} /></Campo> : null}
+        {porEntregar?.entregado ? <p className="saldo"><span>{porEntregar.falta ? 'Falta por entregar' : 'Entregada completa'}</span><b>{porEntregar.falta ? `${numero(porEntregar.falta)} de ${numero(porEntregar.total)}` : numero(porEntregar.total)}</b></p> : null}
         {dueno && d.estado !== 'anulado' && CONVERSIONES[d.tipo] ? <><h2>Crear a partir de {meta?.femenino === false ? 'este' : 'esta'}</h2><div className="lista-acc">
           {CONVERSIONES[d.tipo]!.filter((x) => x !== 'recibo' || pendiente > 0).map((x) => <button key={x} onClick={() => pasarA(x)}><Petalo color={META[x].color} alto={20} />{META[x].nombre}</button>)}</div></> : null}
         {dueno && ['cotizacion', 'factura', 'remision'].includes(d.tipo) && d.estado !== 'anulado' ? <><h2>Contrato, acta o garantía</h2><Buscador etiqueta="Plantilla" placeholder="Buscar plantilla" opciones={PLANTILLAS.map((p) => ({ id: p.id, titulo: p.nombre, sub: p.ayuda }))} alElegir={(pid) => abrirNuevo(legalDesde(plantilla(pid)!, nuevoDocumento(actual!, 'legal'), d, t))} /></> : null}
         {derivados.length ? <><h2>Documentos relacionados</h2><div className="lista-acc">{derivados.map((x) => <button key={x.id} onClick={() => ir('documento/' + x.id)}><Petalo color={colorDoc(x.tipo)} alto={20} />{nombreDoc(x)} {x.numero ?? '(borrador)'}</button>)}</div></> : null}
         <h2>Más</h2><div className="lista-acc">
           {!bloqueado(d) && !d.firmado && !(yo && d.plantilla === 'ops') && d.estado !== 'anulado' ? <button onClick={() => { if (d.plantilla === 'ops' && (d.firmas || d.encargado)) { if (!confirm('Si lo editas, se quitan las firmas y hay que enviarlo a firmar otra vez. ¿Editar?')) return; setD(guardar('documentos', { ...d, firmas: undefined, encargado: undefined, elaboradoPor: undefined })) } setEditando(true); setPanel('form') }}><Pencil size={17} />Editar</button> : null}
-          {d.emisor || (yo && d.plantilla === 'ops') ? null : <button onClick={() => { const n = nuevoDocumento(actual!, d.tipo); abrirNuevo({ ...d, encargado: undefined, elaboradoPor: undefined, firmado: undefined, firmas: undefined, id: n.id, creado: n.creado, actualizado: '', fecha: n.fecha, vence: n.vence, estado: 'borrador', numero: undefined, consecutivo: undefined, hora: undefined, terceroSnap: undefined, empresaSnap: undefined, lineas: d.lineas.map((l) => ({ ...l, id: crypto.randomUUID() })) }) }}><Copy size={17} />Duplicar</button>}
+          {d.emisor || (yo && d.plantilla === 'ops') ? null : <button onClick={() => { const n = nuevoDocumento(actual!, d.tipo); abrirNuevo({ ...d, encargado: undefined, elaboradoPor: undefined, firmado: undefined, firmas: undefined, id: n.id, creado: n.creado, actualizado: '', fecha: n.fecha, vence: n.vence, estado: 'borrador', numero: undefined, consecutivo: undefined, hora: undefined, terceroSnap: undefined, empresaSnap: undefined, lineas: d.lineas.map((l) => ({ ...l, id: crypto.randomUUID(), serie: undefined, ...(d.tipo === 'remision' ? {} : { origenLinea: undefined }) })) }) }}><Copy size={17} />Duplicar</button>}
           {esElectronico(d) ? <button onClick={xml}><FileCode2 size={17} />XML para DIAN (sin firmar)</button> : null}
           {!bloqueado(d) && !(yo && (d.firmado || d.plantilla === 'ops')) && d.estado !== 'anulado' ? <button className="rojo" onClick={() => setConfirmar('anular')}><Ban size={17} />Anular</button> : null}
           {dueno && borrable(d) ? <button className="rojo" onClick={() => setBorrando(true)}><Trash2 size={17} />Eliminar</button> : null}
         </div>
         {bloqueado(d) ? <p className="tenue">Las facturas y notas emitidas no se editan. Si hay un error, corrígelo con una nota crédito o débito.</p> : null}
       </div>
-        : <Formulario d={d} set={set} t={t} abrirFicha={setFicha} />}
+        : <Formulario d={d} set={set} t={t} abrirFicha={setFicha} traer={() => setTraer(true)} />}
       {!fijo && d.estado === 'borrador' ? <Boton v="peligro" onClick={() => setBorrando(true)}><Trash2 size={16} />Eliminar borrador</Boton> : null}
     </div>
     <Vista crear={hacer} clave={clave} />
+    {traer ? <TraerProductos d={d} poner={set} cerrar={(blanco) => { setTraer(false); if (blanco) return setD((x) => (x.lineas.length ? x : { ...x, origenId: undefined })); if (inicial.origenId && porElegir(d)) setTimeout(() => { if (!pend.current) history.back() }, 60) }} /> : null}
     {ficha ? <FichaTercero inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={(x) => set({ terceroId: x.id })} /> : null}
     {borrando ? <EliminarDocumento d={d} cerrar={() => setBorrando(false)} antes={() => { pend.current = undefined }} listo={() => ir(yo ? 'documentos' : { empresa: 'equipo', apps: 'documentos-apps', bio: d.tipo === 'legal' ? 'contratos' : 'documentos', inicio: '' }[espacioDoc(d)])} /> : null}
     {confirmar ? <Modal titulo={confirmar === 'emitir' ? `Emitir ${nombre.toLowerCase()}` : `Anular ${nombre.toLowerCase()}`} cerrar={() => setConfirmar(undefined)} pie={<><Boton onClick={() => setConfirmar(undefined)}>Cancelar</Boton>
@@ -169,7 +177,7 @@ export const Estado = ({ d, documentos }: { d: Documento; documentos?: Documento
   return <span className={'estado e-' + k}>{x}</span>
 }
 
-function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: Tercero; abrirFicha: (t: Tercero) => void }) {
+function Formulario({ d, set, t, abrirFicha, traer }: { d: Documento; set: Poner; t?: Tercero; abrirFicha: (t: Tercero) => void; traer: () => void }) {
   const { empresa, terceros, documentos } = useDatos(), e = empresa!
   const legal = d.tipo === 'legal', rol = legal ? undefined : META[d.tipo as TipoComercial].tercero, valor = usaValor(d), p = plantilla(d.plantilla)
   const nota = d.tipo === 'nota_credito' || d.tipo === 'nota_debito'
@@ -179,6 +187,7 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
   const faltan = legal ? pendientes(d.cuerpo ?? '', variables(d, e, t)) : []
   const RET: [Retencion['tipo'], string][] = [['fuente', 'Retefuente %'], ['iva', 'ReteIVA %'], ['ica', 'ReteICA por mil']]
   return <div className="form">
+    {d.tipo === 'remision' ? <OrigenRemision d={d} abrir={traer} /> : null}
     {d.emisor ? <section><h2>Informe de actividades</h2><p className="tenue">Se armó con lo que registraste en la app. Puedes ajustar el texto, un renglón por actividad.</p>
       {(d.informe ?? []).map((s, i) => <Campo key={s.titulo} label={s.titulo}><Area valor={s.items.join('\n')} alCambiar={(v) => set((x) => ({ informe: x.informe!.map((y, k) => (k === i ? { ...y, items: v.split('\n') } : y)) }))} /></Campo>)}</section>
     : <section><h2>{d.tipo === 'orden_compra' ? 'Proveedor (opcional)' : rol === 'proveedor' ? 'Proveedor' : legal ? 'Otra parte' : 'Cliente'}</h2>
@@ -201,7 +210,8 @@ function Formulario({ d, set, t, abrirFicha }: { d: Documento; set: Poner; t?: T
       {['cotizacion', 'factura', 'orden_compra', 'cuenta_cobro'].includes(d.tipo) ? <Campo label={d.tipo === 'cotizacion' ? 'Válida hasta' : d.tipo === 'orden_compra' ? 'Entregar antes de' : 'Vence'}><Texto type="date" valor={d.vence} alCambiar={(vence) => set({ vence })} /></Campo> : null}
       {d.tipo === 'factura' ? <><Campo label="Forma de pago"><Elegir valor={d.formaPago} alCambiar={(v) => set({ formaPago: v as 'contado' })} opciones={[['contado', 'Contado'], ['credito', 'Crédito']]} /></Campo><Campo label="Medio de pago"><Elegir valor={d.medioPago} alCambiar={(medioPago) => set({ medioPago })} opciones={Object.entries(MEDIOS_PAGO)} /></Campo></> : null}</section>
     {!valor && !legal ? <section><Campo label="Condiciones"><Area valor={d.condiciones} alCambiar={(condiciones) => set({ condiciones })} /></Campo></section> : null}
-    {admiteEntrega(d) ? <CondicionesEntrega d={d} set={set} t={t} /> : null}
+    {d.tipo === 'remision' ? <DatosEntrega d={d} set={set} /> : null}
+    {admiteEntrega(d) && (d.tipo !== 'remision' || Object.entries(d.entrega ?? {}).some(([k, v]) => k !== 'lugar' && v?.trim())) ? <CondicionesEntrega d={d} set={set} t={t} /> : null}
     {!legal ? <section><Campo label="Observaciones"><Area valor={d.notas} alCambiar={(notas) => set({ notas })} filas={2} /></Campo></section> : null}
     {(empresa!.firma || d.empresaSnap?.firma) && p?.firmas !== 'tercero' && !esFirmable(d) ? <section><Interruptor texto="Incluir mi firma" valor={!d.sinFirma} set={(v) => set({ sinFirma: !v })} /></section> : null}
     {!valor ? <details open={d.tipo === 'cotizacion'}><summary>{legal ? 'Editar el texto completo' : 'Más opciones'}</summary><div>
@@ -252,6 +262,7 @@ function Lineas({ d, set }: { d: Documento; set: Poner }) {
           {!sinIva || l.iva !== 'EXC' ? <Campo label="IVA"><Elegir valor={String(l.iva)} alCambiar={(v) => cambiar(l.id, { iva: aIva(v) })} opciones={IVAS} /></Campo> : null}</> : null}
       </div>
       {l.unidad !== 'Servicio' ? <EstadoEquipo x={l} set={(c) => cambiar(l.id, c)} /> : null}
+      {d.tipo === 'remision' ? <Campo label="Serie o lote (opcional)"><Texto valor={l.serie} alCambiar={(serie) => cambiar(l.id, { serie })} placeholder="Sepáralas con comas si son varias" /></Campo> : null}
       <details><summary>Descripción{!sinPrecio ? <b>{pesos(totalLinea(l).base)}</b> : null}</summary><Area valor={l.detalle} alCambiar={(detalle) => cambiar(l.id, { detalle })} /></details>
     </article>)}
     <div className="agregar-linea">{yo && !productos.length ? null : <Boton className="agregar-otro" onClick={() => setElegir(true)}><Plus size={20} />{d.lineas.length ? 'Agregar otro producto o servicio' : 'Agregar producto o servicio'}</Boton>}

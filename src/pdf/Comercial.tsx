@@ -53,6 +53,7 @@ export function TablaItems({ lineas, e, imagenes, sinPrecios, serif, compacto }:
         <View style={{ flex: 1 }}>
           <Text style={s.negrita}>{l.nombre}</Text>
           {l.codigo ? <Text style={s.etiqueta}>Ref. {l.codigo}</Text> : null}
+          {l.serie?.trim() ? <Text style={{ fontSize: 8.2 }}><Text style={s.negrita}>{l.serie.includes(',') ? 'Series' : 'Serie o lote'}: </Text>{l.serie.trim()}</Text> : null}
           <Condicion l={l} e={e} />
           {l.detalle ? <Text style={{ color: GRIS, fontSize: compacto ? 7.5 : 7.8, lineHeight: compacto ? 1.25 : 1.35 }}>{l.detalle}</Text> : null}
         </View>
@@ -66,6 +67,7 @@ export function TablaItems({ lineas, e, imagenes, sinPrecios, serif, compacto }:
         <View>
           <Text style={{ fontWeight: 700, fontSize: 10.4, lineHeight: 1.25, marginBottom: 1.5 }}>{i + 1}. {l.nombre}</Text>
           {l.codigo ? <Text style={s.etiqueta}>Ref. {l.codigo}</Text> : null}
+          {l.serie?.trim() ? <Text style={{ fontSize: 8.2 }}><Text style={s.negrita}>{l.serie.includes(',') ? 'Series' : 'Serie o lote'}: </Text>{l.serie.trim()}</Text> : null}
           <Condicion l={l} e={e} />
           {l.detalle ? <Text style={{ color: GRIS, fontSize: 8, lineHeight: 1.4, marginTop: 1 }}>{l.detalle}</Text> : null}
         </View>
@@ -190,12 +192,12 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
   const firma = d.sinFirma || (d.elaboradoPor && !d.emisor && !d.firmado) ? undefined : e.firma, altoFirma = firma ? 41 : 32
   const equipo = !d.emisor && !!d.elaboradoPor && (tipo === 'cotizacion' || tipo === 'recibo')
   const aNombre = tipo === 'orden_compra' || tipo === 'egreso' ? 'Proveedor' : 'Cliente'
-  const filas = filasEntrega(d)
+  const remision = tipo === 'remision', filas = [...filasEntrega(d), ...(remision ? ([['recibe', 'Quién recibe'], ['transporta', 'Quién transporta'], ['guia', 'Guía o placa'], ['cajas', 'Cajas o paquetes']] as const).map(([k, label]) => ({ label, texto: d.envio?.[k]?.trim() ?? '' })).filter((f) => f.texto) : [])]
   const parrafos = (t: string, x?: string): Pieza[] => enParrafos(x).map((texto, i, l) => ({ titulo: i ? undefined : t, largo: texto.length, nodo: l.length > 1 ? <Vineta t={texto} color={e.colorAcento} /> : <Text style={{ marginBottom: 4 }}>{texto}</Text> }))
   // Todo lo que va entre el total y la firma, en piezas que pasan de una hoja a otra sin dejar huecos.
   const piezas: Pieza[] = [
     ...(alLado ? [] : parrafos('Condiciones', condiciones)),
-    ...Array.from({ length: Math.ceil(filas.length / 2) }, (_, i): Pieza => { const f = filas.slice(i * 2, i * 2 + 2); return { titulo: i ? undefined : 'Entrega e instalación', largo: Math.max(...f.map((x) => x.texto.length)) * 2, nodo: <FilaEntrega f={f} c={c} /> } }),
+    ...Array.from({ length: Math.ceil(filas.length / 2) }, (_, i): Pieza => { const f = filas.slice(i * 2, i * 2 + 2); return { titulo: i ? undefined : remision ? 'Datos de la entrega' : 'Entrega e instalación', largo: Math.max(...f.map((x) => x.texto.length)) * 2, nodo: <FilaEntrega f={f} c={c} /> } }),
     ...parrafos('Observaciones', d.notas),
   ], ultima = piezas.at(-1)
   const pintar = (z: Pieza, i: number) => <Fragment key={i}>{z.titulo ? <Seccion t={z.titulo} c={c} /> : null}{z.nodo}</Fragment>
@@ -217,7 +219,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
             <View style={[s.fila, { justifyContent: 'space-between', paddingHorizontal: 10, paddingTop: 3 }]}><Text style={s.negrita}>Neto a pagar</Text><Text style={s.negrita}>{pesos(T.neto)}</Text></View></View> : null}
         </View>
       </View> : null}
-
+      {remision ? <View wrap={false} style={[s.fila, { backgroundColor: c, color: '#fff', paddingVertical: 7, paddingHorizontal: 10, justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }]}><Text style={{ fontWeight: 600 }}>Total entregado</Text><Text style={{ fontSize: 11.5, fontWeight: 700, lineHeight: 1.1 }}>{((n) => `${numero(n)} ${n === 1 ? 'unidad' : 'unidades'}`)(+d.lineas.reduce((n, l) => n + l.cantidad, 0).toFixed(2))}{d.lineas.length > 1 ? ` · ${d.lineas.length} productos` : ''}</Text></View> : null}
   </>
   const cierre = <>
       {fiscal ? <View wrap={false} style={[s.fila, { gap: 12, borderWidth: 0.8, borderColor: LINEA, padding: 10, marginTop: 4 }]}>
@@ -230,6 +232,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
         </View>
       </View> : null}
 
+      {remision ? <Text style={{ fontSize: 8, color: GRIS, marginTop: 4 }}>Quien recibe revisa la cantidad y el estado de los productos y anota cualquier novedad antes de firmar. Esta remisión no es una factura de venta.</Text> : null}
       <View wrap={false} style={[s.fila, { gap: 40, marginTop: 6 }]}>
         <Firma nombre={equipo ? d.elaboradoPor : e.representante || nombreVisible(e)} linea2={d.emisor ? idTexto(e) : nombreVisible(e)} rol={d.emisor ? 'Firma de quien cobra' : { recibo: 'Recibió', remision: 'Entregó', egreso: 'Autorizó' }[tipo as string] ?? 'Elaborado por'} imagen={firma} alto={altoFirma} />
         {RECIBE[tipo] && !sinTercero(d, t) ? <Firma rol={RECIBE[tipo]!} alto={altoFirma} /> : <View style={{ flex: 1 }} />}
@@ -250,7 +253,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
           <Dato k="Forma de pago" v={d.formaPago && (d.formaPago === 'contado' ? 'Contado' : 'Crédito')} />
           <Dato k="Medio de pago" v={d.medioPago && MEDIOS_PAGO[d.medioPago]} />
           <Dato k="Orden de compra" v={d.ordenCompra} />
-          <Dato k="Documento relacionado" v={x.origen?.numero} />
+          <Dato k={remision && x.origen ? META[x.origen.tipo as TipoComercial]?.nombre : 'Documento relacionado'} v={x.origen?.numero} />
         </View>
       </View>
       {tipo === 'cuenta_cobro' ? <Text style={{ fontSize: 10, marginBottom: 12 }}><Text style={s.negrita}>{t.nombre}</Text>, con {idTexto(t)}, debe a <Text style={s.negrita}>{e.nombre}</Text>, con {idTexto(e)}, la suma de <Text style={s.negrita}>{pesos(total)}</Text> por los siguientes conceptos:</Text> : null}

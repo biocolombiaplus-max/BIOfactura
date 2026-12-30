@@ -127,7 +127,7 @@ export interface Documento extends Base {
   origenId?: string
   concepto?: string
   /** Remisión: quién recibe y cómo viaja la mercancía. */
-  envio?: { recibe?: string; transporta?: string; guia?: string; cajas?: string }
+  envio?: { destino?: 'cliente' | 'otra'; recibe?: string; telefono?: string; indicaciones?: string; transporta?: string; guia?: string; cajas?: string }
   valor?: number
   portada?: boolean
   mostrarImagenes?: boolean

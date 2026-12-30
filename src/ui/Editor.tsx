@@ -7,7 +7,7 @@ import { admiteEntrega, camposEntrega, entregaInicial, filasEntrega, ladoEntrega
 import { CONCEPTOS, esElectronico, generarXml, MEDIOS_PAGO, validarFiscal } from '../domain/dian'
 import { periodos } from '../domain/equipo'
 import { fechaLarga, hoy, idTexto, nombreVisible, numero, pesos } from '../domain/formato'
-import { avance, fuentes } from '../domain/remision'
+import { avance, destino, fuentes } from '../domain/remision'
 import { conLineas, conTabla, legalDesde, plantilla, PLANTILLAS, pendientes, preciosOcultos, valorNumero, valorSumaProductos, variables } from '../domain/plantillas'
 import { borrar, emitir, guardar, useDatos } from '../data/store'
 import { generarPdf, nombreArchivo } from '../pdf/generar'
@@ -66,6 +66,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
     const per = yo && d.emisor ? periodos(yo, hoy()).find((x) => x.desde === d.periodo) : undefined
     if (per && !per.inicial && per.hasta >= hoy()) m.push(`Este periodo termina el ${fechaLarga(per.hasta)}. Tu borrador queda guardado; desde el día siguiente lo actualizas y lo terminas.`)
     if (!t && d.tipo !== 'orden_compra') m.push(meta?.tercero === 'proveedor' ? 'Elige el proveedor: escribe su nombre para buscarlo o crearlo.' : 'Elige el cliente o la otra parte: escribe su nombre para buscarlo o crearlo.')
+    if (d.tipo === 'remision' && destino(d, t).otra && !d.entrega?.lugar?.trim()) m.push('Escribe la dirección de entrega o elige la del cliente.')
     if (usaValor(d) ? !(d.valor && d.valor > 0) : d.tipo !== 'legal' && !d.lineas.length) m.push(usaValor(d) ? 'Escribe el valor.' : 'Agrega al menos un ítem.')
     if (d.lineas.some((l) => !l.nombre.trim() || !(l.cantidad > 0))) m.push('Cada ítem necesita nombre y cantidad.')
     return m
@@ -195,6 +196,7 @@ function Formulario({ d, set, t, abrirFicha, traer }: { d: Documento; set: Poner
       {t ? <p className="tenue">{[idTexto(t) || 'Sin identificación', t.correo, t.telefono].filter(Boolean).join(' · ')} <button type="button" className="enlace" onClick={() => abrirFicha(t)}>Completar datos</button>{d.tipo === 'orden_compra' ? <> <button type="button" className="enlace" onClick={() => set({ terceroId: undefined })}>Quitar</button></> : null}</p> : d.tipo === 'orden_compra' ? <p className="tenue">Sin proveedor, ese dato no aparece en el documento.</p> : null}
       {d.tipo === 'orden_compra' && t ? <Interruptor texto="Ocultar el proveedor en el PDF" valor={d.ocultarTercero} set={(ocultarTercero) => set({ ocultarTercero })} /> : null}
     </section>}
+    {d.tipo === 'remision' ? <DatosEntrega d={d} set={set} t={t} completar={abrirFicha} /> : null}
     {nota || d.tipo === 'recibo' ? <section><Campo label={nota ? 'Factura que corrige' : 'Factura que paga (opcional)'}><Elegir valor={d.origenId} alCambiar={(id) => {
       const f = facturas.find((x) => x.id === id)
       set({ origenId: id || undefined, ...(f ? { terceroId: f.terceroId, ...(nota ? { lineas: f.lineas.map((l) => ({ ...l, id: crypto.randomUUID() })), retenciones: f.retenciones } : { valor: saldo(f, documentos), asunto: `Pago de factura ${f.numero}` }) } : {}) })
@@ -210,7 +212,6 @@ function Formulario({ d, set, t, abrirFicha, traer }: { d: Documento; set: Poner
       {['cotizacion', 'factura', 'orden_compra', 'cuenta_cobro'].includes(d.tipo) ? <Campo label={d.tipo === 'cotizacion' ? 'Válida hasta' : d.tipo === 'orden_compra' ? 'Entregar antes de' : 'Vence'}><Texto type="date" valor={d.vence} alCambiar={(vence) => set({ vence })} /></Campo> : null}
       {d.tipo === 'factura' ? <><Campo label="Forma de pago"><Elegir valor={d.formaPago} alCambiar={(v) => set({ formaPago: v as 'contado' })} opciones={[['contado', 'Contado'], ['credito', 'Crédito']]} /></Campo><Campo label="Medio de pago"><Elegir valor={d.medioPago} alCambiar={(medioPago) => set({ medioPago })} opciones={Object.entries(MEDIOS_PAGO)} /></Campo></> : null}</section>
     {!valor && !legal ? <section><Campo label="Condiciones"><Area valor={d.condiciones} alCambiar={(condiciones) => set({ condiciones })} /></Campo></section> : null}
-    {d.tipo === 'remision' ? <DatosEntrega d={d} set={set} /> : null}
     {admiteEntrega(d) && (d.tipo !== 'remision' || Object.entries(d.entrega ?? {}).some(([k, v]) => k !== 'lugar' && v?.trim())) ? <CondicionesEntrega d={d} set={set} t={t} /> : null}
     {!legal ? <section><Campo label="Observaciones"><Area valor={d.notas} alCambiar={(notas) => set({ notas })} filas={2} /></Campo></section> : null}
     {(empresa!.firma || d.empresaSnap?.firma) && p?.firmas !== 'tercero' && !esFirmable(d) ? <section><Interruptor texto="Incluir mi firma" valor={!d.sinFirma} set={(v) => set({ sinFirma: !v })} /></section> : null}

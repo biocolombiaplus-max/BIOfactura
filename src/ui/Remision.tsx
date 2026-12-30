@@ -1,19 +1,18 @@
-import { useState } from 'react'
-import { ArrowLeft, Check, Minus, Package, Plus } from 'lucide-react'
-import type { Documento } from '../domain/types'
+import { useState, type ReactNode } from 'react'
+import { ArrowLeft, Building2, Check, MapPin, Minus, Package, Plus } from 'lucide-react'
+import type { Documento, Tercero } from '../domain/types'
 import { colorDoc, META } from '../domain/documentos'
-import { entregaInicial } from '../domain/entrega'
 import { fechaCorta, numero } from '../domain/formato'
-import { avance, cantidadesIniciales, conSeleccion, entregado, fuentes, pendiente } from '../domain/remision'
+import { avance, cantidadesIniciales, conSeleccion, destino, direccionCliente, entregado, fuentes, pendiente } from '../domain/remision'
 import { useDatos } from '../data/store'
-import { Boton, Campo, Modal, Numero, Petalo, Texto } from './kit'
+import { Area, Boton, Campo, Modal, Numero, Petalo, Texto } from './kit'
 
 const plano = (s: string) => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
 const unidades = (n: number) => `${numero(n)} ${n === 1 ? 'unidad' : 'unidades'}`
 
 /** Elegir la cotización o factura y, de ella, los productos y cantidades que se entregan. */
 export function TraerProductos({ d, cerrar, poner }: { d: Documento; cerrar: (blanco?: boolean) => void; poner: (p: Partial<Documento>) => void }) {
-  const { documentos, terceros, productos, empresa } = useDatos()
+  const { documentos, terceros, productos } = useDatos()
   const previo = documentos.find((x) => x.id === d.origenId && x.lineas.length)
   const [o, setO] = useState(previo), [cant, setCant] = useState<Record<string, number>>(() => (previo ? cantidadesIniciales(d, previo, documentos) : {})), [q, setQ] = useState('')
   const cliente = (x: Documento) => (x.terceroSnap ?? terceros.find((t) => t.id === x.terceroId))?.nombre ?? 'Sin cliente'
@@ -29,7 +28,7 @@ export function TraerProductos({ d, cerrar, poner }: { d: Documento; cerrar: (bl
   }
   const hecho = entregado(o, documentos, d.id), elegidos = o.lineas.filter((l) => cant[l.id] > 0), poner1 = (id: string, n: number) => setCant((c) => ({ ...c, [id]: Math.max(0, +n.toFixed(2)) }))
   const suma = +elegidos.reduce((s, l) => s + cant[l.id], 0).toFixed(2), todos = o.lineas.every((l) => cant[l.id] > 0), nada = o.lineas.every((l) => !pendiente(l, hecho))
-  const listo = () => { poner(conSeleccion(d, o, cant, o.entrega?.lugar || entregaInicial(o, empresa!, terceros.find((t) => t.id === o.terceroId)).lugar)); cerrar() }
+  const listo = () => { poner(conSeleccion(d, o, cant, o.entrega?.lugar)); cerrar() }
   return <Modal grande titulo="Productos que se entregan" cerrar={() => cerrar()} pie={<><Boton onClick={() => setO(undefined)}><ArrowLeft size={17} />Elegir otra</Boton><Boton v="primario" disabled={!elegidos.length} onClick={listo}>{elegidos.length ? `Entregar ${unidades(suma)}` : 'Marca un producto'}</Boton></>}><div className="form elegir-prod">
     <div className="rem-de"><span><b>{cliente(o)}</b><small>{META[o.tipo as 'cotizacion'].nombre} {o.numero}</small></span><button type="button" className="enlace" onClick={() => setCant(Object.fromEntries(o.lineas.map((l) => [l.id, todos ? 0 : cant[l.id] || pendiente(l, hecho) || l.cantidad])))}>{todos ? 'Quitar todos' : 'Marcar todos'}</button></div>
     {nada ? <p className="alerta">Todo lo de {META[o.tipo as 'cotizacion'].femenino ? 'esta' : 'este'} {META[o.tipo as 'cotizacion'].nombre.toLowerCase()} ya se entregó. Marca productos solo si vas a hacer una entrega adicional.</p> : null}
@@ -46,9 +45,15 @@ export function OrigenRemision({ d, abrir }: { d: Documento; abrir: () => void }
   return <section className="rem-origen"><span className="ficha-doc"><Petalo color={colorDoc(o?.tipo ?? 'cotizacion')} /></span><span className="f-prin libre"><b>{o ? `Sale de ${o.numero ?? 'un documento'}` : 'Traer de una cotización'}</b><small>{o ? 'Marca o quita productos cuando quieras.' : 'Cliente y productos quedan listos.'}</small></span><Boton onClick={abrir}>{o ? 'Cambiar' : 'Elegir'}</Boton></section>
 }
 
-const ENVIO: [keyof NonNullable<Documento['envio']>, string, string][] = [['recibe', 'Quién recibe', 'Nombre y cargo'], ['transporta', 'Quién transporta', 'Transportadora o persona'], ['guia', 'Guía o placa', ''], ['cajas', 'Cajas o paquetes', '2 cajas']]
-export function DatosEntrega({ d, set }: { d: Documento; set: (p: Partial<Documento>) => void }) {
-  return <section><h2>Datos de la entrega</h2><p className="tenue">Lo que dejes vacío no sale en el documento.</p><div className="rejilla">
-    <Campo label="Lugar de entrega" ancho><Texto valor={d.entrega?.lugar} alCambiar={(lugar) => set({ entrega: { ...d.entrega, lugar } })} placeholder="Dirección y ciudad" /></Campo>
-    {ENVIO.map(([k, t, ej]) => <Campo key={k} label={t}><Texto valor={d.envio?.[k]} alCambiar={(v) => set({ envio: { ...d.envio, [k]: v } })} placeholder={ej} /></Campo>)}</div></section>
+const ENVIO: ['transporta' | 'guia' | 'cajas', string, string][] = [['transporta', 'Quién transporta', 'Transportadora o persona'], ['guia', 'Guía o placa', ''], ['cajas', 'Cajas o paquetes', '2 cajas']]
+export function DatosEntrega({ d, set, t, completar }: { d: Documento; set: (p: Partial<Documento>) => void; t?: Tercero; completar: (t: Tercero) => void }) {
+  const { otra } = destino(d, t), suya = direccionCliente(t), envio = (x: Documento['envio']) => set({ envio: { ...d.envio, ...x } })
+  const Opcion = (v: boolean, icono: ReactNode, titulo: string, texto: string) => <button type="button" role="radio" aria-checked={otra === v} onClick={() => envio({ destino: v ? 'otra' : 'cliente' })}>{icono}<span><b>{titulo}</b><small>{texto}</small></span></button>
+  return <><section className="donde"><h2>¿Dónde se entrega?</h2>
+    <div className="destinos" role="radiogroup" aria-label="Dónde se entrega">{Opcion(false, <Building2 size={20} />, 'En la dirección del cliente', suya || (t ? 'Su ficha no tiene dirección' : 'Primero elige el cliente'))}{Opcion(true, <MapPin size={20} />, 'En otra dirección', 'Bodega, sede u otro lugar')}</div>
+    {!otra && t && !suya ? <p className="alerta">Falta la dirección de {t.nombre}. <button type="button" className="enlace" onClick={() => completar(t)}>Agregarla a su ficha</button></p> : null}
+    {otra ? <Campo label="Dirección de entrega"><Area filas={2} valor={d.entrega?.lugar} alCambiar={(lugar) => set({ entrega: { ...d.entrega, lugar } })} placeholder="Dirección, barrio y ciudad" /></Campo> : null}
+    <div className="rejilla"><Campo label="Quién recibe"><Texto valor={d.envio?.recibe} alCambiar={(recibe) => envio({ recibe })} placeholder="Nombre y cargo" /></Campo><Campo label="Teléfono de quien recibe"><Texto type="tel" valor={d.envio?.telefono} alCambiar={(telefono) => envio({ telefono })} /></Campo>
+      <Campo label="Nota para la entrega" ancho ayuda="Sale resaltada en el documento."><Area filas={2} valor={d.envio?.indicaciones} alCambiar={(indicaciones) => envio({ indicaciones })} placeholder="Entregar en el segundo piso, de 8 a 12. Preguntar por almacén." /></Campo></div></section>
+  <section><h2>Transporte (opcional)</h2><div className="rejilla">{ENVIO.map(([k, l, ej]) => <Campo key={k} label={l}><Texto valor={d.envio?.[k]} alCambiar={(v) => envio({ [k]: v })} placeholder={ej} /></Campo>)}</div></section></>
 }

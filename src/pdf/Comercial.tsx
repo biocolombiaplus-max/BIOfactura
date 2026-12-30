@@ -3,6 +3,7 @@ import { Document, Image, Page, Text, View } from '@react-pdf/renderer'
 import type { Documento, Empresa, Linea, Tercero } from '../domain/types'
 import { totales, totalLinea, usaValor } from '../domain/calculo'
 import { filasEntrega } from '../domain/entrega'
+import { destino } from '../domain/remision'
 import { estadoTexto } from '../domain/estado'
 import { META, pideCobro, telefonoTexto, sinTercero } from '../domain/documentos'
 import { CONCEPTOS, esElectronico, MEDIOS_PAGO } from '../domain/dian'
@@ -131,6 +132,22 @@ function Pago({ e, qr }: { e: Empresa; qr?: string }) {
   </View>
 }
 
+/** Dónde entregar: lo primero que debe ver quien transporta. */
+function Destino({ d, e, t }: { d: Documento; e: Empresa; t: Tercero }) {
+  const { otra, direccion } = destino(d, t), v = d.envio ?? {}, quien = !!(v.recibe?.trim() || v.telefono?.trim())
+  if (!direccion && !quien && !v.indicaciones?.trim()) return null
+  const c = otra ? '#A2461A' : e.colorPrimario
+  return <View wrap={false} style={[s.fila, { backgroundColor: tinte(c, 0.08), borderLeftWidth: 4, borderLeftColor: c, borderRadius: 4, paddingVertical: 10, paddingHorizontal: 14, gap: 18, marginBottom: 13 }]}>
+    <View style={{ flex: 1.6 }}>
+      <View style={[s.fila, { alignItems: 'center', gap: 8, marginBottom: 3 }]}><Text style={{ fontWeight: 700, fontSize: 9, color: c }}>Entregar en</Text>
+        {direccion ? <Text style={{ fontSize: 7.4, fontWeight: 600, color: '#fff', backgroundColor: c, borderRadius: 7, paddingVertical: 1.5, paddingHorizontal: 7 }}>{otra ? 'Dirección distinta a la del cliente' : 'Misma dirección del cliente'}</Text> : null}</View>
+      <Text style={{ fontSize: 13, fontWeight: 700, lineHeight: 1.25 }}>{direccion || 'Dirección por confirmar'}</Text>
+      {v.indicaciones?.trim() ? <Text style={{ fontSize: 9, marginTop: 4 }}><Text style={s.negrita}>Nota: </Text>{v.indicaciones.trim()}</Text> : null}
+    </View>
+    {quien ? <View style={{ flex: 1 }}><Text style={{ fontWeight: 700, fontSize: 9, color: c, marginBottom: 3 }}>Recibe</Text>{v.recibe?.trim() ? <Text style={{ fontSize: 10, fontWeight: 600 }}>{v.recibe.trim()}</Text> : null}{v.telefono?.trim() ? <Text style={{ fontSize: 10 }}>{telefonoTexto(v.telefono.trim())}</Text> : null}</View> : null}
+  </View>
+}
+
 interface Pieza { titulo?: string; largo: number; nodo: ReactNode }
 const Seccion = ({ t, c }: { t: string; c: string }) => <View minPresenceAhead={40} style={[s.fila, { alignItems: 'center', gap: 10, marginTop: 6, marginBottom: 6 }]}>
   <Text style={{ fontFamily: 'Garamond', fontSize: 15, color: c, lineHeight: 1.1 }}>{t}</Text><View style={{ flex: 1, height: 0.8, backgroundColor: LINEA }} />
@@ -192,12 +209,12 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
   const firma = d.sinFirma || (d.elaboradoPor && !d.emisor && !d.firmado) ? undefined : e.firma, altoFirma = firma ? 41 : 32
   const equipo = !d.emisor && !!d.elaboradoPor && (tipo === 'cotizacion' || tipo === 'recibo')
   const aNombre = tipo === 'orden_compra' || tipo === 'egreso' ? 'Proveedor' : 'Cliente'
-  const remision = tipo === 'remision', filas = [...filasEntrega(d), ...(remision ? ([['recibe', 'Quién recibe'], ['transporta', 'Quién transporta'], ['guia', 'Guía o placa'], ['cajas', 'Cajas o paquetes']] as const).map(([k, label]) => ({ label, texto: d.envio?.[k]?.trim() ?? '' })).filter((f) => f.texto) : [])]
+  const remision = tipo === 'remision', filas = [...filasEntrega(d).filter((f) => !remision || f.label !== 'Lugar de entrega'), ...(remision ? ([['transporta', 'Quién transporta'], ['guia', 'Guía o placa'], ['cajas', 'Cajas o paquetes']] as const).map(([k, label]) => ({ label, texto: d.envio?.[k]?.trim() ?? '' })).filter((f) => f.texto) : [])]
   const parrafos = (t: string, x?: string): Pieza[] => enParrafos(x).map((texto, i, l) => ({ titulo: i ? undefined : t, largo: texto.length, nodo: l.length > 1 ? <Vineta t={texto} color={e.colorAcento} /> : <Text style={{ marginBottom: 4 }}>{texto}</Text> }))
   // Todo lo que va entre el total y la firma, en piezas que pasan de una hoja a otra sin dejar huecos.
   const piezas: Pieza[] = [
     ...(alLado ? [] : parrafos('Condiciones', condiciones)),
-    ...Array.from({ length: Math.ceil(filas.length / 2) }, (_, i): Pieza => { const f = filas.slice(i * 2, i * 2 + 2); return { titulo: i ? undefined : remision ? 'Datos de la entrega' : 'Entrega e instalación', largo: Math.max(...f.map((x) => x.texto.length)) * 2, nodo: <FilaEntrega f={f} c={c} /> } }),
+    ...Array.from({ length: Math.ceil(filas.length / 2) }, (_, i): Pieza => { const f = filas.slice(i * 2, i * 2 + 2); return { titulo: i ? undefined : remision ? 'Transporte' : 'Entrega e instalación', largo: Math.max(...f.map((x) => x.texto.length)) * 2, nodo: <FilaEntrega f={f} c={c} /> } }),
     ...parrafos('Observaciones', d.notas),
   ], ultima = piezas.at(-1)
   const pintar = (z: Pieza, i: number) => <Fragment key={i}>{z.titulo ? <Seccion t={z.titulo} c={c} /> : null}{z.nodo}</Fragment>
@@ -256,6 +273,7 @@ export function Comercial({ d, e, t, x }: { d: Documento; e: Empresa; t: Tercero
           <Dato k={remision && x.origen ? META[x.origen.tipo as TipoComercial]?.nombre : 'Documento relacionado'} v={x.origen?.numero} />
         </View>
       </View>
+      {remision ? <Destino d={d} e={e} t={t} /> : null}
       {tipo === 'cuenta_cobro' ? <Text style={{ fontSize: 10, marginBottom: 12 }}><Text style={s.negrita}>{t.nombre}</Text>, con {idTexto(t)}, debe a <Text style={s.negrita}>{e.nombre}</Text>, con {idTexto(e)}, la suma de <Text style={s.negrita}>{pesos(total)}</Text> por los siguientes conceptos:</Text> : null}
       {d.asunto && !valor ? <Text style={{ fontFamily: 'Garamond', fontSize: 14, color: c, marginBottom: 9, lineHeight: 1.25 }}>{d.asunto}</Text> : null}
       {tipo === 'nota_credito' || tipo === 'nota_debito' ? <Text style={{ marginBottom: 10 }}><Text style={s.negrita}>Motivo: </Text>{CONCEPTOS[tipo][d.concepto ?? '']}</Text> : null}

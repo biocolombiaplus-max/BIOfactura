@@ -1,6 +1,6 @@
 import { expect, it } from 'vitest'
-import { avance, cantidadesIniciales, conSeleccion, entregado, fuentes } from './remision'
-import type { Documento, Linea } from './types'
+import { avance, cantidadesIniciales, conSeleccion, destino, entregado, fuentes } from './remision'
+import type { Documento, Linea, Tercero } from './types'
 
 const l = (id: string, cantidad: number, x: Partial<Linea> = {}) => ({ id, nombre: id, unidad: 'Unidad', cantidad, precio: 100, descuento: 0, iva: 'EXC', ...x }) as Linea
 const doc = (x: Partial<Documento>) => ({ id: 'q', tipo: 'cotizacion', estado: 'emitido', fecha: '2026-01-01', creado: '', lineas: [], retenciones: [], terceroId: 'c', ...x }) as Documento
@@ -26,4 +26,10 @@ it('cambiar la selección conserva la serie y lo agregado a mano', () => {
 })
 it('solo ofrece cotizaciones y facturas vigentes de equipos', () => {
   expect(fuentes([cot, doc({ id: '1', estado: 'borrador', lineas: cot.lineas }), doc({ id: '2', estado: 'rechazado', lineas: cot.lineas }), doc({ id: '3', lineas: cot.lineas, marca: { nombre: 'App', color: '', color2: '' } }), doc({ id: '4', tipo: 'recibo' })]).map((d) => d.id)).toEqual(['q'])
+})
+it('distingue la dirección del cliente de otra', () => {
+  const t = { nombre: 'C', direccion: 'Calle 1 # 2-3', municipio: '54001' } as Tercero, de = (lugar?: string, x?: 'cliente' | 'otra') => destino({ entrega: { lugar }, envio: { destino: x } }, t)
+  expect(de().otra).toBe(false); expect(de().direccion).toMatch(/^Calle 1 # 2-3, C/); expect(de('Calle 1 # 2-3, Cúcuta').otra).toBe(false)
+  expect(de('Bodega 4')).toEqual({ otra: true, direccion: 'Bodega 4' }); expect(de('Bodega 4', 'cliente').direccion).toMatch(/^Calle/); expect(de('', 'otra')).toEqual({ otra: true, direccion: '' })
+  expect(destino({}, undefined)).toEqual({ otra: false, direccion: '' })
 })

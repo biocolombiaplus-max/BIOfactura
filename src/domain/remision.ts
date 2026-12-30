@@ -1,5 +1,6 @@
 /** Remisiones que salen de una cotización o factura: qué se entregó, qué falta y cómo se arma cada entrega. */
-import type { Documento, Linea } from './types'
+import type { Documento, Linea, Tercero } from './types'
+import { municipio } from './formato'
 import { espacioDoc } from './espacios'
 
 /** Renglón del documento donde nació. Se conserva al pasar de cotización a factura y a remisión. */
@@ -28,6 +29,15 @@ export function avance(origen: Documento, docs: Documento[]) {
   return { total: +total.toFixed(2), falta: +falta.toFixed(2), entregado: +(total - falta).toFixed(2) }
 }
 
+export const direccionCliente = (t?: Tercero) => (t?.direccion?.trim() ? [t.direccion.trim(), municipio(t.municipio)?.texto].filter(Boolean).join(', ') : '')
+/** Dónde se entrega. La dirección del cliente se lee de su ficha, para que siempre salga la vigente. */
+export function destino(d: Pick<Documento, 'entrega' | 'envio'>, t?: Tercero): { otra: boolean; direccion: string } {
+  const suya = direccionCliente(t), lugar = d.entrega?.lugar?.trim() ?? '', n = (s: string) => s.toLowerCase().replace(/[^\p{L}\d]/gu, '')
+  // Sin elección: es otra solo si se escribió un lugar distinto al del cliente ("Calle 1, Cúcuta" es el mismo que "Calle 1, Cúcuta, Norte de Santander").
+  const otra = d.envio?.destino ? d.envio.destino === 'otra' : !!lugar && !(suya && n(suya).startsWith(n(lugar)))
+  return { otra, direccion: otra ? lugar : suya }
+}
+
 /** Con qué cantidades abre la selección: lo que ya tiene la remisión o, si es nueva, lo que falta por entregar. */
 export function cantidadesIniciales(d: Documento, origen: Documento, docs: Documento[]): Record<string, number> {
   const h = entregado(origen, docs, d.id), ya = d.origenId === origen.id && d.lineas.some((l) => l.origenLinea)
@@ -40,6 +50,7 @@ export function conSeleccion(d: Documento, origen: Documento, cant: Record<strin
     const ya = d.lineas.find((x) => x.origenLinea === raiz(l))
     return ya ? { ...ya, cantidad: cant[l.id] } : { ...l, id: crypto.randomUUID(), origenLinea: raiz(l), cantidad: cant[l.id] }
   })
-  return { lineas: [...lineas, ...d.lineas.filter((x) => !x.origenLinea)], ...(d.origenId === origen.id && d.terceroId ? {} : { origenId: origen.id, terceroId: origen.terceroId, asunto: origen.asunto }),
-    ...(d.entrega?.lugar?.trim() || !lugar?.trim() ? {} : { entrega: { ...d.entrega, lugar } }) }
+  return { lineas: [...lineas, ...d.lineas.filter((x) => !x.origenLinea)], ...(d.origenId === origen.id && d.terceroId ? {} : { origenId: origen.id, terceroId: origen.terceroId, asunto: origen.asunto,
+      // Cambia el cliente: el lugar vuelve a ser el pactado en el documento de origen o la dirección del cliente nuevo.
+      entrega: { ...d.entrega, lugar: lugar?.trim() ?? '' }, envio: { ...d.envio, destino: undefined } }) }
 }

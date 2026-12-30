@@ -17,7 +17,7 @@ import { abrirNuevo, EliminarDocumento, Estado } from './Editor'
 import { MisApps } from './Futbol'
 import { LogoMarca } from './marca'
 import type { Nav } from './Modulo'
-import { Boton, ir, Petalo } from './kit'
+import { Boton, ir, Petalo, Volver } from './kit'
 
 type Negocio = Exclude<Espacio, 'inicio'>
 export const ESPACIOS: Record<Negocio, { nombre: string; lema: string; icono: typeof Home; nav: Nav }> = {
@@ -106,8 +106,8 @@ export function InicioApps() {
 }
 
 /** Cabecera del celular: siempre dice en qué negocio se está. */
-export function Cabecera({ espacio, ruta, abrirMenu, menu }: { espacio: Espacio; ruta: string; abrirMenu: () => void; menu: ReactNode }) {
+export function Cabecera({ espacio, ruta, abrirMenu, menu, madre }: { madre?: string; espacio: Espacio; ruta: string; abrirMenu: () => void; menu: ReactNode }) {
   const x = espacio === 'inicio' ? undefined : ESPACIOS[espacio], I = x?.icono
-  return <header className="cabecera" data-espacio={espacio}><div className="cabecera-fila">{x && I ? <a className="cabecera-t" href={'#/' + x.nav[0][0]}><span className="ico"><I size={21} /></span><span><b>{x.nombre}</b><small>{x.lema}</small></span></a> : <a className="cabecera-t" href="#/">{menu}<span><b>{APP}</b></span></a>}<button className="cabecera-menu" aria-label="Abrir el menú" onClick={abrirMenu}><i /><i /></button></div>
+  return <header className="cabecera" data-espacio={espacio}><div className="cabecera-fila">{madre === undefined ? null : <Volver madre={madre} />}{x && I ? <a className="cabecera-t" href={'#/' + x.nav[0][0]}><span className="ico"><I size={21} /></span><span><b>{x.nombre}</b><small>{x.lema}</small></span></a> : <a className="cabecera-t" href="#/">{menu}<span><b>{APP}</b></span></a>}<button className="cabecera-menu" aria-label="Abrir el menú" onClick={abrirMenu}><i /><i /></button></div>
     {x ? <nav className="secciones" aria-label={`Secciones de ${x.nombre}`}>{x.nav.map(([r, t]) => <a key={r} href={'#/' + r} aria-current={ruta === r ? 'page' : undefined} ref={(n) => { if (n && ruta === r) n.parentElement!.scrollLeft = n.offsetLeft - 60 }}>{t}</a>)}</nav> : null}</header>
 }

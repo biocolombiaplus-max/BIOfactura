@@ -1,8 +1,14 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode } from 'react'
-import { Eye, EyeOff, ImagePlus, X } from 'lucide-react'
+import { ArrowLeft, Eye, EyeOff, ImagePlus, X } from 'lucide-react'
 import { MUNICIPIOS, municipio, numero } from '../domain/formato'
 
 export const ir = (r: string) => { location.hash = '#/' + r }
+/** Páginas recorridas dentro de la app: permite volver a la anterior sin salirse de ella. */
+const aqui = () => location.hash.replace(/^#\/?/, ''), camino = [aqui()]
+addEventListener('hashchange', () => { const h = aqui(); if (camino.at(-2) === h) camino.pop(); else if (camino.at(-1) !== h) camino.push(h) })
+/** Vuelve a la página anterior; si se entró directo por un enlace, va a la que le corresponde. */
+export const volver = (madre = '') => { if (camino.length > 1) history.back(); else ir(madre) }
+export const Volver = ({ madre }: { madre?: string }) => <button type="button" className="volver" aria-label="Volver" onClick={() => volver(madre)}><ArrowLeft size={22} /></button>
 export function useRuta() {
   const [r, set] = useState(location.hash)
   useEffect(() => { const f = () => { set(location.hash); window.scrollTo(0, 0) }; addEventListener('hashchange', f); return () => removeEventListener('hashchange', f) }, [])

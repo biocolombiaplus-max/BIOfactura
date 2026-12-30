@@ -12,7 +12,7 @@ import { conLineas, conTabla, legalDesde, plantilla, PLANTILLAS, pendientes, pre
 import { borrar, emitir, guardar, useDatos } from '../data/store'
 import { generarPdf, nombreArchivo } from '../pdf/generar'
 import { aIva, detalleDe, EstadoEquipo, FichaProducto, FichaTercero, IVAS, productoNuevo, terceroNuevo } from './fichas'
-import { Area, aviso, Boton, Buscador, Campo, descargar, Elegir, Foto, ir, Modal, Numero, Petalo, Texto } from './kit'
+import { Area, aviso, Boton, Buscador, Campo, descargar, Elegir, Foto, ir, Modal, Numero, Petalo, Texto, Volver } from './kit'
 import { terceroDePersona } from '../data/equipo'
 import { espacioDoc } from '../domain/espacios'
 import { esFirmable, porFirmar } from '../domain/firmas'
@@ -120,9 +120,10 @@ function Hoja({ inicial }: { inicial: Documento }) {
   const porEntregar = d.tipo === 'cotizacion' || d.tipo === 'factura' ? avance(d, documentos) : undefined
   const derivados = documentos.filter((x) => x.origenId === d.id)
 
+  const lista = yo ? 'documentos' : { empresa: 'equipo', apps: 'documentos-apps', bio: d.tipo === 'legal' ? 'contratos' : 'documentos', inicio: '' }[espacioDoc(d)]
   return <div className={'editor ver-' + panel}>
     <div className="barra">
-      <div className="titulo-doc"><Petalo color={color} /><div><h1>{nombre} {d.numero ?? ''}</h1><small>{d.estado === 'borrador' ? 'Borrador, se guarda automáticamente' : <Estado d={d} />}</small></div></div>
+      <div className="titulo-doc"><Volver madre={lista} /><Petalo color={color} /><div><h1>{nombre} {d.numero ?? ''}</h1><small>{d.estado === 'borrador' ? 'Borrador, se guarda automáticamente' : <Estado d={d} />}</small></div></div>
       <div className="tabs" role="tablist"><button role="tab" aria-selected={panel === 'form'} onClick={() => setPanel('form')}>{fijo ? 'Opciones' : 'Editar'}</button><button role="tab" aria-selected={panel === 'pdf'} onClick={() => setPanel('pdf')}>Documento</button></div>
       {fijo ? <Boton v="primario" onClick={bajar}><Download size={17} />Descargar PDF</Boton> : <Boton v="primario" disabled={ocupado} onClick={pedirEmision}>{d.numero ? 'Guardar cambios' : 'Terminar y numerar'}</Boton>}
     </div>
@@ -161,7 +162,7 @@ function Hoja({ inicial }: { inicial: Documento }) {
     {rotulos ? <RotulosCajas d={d} e={e} t={t} cerrar={() => setRotulos(false)} corregir={() => { setRotulos(false); setEditando(true); setPanel('form') }} alCambiar={setD} /> : null}
     {traer ? <TraerProductos d={d} poner={set} cerrar={(blanco) => { setTraer(false); if (blanco) return setD((x) => (x.lineas.length ? x : { ...x, origenId: undefined })); if (inicial.origenId && porElegir(d)) setTimeout(() => { if (!pend.current) history.back() }, 60) }} /> : null}
     {ficha ? <FichaTercero inicial={ficha} cerrar={() => setFicha(undefined)} alGuardar={(x) => set({ terceroId: x.id })} /> : null}
-    {borrando ? <EliminarDocumento d={d} cerrar={() => setBorrando(false)} antes={() => { pend.current = undefined }} listo={() => ir(yo ? 'documentos' : { empresa: 'equipo', apps: 'documentos-apps', bio: d.tipo === 'legal' ? 'contratos' : 'documentos', inicio: '' }[espacioDoc(d)])} /> : null}
+    {borrando ? <EliminarDocumento d={d} cerrar={() => setBorrando(false)} antes={() => { pend.current = undefined }} listo={() => ir(lista)} /> : null}
     {confirmar ? <Modal titulo={confirmar === 'emitir' ? `Emitir ${nombre.toLowerCase()}` : `Anular ${nombre.toLowerCase()}`} cerrar={() => setConfirmar(undefined)} pie={<><Boton onClick={() => setConfirmar(undefined)}>Cancelar</Boton>
       <Boton v="primario" onClick={() => { if (confirmar === 'emitir') return void finalizar(); setD(guardar('documentos', { ...d, estado: 'anulado' })); setConfirmar(undefined); aviso('Documento anulado') }}>{confirmar === 'emitir' ? 'Emitir' : 'Anular'}</Boton></>}>
       {confirmar === 'emitir' ? <><p>Recibirá un número consecutivo y ya no se podrá editar.</p><p className="alerta">La app todavía no transmite a la DIAN. Este PDF es de control interno: la factura electrónica válida debes expedirla en el servicio gratuito de la DIAN o con tu proveedor actual.</p></> : <p>Conservará su número y aparecerá como anulado.</p>}

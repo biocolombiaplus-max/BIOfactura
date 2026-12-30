@@ -1,5 +1,5 @@
 import { Fragment, useEffect, useState } from 'react'
-import { Building2, HandCoins, Home, ImagePlus, Menu, Plus, Target, Trash2, UsersRound } from 'lucide-react'
+import { ArrowLeft, Building2, HandCoins, Home, ImagePlus, Menu, Plus, Target, Trash2, UsersRound } from 'lucide-react'
 import type { Producto, Tercero, TipoComercial } from '../domain/types'
 import { r2, saldo, usaValor, valorDoc } from '../domain/calculo'
 import { colorDoc, META, nombreDoc, nuevoDocumento, TIPOS_COMERCIALES } from '../domain/documentos'
@@ -20,7 +20,7 @@ import { AppsDueno, PaginaEquipo, PaginaPersona } from './Equipo'
 import { PaginaCartera, PaginaVentas } from './Ventas'
 import { Cabecera, ESPACIOS, Filas, InicioApps, InicioBio, InicioCentral, nuevoDe, recientes } from './Inicio'
 import { InicioEquipo, NAV_EQUIPO, type Nav, PaginaApps, PaginaCobro, PaginaComisiones, PaginaPerfil, Preparando } from './Modulo'
-import { Avisos, Boton, ir, Modal, Petalo, useRuta } from './kit'
+import { Avisos, Boton, ir, Modal, Petalo, useRuta, volver } from './kit'
 
 const Emblema = ({ t = 34 }: { t?: number }) => <span className="emblema" style={{ width: t, height: t }} aria-hidden="true" dangerouslySetInnerHTML={{ __html: emblema }} />
 export function App() {
@@ -36,6 +36,8 @@ export function App() {
   if (m.miembro && (!m.yo || !m.empresa)) return <Preparando texto="Estamos preparando tu módulo"><p>Aparece en cuanto el administrador abra la app con internet. Vuelve a entrar en unos minutos.</p></Preparando>
   if (!m.empresa) return <main className="bienvenida"><Emblema t={64} /><h1>Bienvenido a {APP}</h1><p>Registra tu empresa con los datos del RUT y empieza a cotizar. Si ya usabas la app, carga tu respaldo y aparece todo.</p><EnEquipo /><div className="grupo-bot"><Restaurar />{hayNube ? <Salir /> : <Boton onClick={() => void abrirDemo()}>Prefiero ver un ejemplo primero</Boton>}</div>{error}<FormEmpresa nueva /><Avisos /></main>
   const [a, b] = ruta, eq = !!m.yo, esp: Espacio = eq ? 'inicio' : espacioDe(a, a === 'documento' ? m.documentos.find((d) => d.id === b) : undefined)
+  // A dónde se vuelve si se entró directo a esta página. En el inicio no hay a dónde volver.
+  const interna = a === 'guiones' || a === 'marcas' ? 'contenido' : a === 'equipo' && b ? 'equipo' : a === 'empresa-nueva' ? 'ajustes' : undefined, madre = a ? interna ?? '' : undefined
   const item = ([r, t, I]: Nav[number]) => <li key={r}><a href={'#/' + r} aria-current={((!eq && (a === 'guiones' || a === 'marcas') ? 'contenido' : a) ?? '') === r ? 'page' : undefined}><I size={18} />{t}</a></li>
   return <div className="app">
     <nav className={'lateral' + (menu ? ' abierto' : '')} aria-label="Principal">
@@ -49,8 +51,9 @@ export function App() {
       <EstadoNube />
     </nav>
     {menu ? <div className="telon" onClick={() => setMenu(false)} /> : null}
-    {a === 'documento' ? null : <Cabecera espacio={esp} ruta={a === 'guiones' || a === 'marcas' ? 'contenido' : a ?? ''} abrirMenu={() => setMenu(true)} menu={<Emblema t={32} />} />}
+    {a === 'documento' ? null : <Cabecera espacio={esp} madre={madre} ruta={a === 'guiones' || a === 'marcas' ? 'contenido' : a ?? ''} abrirMenu={() => setMenu(true)} menu={<Emblema t={32} />} />}
     <main key={m.empresaId + (m.yo?.id ?? '')} data-espacio={esp}>{eq && !m.miembro ? <p className="viendo">Estás viendo el módulo de {m.yo!.nombre.split(' ')[0]}. <Boton onClick={() => { const id = m.yo!.id; mirarComo(); ir('equipo/' + id) }}>Volver a mi administración</Boton></p> : null}{error}{hayNube && !red ? <p className="alerta">Sin internet. Puedes seguir trabajando y se subirá al volver la conexión. Para numerar documentos necesitas estar conectado.</p> : null}
+      {interna ? <button type="button" className="enlace volver-pc" onClick={() => volver(interna)}><ArrowLeft size={17} />Volver</button> : null}
       {a === 'documento' ? <Editor id={b} /> : a === 'documentos' || (!eq && a === 'documentos-apps') ? <Documentos key={a} de={eq ? undefined : a === 'documentos' ? 'bio' : 'apps'} tipo={b as TipoComercial} crear={() => setCrear(true)} /> : a === 'clientes' ? <PaginaClientes /> : a === 'ventas' ? <PaginaVentas /> : a === 'cartera' ? <PaginaCartera />
         : eq ? a === 'contenido' ? <PaginaContenido /> : a === 'guiones' ? <PaginaGuiones /> : a === 'marcas' ? <PaginaMarcas /> : a === 'reuniones' ? <PaginaReuniones /> : a === 'comisiones' ? <PaginaComisiones /> : a === 'cobro' ? <PaginaCobro /> : a === 'perfil' ? <PaginaPerfil key={m.yo!.actualizado} /> : a === 'apps' ? <div className="pagina"><h1>Apps</h1><PaginaApps /></div> : <InicioEquipo crear={() => setCrear(true)} />
         : a === 'equipo' ? b ? <PaginaPersona key={b} id={b} /> : <PaginaEquipo /> : a === 'apps' ? <AppsDueno /> : a === 'contratos' ? <Contratos /> : a === 'contactos' ? <Contactos /> : a === 'productos' ? <Productos /> : a === 'dian' ? <Dian />
